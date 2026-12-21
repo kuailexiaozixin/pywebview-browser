@@ -12,6 +12,8 @@ def to_netscape_html(bookmarks: list, title: str = "PyWebView Browser Bookmarks"
         "<DL><p>",
     ]
     for b in bookmarks:
+        if not isinstance(b, dict):
+            continue
         url = str(b.get("url") or "").strip()
         if not url:
             continue

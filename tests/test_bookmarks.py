@@ -40,3 +40,9 @@ def test_parse_bad_input_returns_empty():
 def test_to_html_skips_empty_urls():
     html = to_netscape_html([{"url": "", "title": "x"}, {"url": "https://ok.example", "title": "OK"}])
     assert "https://ok.example" in html and 'x</A>' not in html
+
+
+def test_to_netscape_html_skips_malformed_entries():
+    out = to_netscape_html([{"url": "https://a.com", "title": "A"}, "garbage", {"title": "no url"}])
+    assert "https://a.com" in out
+    assert "garbage" not in out.split("A")[0]
