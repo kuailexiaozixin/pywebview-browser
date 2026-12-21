@@ -80,3 +80,12 @@ e2e 探针 CDP `send` 增加 10s 超时防挂死；探针 `READY` 判定收紧�
 `import webview.platforms.edgechromium`（CLR + WinForms + WebView2 程序集）约 **422ms**；合计 ~0.6s，
 叠加 PyInstaller 引导与 `msedgewebview2.exe` 环境初始化构成 `cdp_ms` 的固定下限。导入名次（cum）：
 `webview.http 106ms / wsgiref.simple_server 39ms / bottle 37ms / http.server 27ms / logging 18ms`。
+
+
+## 第三轮：写放大收敛（导航去重持久化 + 紧凑 JSON）
+- **导航只写一次盘**：`_after_navigate` 记录历史后同步 `_last_hist_url`，并预置 `nav_state`（url/前进后退态）；
+  页面 `NavigationCompleted` 的 `on_nav` 若状态一致则跳过第二次 `_persist`（此前每次导航存在 2 次原子写）。
+- **紧凑 JSON**（`store.save_data`）：`separators=(",",":")` 实测 2000 条历史 + 200 书签：
+  文件 256KB → **183KB（-29%）**，`json.dump` 4.9ms → **4.0ms**；写盘更小更快，`data.json` 仍为合法 UTF-8 JSON。
+- 复测（冻结 EXE 温启动）：`page_load 132–134 / back 94–110 / new_tab 62–63 / menu 23 / panel 15–16 / api 1–2 ms`，
+  无回归；pytest 129、e2e 67 全通过。

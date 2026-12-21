@@ -246,10 +246,11 @@ def test_get_state_prefers_nav_state(ctl):
     assert st["can_back"] is True and st["can_forward"] is True
 
 
-def test_nav_state_cleared_on_new_navigate(ctl):
+def test_nav_state_provisional_after_navigate(ctl):
     ctl.nav_state = {"url": "https://x.com", "can_back": True, "can_forward": False}
     ctl.navigate("https://a.com")
-    assert ctl.nav_state is None
+    assert ctl.nav_state["url"] == "https://a.com"
+    assert ctl._last_hist_url == "https://a.com"
 
 
 def test_open_in_folder_allowlist(tmp_path, monkeypatch):

@@ -249,3 +249,11 @@
     无超时会把整个脚本拖到全局超时；加 10s reject 后能快速暴露并重试。
 44. 外壳「提前插入 DOM」后，“就绪”判定不能再只看 `#pwb` 存在：须要求标签条已渲染（或 api 就绪 + 渲染完成），
     否则自动化会点到尚未启用的按钮（本轮 `back_ms=-1` 即由此暴露并修正）。
+
+
+## 二十、持续审查记录（写放大与数据格式）
+45. 高频事件链（api.navigate → _after_navigate → load_url → NavigationCompleted on_nav）会触发多次 `_persist`
+    原子写；在 `_after_navigate` 预置 `nav_state` 与 `_last_hist_url`，让 `on_nav` 对无变化的回调跳过写盘，
+    可将每次导航的持久化收敛为 1 次。
+46. `data.json` 采用紧凑 JSON（无缩进）在 2000 条历史上序列化 4.9→4.0ms、体积 -29%；如需人工可读，
+    可用外部工具格式化，不影响程序行为。

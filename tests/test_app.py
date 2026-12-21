@@ -423,3 +423,37 @@ def test_save_mhtml_writes_file(tmp_path, monkeypatch):
     out = app_mod._save_mhtml(win, ctl)
     assert out and Path(out).is_file()
     assert "MHTML-CONTENT" in Path(out).read_text(encoding="utf-8")
+
+
+def test_nav_hook_skips_duplicate_persist_after_navigate(tmp_path, monkeypatch):
+    import pwbrowser.store as st
+
+    calls = []
+    monkeypatch.setattr(st, "save_data", lambda p, d: calls.append(1))
+    win = FakeWindow()
+    ctl = Controller(win, tmp_path / "data.json")
+    calls.clear()
+    ctl.navigate("https://a.com")
+    assert len(calls) == 1
+
+    class Ev:
+        def __init__(self):
+            self.handlers = []
+
+        def __iadd__(self, f):
+            self.handlers.append(f)
+            return self
+
+    class Core:
+        def __init__(self):
+            self.HistoryChanged = Ev()
+            self.SourceChanged = Ev()
+            self.Source = "https://a.com"
+            self.CanGoBack = ctl.tabs.can_back()
+            self.CanGoForward = ctl.tabs.can_forward()
+
+    core = Core()
+    app_mod._install_nav_hook(core, ctl)
+    core.SourceChanged.handlers[0](core, None)
+    assert len(calls) == 1  # URL/前进后退态未变化 → 不重复写盘
+    assert [h["url"] for h in ctl.data["history"]] == ["https://a.com"]

@@ -496,7 +496,11 @@ _JS = """
     e.preventDefault();
     const items=[];
     const a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
-    if(a && /^https?:/i.test(a.href)){ items.push({label:'在新标签页打开链接', fn:()=>api.new_tab(a.href)}); items.push({label:'复制链接地址', fn:()=>copy(a.href)}); }
+    if(a && /^https?:/i.test(a.href)){
+      items.push({label:'在新标签页打开链接', fn:()=>api.new_tab(a.href)});
+      items.push({label:'复制链接地址', fn:()=>copy(a.href)});
+      items.push({label:'复制为 Markdown 链接', fn:()=>copy('['+String(a.textContent||a.href).trim().slice(0,80)+']('+a.href+')')});
+    }
     const sel=String(window.getSelection&&window.getSelection()||'').trim();
     if(sel){ items.push({label:'在必应中搜索所选文本', fn:()=>api.navigate(sel)}); items.push({label:'复制', fn:()=>copy(sel)}); }
     if(state.can_back) items.push({label:'后退', fn:()=>api.go_back()});

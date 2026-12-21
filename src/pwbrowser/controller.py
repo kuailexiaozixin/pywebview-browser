@@ -417,9 +417,15 @@ class Controller:
             return
         if not self.data["settings"].get("private") and url != self.start_url:
             store.record_history(self.data, url, tab.title if tab else "")
+            self._last_hist_url = url
         current = (self.nav_state or {}).get("url") or self._loaded_url
-        self.nav_state = None
         self._persist()
+        # 预置导航态：页面加载完成时 on_nav 若发现 URL/前进后退态一致则不重复写盘
+        self.nav_state = {
+            "url": url,
+            "can_back": self.tabs.can_back(),
+            "can_forward": self.tabs.can_forward(),
+        }
         # pywebview 的 load_url 会先清空 _pywebviewready 等事件；WebView2 对“同一 URL”不会真正导航
         # → 桥接永不重建、js_api Promise 挂起（“新建标签/主页无反应/丢工具栏”根因）。
         # 同 URL 改为原生 Reload（真实导航，会重新注入桥接）。

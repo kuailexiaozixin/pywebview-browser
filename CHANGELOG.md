@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Copy link as Markdown in page context menu; compact `data.json` storage; persist only once per navigation.
 - Tab context menu: copy tab URL, close other tabs; vertical new-tab label; split view disposes
   second WebView2 on close.
 - Edge standard shortcuts (Ctrl+P/H/J/Shift+O/R/Tab), active-tab scroll-into-view,

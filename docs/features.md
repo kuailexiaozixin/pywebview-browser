@@ -351,3 +351,12 @@
 - 测试：`tests/test_controller.py::test_close_other_tabs`；e2e `tab-close-others`（67 项）；
   冻结 EXE 复测 `back 93–94ms / new_tab 62–63ms / api 2ms`；`docs/performance.md` 补充导入耗时剖析
   （开发模式 `import webview 173ms`、`edgechromium+clr 422ms`，解释启动下限）。
+
+
+## 43. 导航持久化去重 / 紧凑 JSON / Markdown 链接复制
+- **导航只写一次盘**：`Controller._after_navigate` 预置 `nav_state` 并同步 `_last_hist_url`；
+  `on_nav` 检测无变化不重复 `_persist`（减少每次导航的原子写次数）。
+- **紧凑 JSON**：`store.save_data` 使用 `separators=(",",":")`（2000 条历史下文件 -29%、序列化 4.9→4.0ms）。
+- **右键菜单**：链接新增“复制为 Markdown 链接”（`[文本](url)`，文本截断 80 字）。
+- 测试：`test_store.py::test_save_data_is_compact`、`test_controller.py::test_nav_state_provisional_after_navigate`、
+  `test_app.py::test_nav_hook_skips_duplicate_persist_after_navigate`；e2e 67 项 / pytest 129 项通过。

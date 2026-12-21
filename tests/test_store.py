@@ -159,3 +159,13 @@ def test_clear_finished_downloads(tmp_path):
     assert clear_finished_downloads(data) == 2
     assert [d["path"] for d in data["downloads"]] == ["C:/dl/1.zip"]
     assert clear_finished_downloads(data) == 0
+
+
+def test_save_data_is_compact(tmp_path):
+    from pwbrowser.store import save_data
+
+    p = tmp_path / "d.json"
+    save_data(p, load_data(p))
+    text = p.read_text(encoding="utf-8")
+    assert "\n" not in text.strip()
+    assert "settings" in text
