@@ -107,4 +107,4 @@ class TabManager:
     def from_state(cls, s: dict) -> "TabManager":
         tabs = [Tab(t["url"], t.get("title", ""), list(t.get("back", [])), list(t.get("forward", [])),
                     t.get("group", ""), t.get("color", "")) for t in s.get("tabs", [])]
-        return cls(tabs, min(s.get("index", 0), len(tabs) - 1) if tabs else 0)
+        return cls(tabs, min(max(int(s.get("index", 0)), 0), len(tabs) - 1) if tabs else 0)

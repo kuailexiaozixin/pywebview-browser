@@ -408,10 +408,15 @@ class Controller:
     def user_scripts(self) -> list:
         d = os.path.join(os.path.dirname(self.data_path), "user_scripts")
         out = []
-        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+        if not os.path.isdir(d):
+            return out
+        for f in sorted(os.listdir(d)):
             if f.endswith(".js"):
-                with open(os.path.join(d, f), encoding="utf-8") as fh:
-                    out.append(fh.read())
+                try:
+                    with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                        out.append(fh.read())
+                except Exception:
+                    pass
         return out
 
     # --- 内部 ---

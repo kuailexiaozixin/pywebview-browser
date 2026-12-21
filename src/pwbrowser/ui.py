@@ -596,7 +596,7 @@ _JS = """
   document.addEventListener('click', e=>{ if(!ctx.contains(e.target)) hideCtx(); }, true);
   document.addEventListener('scroll', ()=>{ hideCtx(); hideHover(); }, true);
 
-  try{ state=await api.get_state()||state; }catch(e){}
+  try{ state=await api.get_state()||state; state.setdefault('zoom', 1); }catch(e){}
   try{ bookmarks=await api.get_bookmarks()||[]; }catch(e){}
   render();
   if(api.report_injection) api.report_injection({toolbar:!!document.getElementById('pwb'),tabs:state.tabs.length});
