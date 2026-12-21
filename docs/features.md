@@ -360,3 +360,12 @@
 - **右键菜单**：链接新增“复制为 Markdown 链接”（`[文本](url)`，文本截断 80 字）。
 - 测试：`test_store.py::test_save_data_is_compact`、`test_controller.py::test_nav_state_provisional_after_navigate`、
   `test_app.py::test_nav_hook_skips_duplicate_persist_after_navigate`；e2e 67 项 / pytest 129 项通过。
+
+
+## 44. 收藏夹拖拽排序 + 历史按天分组
+- **收藏夹拖拽排序**：收藏夹栏书签支持 HTML5 拖拽（`draggable` + `dragstart/dragover/drop`）→
+  `api.reorder_bookmark(from, to)`（`store.reorder_bookmark` 校验越界/同位置）→ 刷新书签栏与顺序持久化。
+- **历史按天分组**：历史面板按条目时间戳分组显示“今天 / 昨天 / YYYY-MM-DD”小标题（`dayLabel(ts)`，
+  面板行支持 `header` 类型）；搜索过滤结果同样分组。
+- 测试：`test_store.py::test_reorder_bookmark`、`test_controller.py::test_reorder_bookmark_persists`；
+  e2e 新增 `history-group-header`、`bookmark-reorder`（共 69 项），既有 `history-single-delete` 改为按删除按钮计数。

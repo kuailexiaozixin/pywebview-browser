@@ -169,3 +169,18 @@ def test_save_data_is_compact(tmp_path):
     text = p.read_text(encoding="utf-8")
     assert "\n" not in text.strip()
     assert "settings" in text
+
+
+def test_reorder_bookmark(tmp_path):
+    from pwbrowser.store import reorder_bookmark, toggle_bookmark
+
+    data = load_data(tmp_path / "data.json")
+    for u in ("https://a.com", "https://b.com", "https://c.com"):
+        toggle_bookmark(data, u, u)
+    assert reorder_bookmark(data, 2, 0) is True
+    assert [b["url"] for b in data["bookmarks"]] == ["https://c.com", "https://a.com", "https://b.com"]
+    assert reorder_bookmark(data, 0, 2) is True
+    assert [b["url"] for b in data["bookmarks"]] == ["https://a.com", "https://b.com", "https://c.com"]
+    assert reorder_bookmark(data, 0, 0) is False
+    assert reorder_bookmark(data, -1, 0) is False
+    assert reorder_bookmark(data, 0, 9) is False

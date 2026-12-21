@@ -109,6 +109,7 @@ await fire(`document.getElementById('pwb-x').click()`);
 // 4) 历史面板
 await fire(`document.querySelector('[data-act=hist]').click()`);
 check('history-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
+check('history-group-header', (await evalJs(`!!document.getElementById('pwb-items') && /今天|昨天|\\d{4}-\\d{2}-\\d{2}/.test(document.getElementById('pwb-items').textContent)`, false)) === true);
 await shot('04-history-panel.png');
 
 // 4b) 历史搜索过滤 + 单条删除
@@ -123,10 +124,11 @@ await setFilter('localhost');
 const allRows = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
 check('history-search-match', allRows >= 2, `rows=${allRows}`);
 await shot('24-history-search.png');
-await fire(`(function(){var b=document.querySelectorAll('#pwb-items .pwb-item .pwb-act'); if(b.length){b[0].click(); return 1;} return 0;})()`);
+const delBefore = await evalJs(`document.querySelectorAll('#pwb-items .pwb-act[title="删除此条历史"]').length`, false);
+await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act[title="删除此条历史"]'); if(b){b.click(); return 1;} return 0;})()`);
 await sleep(700);
-const afterDel = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
-check('history-single-delete', afterDel === allRows - 1, `rows=${allRows}->${afterDel}`);
+const delAfter = await evalJs(`document.querySelectorAll('#pwb-items .pwb-act[title="删除此条历史"]').length`, false);
+check('history-single-delete', delAfter === delBefore - 1, `items=${delBefore}->${delAfter}`);
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 5) 扩展面板
@@ -421,5 +423,11 @@ for (let i = 0; i < 15 && !closeOthersOk; i++) {
   if (!closeOthersOk) await sleep(300);
 }
 check('tab-close-others', closeOthersOk);
+
+// 13.4) 书签拖拽排序（API 逻辑：reorder_bookmark）
+await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="http://localhost:8765/index.html">Index Page</A></DL>')`);
+const reordered = await apiCall('window.pywebview.api.reorder_bookmark(1, 0)');
+const bAfter = await apiCall('window.pywebview.api.get_bookmarks()');
+check('bookmark-reorder', reordered === true && bAfter.length >= 2 && bAfter[0].url.endsWith('/index.html'), `first=${bAfter[0] && bAfter[0].url}`);
 
 finish();

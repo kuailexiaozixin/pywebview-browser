@@ -198,9 +198,17 @@ _JS = """
     const show=favOn() && bookmarks.length>0 && !state.private;
     fav.style.display=show?'flex':'none';
     if(!show) return;
-    bookmarks.forEach(b=>{
+    bookmarks.forEach((b,idx)=>{
       const el=document.createElement('b'); el.textContent=b.title||b.url; el.title=b.url;
+      el.draggable=true;
       el.onclick=()=>api.navigate(b.url);
+      el.ondragstart=(e)=>{ try{ e.dataTransfer.setData('text/plain', String(idx)); e.dataTransfer.effectAllowed='move'; }catch(_){} };
+      el.ondragover=(e)=>{ e.preventDefault(); };
+      el.ondrop=async (e)=>{
+        e.preventDefault();
+        let from=-1; try{ from=parseInt(e.dataTransfer.getData('text/plain'),10); }catch(_){}
+        if(from>=0 && from!==idx && await api.reorder_bookmark(from, idx)) await refreshBookmarks();
+      };
       fav.appendChild(el);
     });
   }
@@ -257,6 +265,11 @@ _JS = """
     panelItems.innerHTML='';
     if(!rows.length){ const d=document.createElement('div'); d.className='pwb-item'; d.textContent='（空）'; panelItems.appendChild(d); }
     rows.forEach(r=>{
+      if(r.header){
+        const h=document.createElement('div'); h.className='pwb-item';
+        h.style.cssText='cursor:default;color:var(--mut);font-size:12px;font-weight:600;padding-top:8px';
+        h.textContent=r.header; panelItems.appendChild(h); return;
+      }
       if(r.file){
         const d=document.createElement('div'); d.className='pwb-item'; d.style.cursor='default';
         const lab=document.createElement('span'); lab.textContent=r.label+' '; d.appendChild(lab);
@@ -395,13 +408,26 @@ _JS = """
     });
   }
   let histQuery='';
+  function dayLabel(ts){
+    const d=new Date((ts||0)*1000), n=new Date();
+    const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+    if(sameDay(d,n)) return '今天';
+    if(sameDay(d,new Date(n.getTime()-86400000))) return '昨天';
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
   async function openHistoryPanel(){
     const l=await api.get_history(100, histQuery)||[];
     const rows=[
       {input:'搜索历史（按标题 / 网址筛选）', value:histQuery, onInput:(q)=>{ histQuery=q; openHistoryPanel(); setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0); }},
       {label:'🗑 清除全部历史', act:'clear'},
-    ].concat(l.map(x=>({label:x.title, sub:x.url, value:x.url, ts:x.ts,
-      buttons:[{label:'🗑', title:'删除此条历史', fn:async()=>{ await api.remove_history(x.url, x.ts); openHistoryPanel(); }}]})));
+    ];
+    let lastDay='';
+    l.forEach(x=>{
+      const dl=dayLabel(x.ts);
+      if(dl!==lastDay){ rows.push({header:dl}); lastDay=dl; }
+      rows.push({label:x.title, sub:x.url, value:x.url, ts:x.ts,
+        buttons:[{label:'🗑', title:'删除此条历史', fn:async()=>{ await api.remove_history(x.url, x.ts); openHistoryPanel(); }}]});
+    });
     openPanel('历史记录', rows, r=>{ if(r.act==='clear'){ api.clear_history(); histQuery=''; openHistoryPanel(); } else api.navigate(r.value); });
   }
 

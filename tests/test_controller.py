@@ -485,3 +485,13 @@ def test_close_other_tabs(ctl):
     assert len(ctl.get_state()["tabs"]) == 1
     ctl.reopen_tab()
     assert len(ctl.get_state()["tabs"]) == 2
+
+
+def test_reorder_bookmark_persists(ctl, tmp_path):
+    for u in ("https://a.com", "https://b.com"):
+        ctl.navigate(u)
+        ctl.toggle_bookmark()
+    assert ctl.reorder_bookmark(1, 0) is True
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert [b["url"] for b in c2.get_bookmarks()] == ["https://b.com", "https://a.com"]
+    assert ctl.reorder_bookmark(0, 5) is False

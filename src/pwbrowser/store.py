@@ -185,3 +185,12 @@ def clear_finished_downloads(data: dict) -> int:
     if removed:
         data["downloads"] = kept
     return removed
+
+
+def reorder_bookmark(data: dict, old: int, new: int) -> bool:
+    marks = data.get("bookmarks", [])
+    if not (0 <= old < len(marks)) or not (0 <= new < len(marks)) or old == new:
+        return False
+    item = marks.pop(old)
+    marks.insert(new, item)
+    return True

@@ -89,3 +89,8 @@ e2e 探针 CDP `send` 增加 10s 超时防挂死；探针 `READY` 判定收紧�
   文件 256KB → **183KB（-29%）**，`json.dump` 4.9ms → **4.0ms**；写盘更小更快，`data.json` 仍为合法 UTF-8 JSON。
 - 复测（冻结 EXE 温启动）：`page_load 132–134 / back 94–110 / new_tab 62–63 / menu 23 / panel 15–16 / api 1–2 ms`，
   无回归；pytest 129、e2e 67 全通过。
+
+
+## 第四轮复测（收藏夹排序/历史分组后）
+冻结 EXE 温启动：`cdp 2347(冷)/—  ready 2416  page_load 147  back 93  new_tab 62  menu 1  panel 16  api 2`（ms），
+与第三轮持平，无性能回归。

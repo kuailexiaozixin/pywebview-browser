@@ -179,6 +179,12 @@ class Controller:
             self._persist()
         return n
 
+    def reorder_bookmark(self, old: int, new: int) -> bool:
+        ok = store.reorder_bookmark(self.data, old, new)
+        if ok:
+            self._persist()
+        return ok
+
     def remove_bookmark(self, url: str) -> bool:
         removed = store.remove_bookmark(self.data, url)
         if removed:
