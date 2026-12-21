@@ -48,7 +48,8 @@ const out = {};
 await waitFor(READY, 20000);
 
 if (mode === 'tabs') {
-  for (let i = 0; i < 20; i++) {
+  const count = Number(process.argv[5] || 20);
+  for (let i = 0; i < count; i++) {
     await ev(`(function(){window.pywebview.api.new_tab();return 1;})()`);
     await sleep(120);
   }
