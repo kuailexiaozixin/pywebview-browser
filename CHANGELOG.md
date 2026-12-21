@@ -49,6 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `TabManager.from_state` KeyError on corrupted session entries (missing `url` / non-dict tab); now skips malformed tabs.
 - `store.merge_bookmarks` / `record_download` crash on malformed entries / non-list downloads; now guarded.
 - `clear_finished_downloads` / `update_download` / `update_download_progress` crash on non-dict download entries; now guarded.
+- `update_bookmark` / `remove_history` / `reorder_bookmark` crash on malformed entries; now guarded (reorder writes back filtered list).
 - Initial page load was not recorded in history (now recorded once, deduplicated).
 - Same-URL navigation (new-tab button / Home on the local new-tab page) left the pywebview bridge
   cleared; now uses native `CoreWebView2.Reload()` so the bridge is rebuilt and toolbar stays.

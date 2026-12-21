@@ -157,12 +157,13 @@ def remove_bookmark(data: dict, url: str) -> bool:
 
 def remove_history(data: dict, url: str, ts=None) -> bool:
     """按 (url, ts) 删除单条历史；ts 为 None 时删除该 url 的全部记录。"""
-    hist = data.get("history", [])
+    hist = [h for h in data.get("history", []) if isinstance(h, dict)]
     before = len(hist)
     if ts is None:
         hist[:] = [h for h in hist if h.get("url") != url]
     else:
         hist[:] = [h for h in hist if not (h.get("url") == url and h.get("ts") == ts)]
+    data["history"] = hist
     return len(hist) != before
 
 
@@ -188,8 +189,8 @@ def update_bookmark(data: dict, old_url: str, new_url: str, title: str = "") -> 
     new_url = str(new_url or "").strip()
     if not new_url:
         return False
-    marks = data.get("bookmarks", [])
-    idx = next((i for i, b in enumerate(marks) if b["url"] == old_url), -1)
+    marks = [b for b in data.get("bookmarks", []) if isinstance(b, dict)]
+    idx = next((i for i, b in enumerate(marks) if b.get("url") == old_url), -1)
     if idx < 0:
         return False
     if new_url != old_url and any(b["url"] == new_url for b in marks):
@@ -209,9 +210,10 @@ def clear_finished_downloads(data: dict) -> int:
 
 
 def reorder_bookmark(data: dict, old: int, new: int) -> bool:
-    marks = data.get("bookmarks", [])
+    marks = [b for b in data.get("bookmarks", []) if isinstance(b, dict)]
     if not (0 <= old < len(marks)) or not (0 <= new < len(marks)) or old == new:
         return False
     item = marks.pop(old)
     marks.insert(new, item)
+    data["bookmarks"] = marks
     return True

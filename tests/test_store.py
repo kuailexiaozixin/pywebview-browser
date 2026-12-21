@@ -12,6 +12,8 @@ from pwbrowser.store import (
     record_download,
     update_download,
     clear_finished_downloads,
+    update_bookmark,
+    remove_history,
 )
 
 
@@ -253,3 +255,17 @@ def test_update_download_skips_malformed(tmp_path):
     data["downloads"] = [{"path": "C:/a.zip"}, "garbage"]
     assert update_download(data, "C:/a.zip", "completed") is True
     assert data["downloads"][0]["state"] == "completed"
+
+
+def test_update_bookmark_skips_malformed(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["bookmarks"] = [{"url": "https://a.com"}, "garbage"]
+    assert update_bookmark(data, "https://a.com", "https://b.com", "B") is True
+    assert data["bookmarks"][0]["url"] == "https://b.com"
+
+
+def test_remove_history_skips_malformed(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["history"] = [{"url": "https://h.com", "ts": 1}, "garbage"]
+    assert remove_history(data, "https://h.com", 1) is True
+    assert data["history"] == []
