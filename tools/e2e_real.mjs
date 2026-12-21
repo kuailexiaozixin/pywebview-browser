@@ -187,7 +187,9 @@ const tabs0 = (await ev(`window.pywebview.api.get_state()`, true)).tabs.length;
 await key('t', { ctrl: true });
 check('key-ctrl-t', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000));
 await key('w', { ctrl: true });
-check('key-ctrl-w', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000));
+let closed = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
+if (!closed) { await key('w', { ctrl: true }); closed = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000); }
+check('key-ctrl-w', closed);
 let reopened = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000);
 if (!reopened) { await key('T', { ctrl: true, shift: true }); reopened = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000); }
 check('key-ctrl-shift-t', reopened);

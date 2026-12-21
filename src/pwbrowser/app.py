@@ -251,6 +251,14 @@ def _print_page(window) -> bool:
     return True
 
 
+def _inject_shell_into(core, ctl: Controller) -> None:
+    """向第二个 WebView2 注入同一份文档起始脚本（桥接不可用时外壳仍挂载 CSS+HTML）。"""
+    try:
+        core.AddScriptToExecuteOnDocumentCreatedAsync(inject_js(ctl))
+    except Exception:
+        pass
+
+
 def _toggle_split(window, ctl: Controller) -> bool:
     """分屏：同 WinForms 窗体右侧停靠第二个 WebView2 显示当前页；再次调用关闭。"""
     form = window.native
@@ -288,6 +296,7 @@ def _toggle_split(window, ctl: Controller) -> bool:
         def on_ready(sender, args) -> None:
             try:
                 if args.IsSuccess:
+                    _inject_shell_into(sender.CoreWebView2, ctl)
                     sender.CoreWebView2.Navigate(initial_url(ctl))
             except Exception:
                 pass

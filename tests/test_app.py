@@ -536,3 +536,15 @@ def test_low_mem_enabled_env_and_settings(tmp_path, monkeypatch):
     assert app_mod.low_mem_enabled(tmp_path) is True
     monkeypatch.setenv("PWB_MEM_LOW", "1")
     assert app_mod.low_mem_enabled(tmp_path) is True
+
+
+def test_inject_shell_into_second_view(tmp_path):
+    seen = {}
+
+    class Core:
+        def AddScriptToExecuteOnDocumentCreatedAsync(self, js):
+            seen["js"] = js
+
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    app_mod._inject_shell_into(Core(), ctl)
+    assert "#pwb" in seen["js"] and "api.get_state()" in seen["js"]

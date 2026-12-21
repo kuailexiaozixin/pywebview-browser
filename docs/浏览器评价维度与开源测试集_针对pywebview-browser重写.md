@@ -460,7 +460,7 @@ CI 里还有 `node --check` 检查生成的注入 JS 语法，以及 `if ($size 
 
 **体积解剖**（24.85 MB，另一轮 24.92 MB）：python313.dll 5.87 / exe 5.04 / libcrypto+libssl 9.0 / base_library.zip 1.34 / unicodedata 0.67 / WebView2 Core.dll 0.62 / msvcp140 0.55 MB；裁剪靠 `excludes`（cryptography -9.9 MB、decimal/lzma/bz2/xml/pydoc -1.2 MB）、过滤 `Python.Runtime.xml`、清 dist 残留；并记录了两次**回退**（删 win-arm64 加载器触发 `interop_dll_path` FileNotFoundError；排 `unicodedata` 会让 bottle 导入失败）。Evergreen 不随包，改 Fixed Version 自述代价约 +150 MB[31][36]。
 
-**仍未实现亦未测**：侧边栏、账户同步、密码库、广告拦截、自动更新/在线更新；分屏第二视图无注入外壳与 js_api；翻译靠 Bing `translatetheweb.com` 代理而非内置 API；虚拟标签切换 = 重新加载、页内 JS 状态不保留[27][32]。这几项落在清单第 3、5、6、7 项。
+**仍未实现亦未测**：侧边栏、账户同步、密码库、广告拦截、自动更新/在线更新；分屏第二视图已注入外壳（CSS+HTML，桥接仍单窗口）；翻译靠 Bing `translatetheweb.com` 代理而非内置 API；虚拟标签切换 = 重新加载、页内 JS 状态不保留[27][32]。这几项落在清单第 3、5、6、7 项。
 
 ---
 
