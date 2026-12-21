@@ -31,6 +31,11 @@
       "detail": ""
     },
     {
+      "name": "addr-autocomplete-keyboard-select",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "menu-opens",
       "ok": true,
       "detail": ""
@@ -183,7 +188,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=25203"
+      "detail": "size=25217"
     },
     {
       "name": "extensions-manager",

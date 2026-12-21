@@ -63,6 +63,10 @@ unicodedata 0.67 / WebView2 Core.dll 0.62 / msvcp140 0.55 / 其余 <0.5。
   删 arm64 加载器会 `FileNotFoundError: Cannot find win-arm64`。
 - 排除 stdlib 必须按真实导入链验证：`http.server → email/html`、`bottle → unicodedata`。
 
+## 重建复验二（2026-12-22，地址栏自动补全后）
+
+源码新增地址栏自动补全后再次重建：产物 **25.09 MB**，`eval --exe` **18/18 PASS**，e2e **76/76 PASS**（含 `addr-autocomplete-*`）。
+
 ## 重建复验（2026-12-22）
 
 源码多轮修复后重新 `python -m PyInstaller --clean --noconfirm build.pywebview-browser.spec`：

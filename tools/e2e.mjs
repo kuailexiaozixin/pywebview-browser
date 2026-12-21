@@ -96,6 +96,8 @@ check('address-bar-visible', await evalJs(`(function(){var a=document.getElement
 await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="http://localhost:8765/index.html">Index Page</A></DL>')`);
 await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.value='index';a.dispatchEvent(new Event('input',{bubbles:true}));return 1;})()`, false);
 check('addr-autocomplete-suggests', await waitFor(`getComputedStyle(document.getElementById('pwb-sugg')).display==='block' && document.querySelectorAll('#pwb-sugg div').length>=1`, 4000));
+await evalJs(`(function(){document.getElementById('pwb-addr').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1;})()`, false);
+check('addr-autocomplete-keyboard-select', await waitFor(`document.querySelector('#pwb-sugg div.sel')`, 3000));
 await evalJs(`(function(){document.getElementById('pwb-addr').blur();return 1;})()`, false);
 await shot('01-home.png');
 
