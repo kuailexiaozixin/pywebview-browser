@@ -571,3 +571,8 @@ def test_reorder_tab_persists(ctl, tmp_path):
 def test_get_history_skips_malformed_entries(ctl):
     ctl.data["history"] = [{"url": "https://a.com", "ts": 1}, "garbage", {"url": "https://b.com", "ts": 2}]
     assert [h["url"] for h in ctl.get_history()] == ["https://b.com", "https://a.com"]
+
+
+def test_get_downloads_skips_malformed_entries(ctl):
+    ctl.data["downloads"] = [{"path": "C:/x.zip"}, "garbage", {"path": "C:/y.zip"}]
+    assert [d["path"] for d in ctl.get_downloads()] == ["C:/x.zip", "C:/y.zip"]

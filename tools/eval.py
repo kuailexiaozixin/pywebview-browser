@@ -139,6 +139,8 @@ def main() -> int:
               f"page_load_ms={out.get('page_load_ms')} err={out.get('page_load_err')}")
         check("E14-api-latency-ms", out.get("api_ms") is not None and out.get("api_ms", 9999) <= 1000,
               f"api_ms={out.get('api_ms')} err={out.get('api_err')}")
+        check("E15-cdp-target-page", out.get("target_page", 0) >= 1,
+              f"target_page={out.get('target_page')} err={out.get('target_err')}")
         a11y = out.get("a11y") or {}
         check("E6-a11y-accessible-names", a11y.get("missing") == [],
               f"total={a11y.get('total')} missing={a11y.get('missing')}")

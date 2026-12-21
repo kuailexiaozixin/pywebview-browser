@@ -90,7 +90,7 @@ tools/          自动化验证：e2e.py（编排）+ e2e.mjs（CDP）+ site/ + 
 
 ```bash
 python -m pytest        # 150 用例（含同 URL 导航重载修复、书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航、对比度 AA）
-python tools/eval.py    # 14 项自建评测（单依赖/包体积/对比度/E 引擎/CDP 域/无障碍/隐私/清数据/虚拟标签内存）→ docs/evaluation_report.json；--exe 测冻结包
+python tools/eval.py    # 15 项自建评测（单依赖/包体积/对比度/E 引擎/CDP 域/无障碍/隐私/清数据/虚拟标签内存）→ docs/evaluation_report.json；--exe 测冻结包
 python tools/e2e.py     # 74 项 CDP 断言型端到端检查 + 30 张界面截图 → docs/images/（不支持 --exe；--exe 仅用于 eval.py）
 python tools/e2e_real.py # 53 项真实输入（CDP Input 鼠标/键盘/右键）端到端 → 覆盖每个按钮与手动操作
 ```

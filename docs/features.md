@@ -90,7 +90,7 @@
   或一键 `python tools/e2e.py`（本地站 + 隔离数据目录 + 启动 + 断言 + 截图 + 清理）。
 - 实现：`app.py` 读 `PWB_CDP_PORT` 设 `webview.settings['REMOTE_DEBUGGING_PORT']`；
   `tools/e2e.mjs` 用 Node 原生 WebSocket 连 CDP，`Runtime.evaluate` 断言、`Page.captureScreenshot` 落盘。
-- 测试：15 项检查（工具栏/地址栏/扩展注入/菜单/三面板/查找/深色/新标签/缩放/关闭标签）。
+- 测试：14 项检查（工具栏/地址栏/扩展注入/菜单/三面板/查找/深色/新标签/缩放/关闭标签）。
 
 
 ## 16. 收藏夹栏
@@ -424,8 +424,8 @@
 
 ## 51. 评测套件、同 URL 切换优化与无障碍标记（需求 11）
 
-- **自建评测套件**（`tools/eval.py` + `tools/eval.mjs`，`python tools/eval.py [--exe]`，产出 `docs/evaluation_report.json`）：14 项检查——E1 单依赖（仅 `pywebview`）、E2 冻结包体积（≤40MB，实测 25.08 MB）、E3 WCAG AA 对比度（≥4.5:1，light/dark × fg/mut × bg/chrome，最小 5.41:1）、E4 引擎版本（`Edg/`）、E5 CDP 能力域（Runtime/Page/Network/Input/DOM/Memory/Accessibility/Emulation/Performance/Schema 均在，共 35 个域）、E6 注入 UI 无障碍（全部可交互元素均有可访问名称，total=33 missing=[]）、E7 焦点可见（`focus-visible` outline 2px solid var(--hi)）、E8 隐私模式导航不写入历史、E9 原生 `ClearBrowsingDataAsync` 清除 Cookie/缓存/站点存储、E10 虚拟标签内存增量（5/21 标签时进程树 RSS 增量 ≤60MB）、E11 CDP 协议端点（/json/protocol 域 ≥10）、E12 真实页面加载耗时（performance.timing ≤5000ms）、E13 隐私模式隐藏收藏夹栏、E14 js_api 往返延迟（api_ms ≤1000ms）。
+- **自建评测套件**（`tools/eval.py` + `tools/eval.mjs`，`python tools/eval.py [--exe]`，产出 `docs/evaluation_report.json`）：15 项检查——E1 单依赖（仅 `pywebview`）、E2 冻结包体积（≤40MB，实测 25.08 MB）、E3 WCAG AA 对比度（≥4.5:1，light/dark × fg/mut × bg/chrome，最小 5.41:1）、E4 引擎版本（`Edg/`）、E5 CDP 能力域（Runtime/Page/Network/Input/DOM/Memory/Accessibility/Emulation/Performance/Schema 均在，共 35 个域）、E6 注入 UI 无障碍（全部可交互元素均有可访问名称，total=33 missing=[]）、E7 焦点可见（`focus-visible` outline 2px solid var(--hi)）、E8 隐私模式导航不写入历史、E9 原生 `ClearBrowsingDataAsync` 清除 Cookie/缓存/站点存储、E10 虚拟标签内存增量（5/21 标签时进程树 RSS 增量 ≤60MB）、E11 CDP 协议端点（/json/protocol 域 ≥10）、E12 真实页面加载耗时（performance.timing ≤5000ms）、E13 隐私模式隐藏收藏夹栏、E14 js_api 往返延迟（api_ms ≤1000ms）、E15 CDP 自动化面（Target.getTargets 至少一个 page 目标）。
 - **同 URL 切换优化**：`Controller._show_url()` 在目标 URL 与当前显示（`nav_state`/`_loaded_url`）相同时仅持久化状态、跳过 pywebview `load_url`，避免清空 `_pywebviewready` 桥接事件（修复“新建标签/主页无反应、丢工具栏”）；同 URL 导航改用原生 `CoreWebView2.Reload()`（真实导航，会重建桥接）；标签页拖拽/重开等也走 `_show_url`。见 `test_controller.py`（`test_same_url_navigation_uses_native_reload`、`test_new_tab_same_as_current_skips_navigation`、`test_activate_same_url_tab_skips_navigation`、`test_same_url_without_native_falls_back_to_load_url`）。
 - **无障碍标记**：全部 toolbar/button/select/input/tab/role=menuitem/a 均有 `title`/`aria-label`/`placeholder`/文本名；`focus-visible` 2px outline（验证 `data-act=back`）；聚焦卡环绕标签；NTP 与面板键盘导航（`tabIndex` + `role="menuitem"`）。eval E6/E7 均 PASS（开发模式与冻结 EXE 各 10/10；EXE 退出码 2 仅为 CDP 端点就绪时序，非产品缺陷）。
 - **注意**：`tools/e2e.py` 不支持 `--exe`（只支持开发模式；用户脚本冻结包里不包含，且 e2e 需启动 `main.py`）；仅 `tools/eval.py` 支持 `--exe` 测冻结包。
-- 测试：14/14 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 167 通过，`e2e.py` 74/74，`e2e_real.py` 53/53。
+- 测试：15/15 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 167 通过，`e2e.py` 74/74，`e2e_real.py` 53/53。

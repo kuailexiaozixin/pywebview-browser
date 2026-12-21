@@ -345,7 +345,7 @@ class Controller:
                 return
 
     def get_downloads(self) -> list:
-        return list(self.data.get("downloads", []))
+        return [d for d in self.data.get("downloads", []) if isinstance(d, dict)]
 
     def set_zoom(self, factor) -> float:
         try:

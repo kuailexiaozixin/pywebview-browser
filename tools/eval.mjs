@@ -118,7 +118,13 @@ try {
   out.clear_data_ok = (await apiCall('window.pywebview.api.clear_browsing_data()')) === true;
 } catch (e) { out.privacy_history_unchanged = false; out.clear_data_ok = false; out.privacy_err = e.message; }
 
-// 4) js_api 往返延迟（注入桥响应性）
+// 4) CDP 自动化面：Target.getTargets 至少一个 page 目标
+try {
+  const tg = await send('Target.getTargets');
+  out.target_page = (tg.targetInfos || []).filter(t => t.type === 'page').length;
+} catch (e) { out.target_page = 0; out.target_err = e.message; }
+
+// 5) js_api 往返延迟（注入桥响应性）
 try {
   const t0 = Date.now();
   await apiCall('window.pywebview.api.get_state()');
