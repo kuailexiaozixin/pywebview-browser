@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-22 00:20:27",
+  "date": "2026-12-22 00:40:53",
   "mode": "exe",
   "checks": [
     {
@@ -55,7 +55,7 @@
     {
       "name": "E10-virtual-tabs-memory",
       "ok": true,
-      "detail": "tabs=21 delta=23.4MB (658.4->681.8)"
+      "detail": "tabs=21 delta=39.5MB (656.6->696.1)"
     }
   ],
   "failed": 0,
@@ -63,9 +63,9 @@
     "contrast_min": 5.41,
     "cdp_domains": 35,
     "engine": "Edg/159.0.4402.72",
-    "mem_before_mb": 658.4,
-    "mem_after_mb": 681.8,
-    "mem_tabs_delta_mb": 23.4,
+    "mem_before_mb": 656.6,
+    "mem_after_mb": 696.1,
+    "mem_tabs_delta_mb": 39.5,
     "tabs_after": 21,
     "adblock": "not implemented (0% tracker blocking by design)"
   },
