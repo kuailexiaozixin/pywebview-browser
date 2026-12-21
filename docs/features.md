@@ -378,3 +378,10 @@
 - **书签搜索**：书签面板顶部输入框实时过滤（标题/URL 不区分大小写，`bmQuery` 闭包变量，输入时保持焦点）。
 - 测试：`test_controller.py::test_reload_extensions_dispatches`；e2e `extension-hot-reload`（count=1）、
   `bookmark-search-filter`（无匹配时编辑按钮数为 0），共 71 项。
+
+
+## 46. 历史搜索命中高亮 + 右键“页面信息”
+- **高亮**：历史搜索时对标题/URL 命中片段用 `<mark>` 高亮（`escHtml` 转义 + `markHtml` 分段包裹，防 XSS；
+  面板行支持 `labelHtml/subHtml`）。样式 `#pwb mark` 黄底深字。
+- **页面信息**：页面右键菜单新增“页面信息”→ 面板显示 标题 / 网址 / 缩放 / 标签页序号与总数 / 隐私模式状态。
+- 测试：e2e `history-search-highlight`（marks≥1）、`page-info-panel`，共 73 项；pytest 134 通过。

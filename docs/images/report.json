@@ -56,6 +56,11 @@
       "detail": "rows=3"
     },
     {
+      "name": "history-search-highlight",
+      "ok": true,
+      "detail": "marks=1"
+    },
+    {
       "name": "history-single-delete",
       "ok": true,
       "detail": "items=1->0"
@@ -141,6 +146,11 @@
       "detail": ""
     },
     {
+      "name": "page-info-panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "tab-hover-card",
       "ok": true,
       "detail": ""
@@ -168,7 +178,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=22157"
+      "detail": "size=22324"
     },
     {
       "name": "extensions-manager",

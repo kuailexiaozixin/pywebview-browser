@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- History search hit highlighting (`<mark>`, escaped); page-info panel in context menu.
 - Extension hot-reload (re-register enabled extensions without restart); bookmarks panel search filter.
 - Favorites-bar drag-and-drop reorder; history panel grouped by day (Today/Yesterday/date).
 - Copy link as Markdown in page context menu; compact `data.json` storage; persist only once per navigation.

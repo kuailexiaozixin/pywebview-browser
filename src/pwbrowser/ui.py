@@ -72,6 +72,7 @@ font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-hover b{display:block;margin-bottom:2px}
 #pwb-hover small{color:var(--mut);word-break:break-all}
 #pwb-addr::placeholder,#pwb-findq::placeholder{color:var(--mut)}
+#pwb mark{background:#ffd54a;color:#1b1b1b;padding:0 1px;border-radius:2px}
 #pwb-main{position:relative}
 #pwb.vtabs #pwb-tabs{position:fixed;left:0;top:0;bottom:0;width:196px;padding:8px 6px;flex-direction:column;
 align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--chrome);border-right:1px solid var(--line);z-index:2147483646}
@@ -289,8 +290,9 @@ _JS = """
         return;
       }
       const d=document.createElement('div'); d.className='pwb-item';
-      d.textContent=r.label;
-      if(r.sub){ const s=document.createElement('small'); s.textContent=r.sub; d.appendChild(s); }
+      if(r.labelHtml!=null) d.innerHTML=r.labelHtml; else d.textContent=r.label;
+      if(r.subHtml!=null){ const sh=document.createElement('small'); sh.innerHTML=r.subHtml; d.appendChild(sh); }
+      else if(r.sub){ const s=document.createElement('small'); s.textContent=r.sub; d.appendChild(s); }
       if(r.bar!=null){ const pr=document.createElement('progress'); pr.max=1; pr.value=r.bar; pr.style.cssText='width:90px;margin-left:8px;vertical-align:middle'; d.appendChild(pr); }
       (r.buttons||[]).forEach(b=>{
         const btn=document.createElement('button'); btn.className='pwb-act'; btn.textContent=b.label;
@@ -427,11 +429,14 @@ _JS = """
       {label:'🗑 清除全部历史', act:'clear'},
     ];
     let lastDay='';
+    const hl=histQuery.trim();
     l.forEach(x=>{
       const dl=dayLabel(x.ts);
       if(dl!==lastDay){ rows.push({header:dl}); lastDay=dl; }
-      rows.push({label:x.title, sub:x.url, value:x.url, ts:x.ts,
-        buttons:[{label:'🗑', title:'删除此条历史', fn:async()=>{ await api.remove_history(x.url, x.ts); openHistoryPanel(); }}]});
+      const row={label:x.title, sub:x.url, value:x.url, ts:x.ts,
+        buttons:[{label:'🗑', title:'删除此条历史', fn:async()=>{ await api.remove_history(x.url, x.ts); openHistoryPanel(); }}]};
+      if(hl){ row.labelHtml=markHtml(hl, x.title); row.subHtml=markHtml(hl, x.url); }
+      rows.push(row);
     });
     openPanel('历史记录', rows, r=>{ if(r.act==='clear'){ api.clear_history(); histQuery=''; openHistoryPanel(); } else api.navigate(r.value); });
   }
@@ -521,6 +526,25 @@ _JS = """
     api.new_tab(href);
   }, false);
 
+  function escHtml(v){ return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function markHtml(q, v){
+    const raw=String(v==null?'':v), lq=String(q||'').toLowerCase();
+    if(!lq) return escHtml(raw);
+    const low=raw.toLowerCase(); let out='', i=0;
+    while(true){ const j=low.indexOf(lq,i); if(j<0){ out+=escHtml(raw.slice(i)); break; }
+      out+=escHtml(raw.slice(i,j))+'<mark>'+escHtml(raw.slice(j,j+lq.length))+'</mark>'; i=j+lq.length; }
+    return out;
+  }
+  function openPageInfo(){
+    openPanel('页面信息', [
+      {label:'标题：'+(state.title||document.title||'')},
+      {label:'网址：'+(state.url||location.href||'')},
+      {label:'缩放：'+Math.round((state.zoom||1)*100)+'%'},
+      {label:'标签页：'+((state.active||0)+1)+' / '+((state.tabs&&state.tabs.length)||1)},
+      {label:'隐私模式：'+(state.private?'开启':'关闭')},
+    ], null);
+  }
+
   // 页面右键菜单（替代默认菜单）
   document.addEventListener('contextmenu', e=>{
     if(e.target && e.target.closest && e.target.closest('#pwb')) return;
@@ -541,6 +565,7 @@ _JS = """
     items.push({label:'翻译此页', fn:()=>api.translate_page()});
     items.push({label:'网页截图', fn:doScreenshot});
     items.push({label:'打印', fn:()=>api.print_page()});
+    items.push({label:'页面信息', fn:openPageInfo});
     items.push({label:'复制页面地址', fn:()=>copy(location.href)});
     showCtx(e.clientX, e.clientY, items);
   }, true);

@@ -123,6 +123,8 @@ check('history-search-empty', emptyRows === 1, `rows=${emptyRows}`);
 await setFilter('localhost');
 const allRows = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
 check('history-search-match', allRows >= 2, `rows=${allRows}`);
+const markCount = await evalJs(`document.querySelectorAll('#pwb-items mark').length`, false);
+check('history-search-highlight', markCount >= 1, `marks=${markCount}`);
 await shot('24-history-search.png');
 const delBefore = await evalJs(`document.querySelectorAll('#pwb-items .pwb-act[title="删除此条历史"]').length`, false);
 await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act[title="删除此条历史"]'); if(b){b.click(); return 1;} return 0;})()`);
@@ -217,7 +219,9 @@ await shot('11-tab-group.png');
 await fire(`document.body.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:320,clientY:360}))`);
 check('page-ctx-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && document.querySelectorAll('#pwb-ctx div').length>=5`, 3000));
 await shot('12-context-menu.png');
-await fire(`document.dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+await fire(`(function(){var d=[...document.querySelectorAll('#pwb-ctx div')].find(x=>x.textContent==='页面信息'); if(d){d.click(); return 1;} return 0;})()`);
+check('page-info-panel', await waitFor(`document.getElementById('pwb-title').textContent.includes('页面信息') && document.getElementById('pwb-items').textContent.includes('网址：') && document.getElementById('pwb-items').textContent.includes('缩放：')`, 3000));
+await fire(`document.getElementById('pwb-x').click()`);
 
 // 7.8) 标签悬停卡片
 await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('mouseenter'))`);
