@@ -19,9 +19,10 @@ ws.onmessage = ev => {
   const m = JSON.parse(ev.data);
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
 };
-const send = (method, params = {}) => new Promise((res, rej) => {
+const send = (method, params = {}, ms = 10000) => new Promise((res, rej) => {
   const id = ++seq;
-  pending.set(id, m => m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result));
+  const timer = setTimeout(() => { pending.delete(id); rej(new Error('CDP timeout: ' + method)); }, ms);
+  pending.set(id, m => { clearTimeout(timer); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); });
   ws.send(JSON.stringify({ id, method, params }));
 });
 const evalJs = async (expr, awaitPromise = true) => {
@@ -78,7 +79,7 @@ const T0 = Date.now();
 setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 180000);
 
 const READY = `(function(){var a=window.pywebview&&window.pywebview.api;
-  return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function');})()`;
+  return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function'&&document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
 
 // 1) 工具栏注入就绪
 check('toolbar-injected', await waitFor(READY, 20000));
@@ -263,6 +264,14 @@ await fire(`document.getElementById('pwb-x').click()`);
 await fire(`document.querySelector('[data-act=keys]').click()`);
 check('shortcuts-panel', await waitFor(`document.getElementById('pwb-title').textContent.includes('快捷键一览') && document.querySelectorAll('#pwb-items .pwb-item').length>=8`, 3000));
 await shot('27-shortcuts.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.11d) 标准浏览器快捷键（Ctrl+H 历史 / Ctrl+J 下载）
+await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'h',ctrlKey:true,bubbles:true}))`);
+check('shortcut-ctrl-h-history', await waitFor(`document.getElementById('pwb-title').textContent.includes('历史记录') && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
+await fire(`document.getElementById('pwb-x').click()`);
+await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'j',ctrlKey:true,bubbles:true}))`);
+check('shortcut-ctrl-j-downloads', await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理') && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 7.12) 隐私模式徽章（开/关）

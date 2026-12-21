@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Edge standard shortcuts (Ctrl+P/H/J/Shift+O/R/Tab), active-tab scroll-into-view,
+  NTP recent-history dedupe; e2e CDP send timeout.
 - Performance harness (`tools/perf.py`, CDP timings) and `docs/performance.md`.
 - History panel search filter + single-entry delete; local new-tab "recent" section;
   accessible action buttons (`title`/`aria-label`).

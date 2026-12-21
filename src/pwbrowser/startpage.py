@@ -60,14 +60,17 @@ HTML = """<!doctype html>
         box.appendChild(el);
       });
     }).catch(function(){});
-    a.get_history(8).then(function(list){
+    a.get_history(16).then(function(list){
       var rec = document.getElementById('recent'); rec.innerHTML = '';
+      var seen = {}, n = 0;
       (list || []).forEach(function(h){
-        if(!h || !h.url || h.url.indexOf('/newtab') >= 0) return;
+        if(!h || !h.url || h.url.indexOf('/newtab') >= 0 || seen[h.url] || n >= 8) return;
+        seen[h.url] = 1; n++;
         var el = document.createElement('a'); el.textContent = h.title || h.url; el.title = h.url; el.href = '#';
         el.onclick = function(ev){ ev.preventDefault(); a.navigate(h.url); };
         rec.appendChild(el);
       });
+      rec.style.display = n ? 'flex' : 'none';
     }).catch(function(){});
     if(!window.__ntp_focus){ window.__ntp_focus = true; try{ document.getElementById('q').focus(); }catch(e){} }
   })();

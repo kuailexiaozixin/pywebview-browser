@@ -55,3 +55,21 @@ python tools/perf.py --json out.json
 - 页面加载 -38%、新建标签 -39%、后退更快；菜单/面板/api 往返无回归；全量 64 项 e2e 与 125 项单测通过。
 - 后续可继续方向：冻结包首启预热（减少 pythonnet 程序集加载）、`data.json` 历史拆分/压缩降低写放大、
   分屏第二 WebView2 懒加载资源。
+
+
+## 第二轮优化与复测（冻结 EXE 温启动，2 次）
+本轮改动：桥接/body 轮询 50→30ms；活动标签 `scrollIntoView` 保持可见；NTP 最近访问按 URL 去重并空态隐藏；
+补齐 Edge 标准快捷键（Ctrl+P 打印 / Ctrl+H 历史 / Ctrl+J 下载 / Ctrl+Shift+O 书签 / Ctrl+R 刷新 / Ctrl+Tab 切换标签）；
+e2e 探针 CDP `send` 增加 10s 超时防挂死；探针 `READY` 判定收紧为「`#pwb` + api 就绪 + 标签条已渲染」。
+
+| 指标（严格 READY） | 实测 (ms) |
+|---|---|
+| `cdp_ms` | 1582–1584 |
+| `ready_ms` | 1648–1658 |
+| `page_load_ms` | 135（上轮 120 用宽松 READY，定义变严，不可直接对比） |
+| `back_ms` | **92–94**（上轮 114–154，且本轮判定更严 → 明显更快） |
+| `new_tab_ms` | **61**（上轮 95，条件同为 tabs≥2 → **-36%**） |
+| `menu_ms` / `panel_ms` / `api_ms` | 23–24 / 14–15 / 2 |
+
+> 说明：`READY` 收紧后测量更贴近「用户可操作」时刻；开发模式复测同量级（cdp 1589 / ready 1660 /
+> page_load 130 / back 94 / new_tab 62）。

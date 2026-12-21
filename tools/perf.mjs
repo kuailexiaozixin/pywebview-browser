@@ -24,7 +24,7 @@ async function timeUntil(expr, timeout = 15000, step = 15, absolute = false) {
   }
   return -1;
 }
-const READY = `(function(){var a=window.pywebview&&window.pywebview.api;return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function');})()`;
+const READY = `(function(){var a=window.pywebview&&window.pywebview.api;return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function'&&document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
 const out = {};
 out.ready_ms = await timeUntil(READY, 25000, 30, true);
 

@@ -331,3 +331,13 @@
   `set_title`/`on_nav` 仅确有变化才写盘。
 - 结果（冻结 EXE）：`page_load` 193→**120ms（-38%）**、`new_tab` 155→**95ms（-39%）**、`back` 平均 -17%；
   菜单/面板/api 无回归；e2e 64/64、单测 125/125 通过。详见 `docs/performance.md`。
+
+
+## 41. Edge 标准快捷键补齐 + 交互细节（第二轮性能/体验）
+- 新增快捷键：`Ctrl+P` 打印、`Ctrl+H` 历史记录面板、`Ctrl+J` 下载管理面板、`Ctrl+Shift+O` 书签面板、
+  `Ctrl+R` 刷新、`Ctrl+Tab` / `Ctrl+Shift+Tab` 切换标签；已在“快捷键一览”面板同步列出。
+- 活动标签 `scrollIntoView({block:'nearest',inline:'nearest'})`：多标签/垂直标签时活动标签始终可见。
+- NTP“最近访问”按 URL 去重（最多 8 条，无记录时隐藏该区），避免重复条目。
+- 性能：桥接等待轮询 50→30ms；e2e 探针 CDP `send` 加 10s 超时（防偶发挂死拖到全局超时）；
+  探针 `READY` 收紧为“标签条已渲染”，测量更真实。冻结 EXE 复测 `new_tab 61ms`、`back 92–94ms`。
+- 测试：e2e 新增 `shortcut-ctrl-h-history`、`shortcut-ctrl-j-downloads`（共 66 项）；`test_startpage` 校验去重逻辑。

@@ -181,6 +181,16 @@
       "detail": ""
     },
     {
+      "name": "shortcut-ctrl-h-history",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shortcut-ctrl-j-downloads",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "privacy-badge",
       "ok": true,
       "detail": ""

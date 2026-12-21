@@ -30,3 +30,4 @@ def test_handler_serves_newtab_and_204_else():
 def test_html_has_recent_history_section():
     assert "id=\"recent\"" in startpage.HTML
     assert "get_history" in startpage.HTML
+    assert "seen[" in startpage.HTML

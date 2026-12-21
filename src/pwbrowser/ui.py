@@ -140,7 +140,7 @@ _JS = """
   if(window.__pwb_injected) return; window.__pwb_injected=true;
   // 先等 body 出现即插入外壳（不等桥接，尽早显示工具栏）；再以 50ms 轮询等待 api 就绪
   let body=null;
-  for(let i=0;i<300 && !body;i++){ body=document.body; if(!body) await new Promise(r=>setTimeout(r,50)); }
+  for(let i=0;i<500 && !body;i++){ body=document.body; if(!body) await new Promise(r=>setTimeout(r,30)); }
   if(!body) return;
   document.head.insertAdjacentHTML('afterbegin', `__CSS__`);
   document.body.insertAdjacentHTML('afterbegin', `__HTML__`);
@@ -149,7 +149,7 @@ _JS = """
   for(let i=0;i<300 && !api;i++){
     const p=window.pywebview&&window.pywebview.api;
     if(p&&typeof p.get_state==='function') api=p;
-    if(!api) await new Promise(r=>setTimeout(r,50));
+    if(!api) await new Promise(r=>setTimeout(r,30));
   }
   if(!api) return;
   const $=s=>document.querySelector(s);
@@ -231,6 +231,8 @@ _JS = """
       el.onmouseleave=hideHover;
       tabsEl.appendChild(el);
     });
+    const actEl=tabsEl.querySelector('.on');
+    if(actEl&&actEl.scrollIntoView){ try{ actEl.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){} }
     const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)';
     plus.onclick=()=>api.new_tab();
     tabsEl.appendChild(plus);
@@ -444,6 +446,12 @@ _JS = """
       {label:'Ctrl+T', sub:'新建标签页'},
       {label:'Ctrl+W', sub:'关闭当前标签页'},
       {label:'Ctrl+Shift+T', sub:'重新打开关闭的标签页'},
+      {label:'Ctrl+Tab / Ctrl+Shift+Tab', sub:'切换到下一个 / 上一个标签页'},
+      {label:'Ctrl+H', sub:'历史记录'},
+      {label:'Ctrl+J', sub:'下载管理'},
+      {label:'Ctrl+Shift+O', sub:'书签'},
+      {label:'Ctrl+P', sub:'打印'},
+      {label:'Ctrl+R', sub:'刷新'},
       {label:'Ctrl+L', sub:'聚焦地址栏'},
       {label:'Ctrl+F', sub:'页内查找（Enter 下一个 / Shift+Enter 上一个）'},
       {label:'F5', sub:'刷新'},
@@ -521,6 +529,12 @@ _JS = """
     if(e.ctrlKey&&k==='-'){e.preventDefault();setZoom(getZoom()-0.1);return;}
     if(e.ctrlKey&&k==='0'){e.preventDefault();setZoom(1);return;}
     if(e.key==='Escape'){hideCtx();closePanel();menu.classList.remove('on');findBar.classList.remove('on');return;}
+    if(e.ctrlKey&&k==='p'){e.preventDefault();api.print_page();return;}
+    if(e.ctrlKey&&k==='h'){e.preventDefault();openHistoryPanel();return;}
+    if(e.ctrlKey&&k==='j'){e.preventDefault();openDownloadsPanel();return;}
+    if(e.ctrlKey&&e.shiftKey&&k==='o'){e.preventDefault();openBookmarksPanel();return;}
+    if(e.ctrlKey&&k==='r'){e.preventDefault();api.reload();return;}
+    if(e.ctrlKey&&k==='tab'){e.preventDefault(); if(state.tabs.length>1){ const n=(state.active+(e.shiftKey?-1:1)+state.tabs.length)%state.tabs.length; api.activate_tab(n); } return;}
     if(e.key==='F5'){e.preventDefault();api.reload();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='t'){e.preventDefault();api.reopen_tab();return;}
     if(e.ctrlKey&&k==='t'){e.preventDefault();api.new_tab();return;}
