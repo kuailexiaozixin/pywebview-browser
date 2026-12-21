@@ -36,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 同 URL 切换优化（`Controller._show_url` 与 `CoreWebView2.Reload` 替代 `load_url`，避免桥接清空；见 `test_controller.py`）。
 - 无障碍标记（`aria-label`/`title`/`placeholder` + `focus-visible` 2px outline；见 `docs/features.md` §51）。
 - pytest 186 通过、e2e 77/77、e2e_real 53/53。
+- Autocomplete suggestions dedupe by URL (bookmark wins over history).
 
 ### Performance
 - Initial navigation via native `CoreWebView2.Navigate`; skip env interception when no extensions;
