@@ -69,3 +69,10 @@ def test_fav_bookmark_middle_click_opens_new_tab():
 def test_poll_rerenders_on_private_change():
     js = ui.chrome_js()
     assert "st.private!==state.private" in js
+
+
+def test_addr_autocomplete_suggestions():
+    js = ui.chrome_js()
+    assert "renderSugg" in js and "#pwb-sugg" in js
+    assert "api.get_history(80)" in js
+    assert "role='option'" in js or 'role="option"' in js or "setAttribute('role','option')" in js

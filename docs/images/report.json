@@ -26,6 +26,11 @@
       "detail": ""
     },
     {
+      "name": "addr-autocomplete-suggests",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "menu-opens",
       "ok": true,
       "detail": ""
@@ -178,7 +183,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=24403"
+      "detail": "size=25203"
     },
     {
       "name": "extensions-manager",

@@ -72,6 +72,10 @@ font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-hover b{display:block;margin-bottom:2px}
 #pwb-hover small{color:var(--mut);word-break:break-all}
 #pwb-addr::placeholder,#pwb-findq::placeholder{color:var(--mut)}
+#pwb-sugg{position:absolute;top:100%;left:8px;right:8px;margin-top:2px;display:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);max-height:260px;overflow:auto;z-index:9}
+#pwb-sugg div{padding:6px 10px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+#pwb-sugg div small{color:var(--mut);margin-left:8px;font-size:11px}
+#pwb-sugg div.sel{background:var(--tabhover)}
 #pwb mark{background:#ffd54a;color:#1b1b1b;padding:0 1px;border-radius:2px}
 #pwb button:focus-visible,#pwb [tabindex]:focus-visible,#pwb a:focus-visible,#pwb input:focus-visible,#pwb select:focus-visible{outline:2px solid var(--hi);outline-offset:1px}
 .pwb-item.sel{background:var(--tabhover);outline:1px solid var(--hi);outline-offset:-1px}
@@ -98,7 +102,8 @@ _HTML = """
     <span id="pwb-priv" title="隐私模式：不记录历史">🕶 隐私</span>
     <div id="pwb-omni">
       <span id="pwb-omni-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-      <input id="pwb-addr" data-act="addr" spellcheck="false" placeholder="搜索或输入网址" aria-label="地址栏">
+      <input id="pwb-addr" data-act="addr" spellcheck="false" placeholder="搜索或输入网址" aria-label="地址栏" autocomplete="off">
+    <div id="pwb-sugg" role="listbox"></div>
       <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     </div>
     <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
@@ -163,7 +168,7 @@ _JS = """
   const panel=document.getElementById('pwb-panel'), panelItems=$('#pwb-items'), findBar=$('#pwb-find'), findQ=$('#pwb-findq');
   const ctx=$('#pwb-ctx'), hover=$('#pwb-hover');
   let state={tabs:[],active:0,can_back:false,can_forward:false,url:'',title:'',private:false,favicon:'',audio:false};
-  let bookmarks=[];
+  let bookmarks=[]; let hist=[];
   const GCOLORS=['#d13438','#ff8c00','#107c10','#0078d4','#5c2d91','#e3008c','#00b7c3','#8764b8'];
   function favOn(){ try{ return localStorage.getItem('pwb_favbar')!=='0'; }catch(e){ return true; } }
   function syncPad(){
@@ -533,7 +538,32 @@ _JS = """
   const vtb=$('#pwb-vtabstoggle'); if(vtb){ vtb.checked=vtOn(); vtb.onchange=toggleVtabs; }
   if(vtOn()) root.classList.add('vtabs');
 
-  addr.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addr.blur();api.navigate(addr.value);e.stopPropagation();}});
+  const sugg=$('#pwb-sugg');
+  function renderSugg(q){
+    q=(q||'').trim().toLowerCase();
+    if(!q){ sugg.style.display='none'; return; }
+    const pool=[...bookmarks.map(b=>({url:b.url,t:b.title||b.url,bm:1})),
+                ...hist.map(h=>({url:h.url,t:h.title||h.url,bm:0}))]
+      .filter(x=>x.url&&(x.t.toLowerCase().includes(q)||x.url.toLowerCase().includes(q)))
+      .slice(0,8);
+    sugg.innerHTML='';
+    pool.forEach(x=>{ const d=document.createElement('div'); d.setAttribute('role','option'); d.innerHTML='<span>'+escHtml(x.t)+'</span><small>'+(x.bm?'★ ':'')+escHtml(x.url)+'</small>'; d.onmousedown=(ev)=>{ev.preventDefault(); addr.value=x.url; sugg.style.display='none'; api.navigate(x.url); }; sugg.appendChild(d); });
+    sugg._items=pool; sugg._sel=-1;
+    sugg.style.display=pool.length?'block':'none';
+  }
+  addr.addEventListener('input',()=>renderSugg(addr.value));
+  addr.addEventListener('keydown',e=>{
+    const vis=sugg.style.display==='block'&&sugg._items&&sugg._items.length;
+    if(e.key==='ArrowDown'&&vis){e.preventDefault(); sugg._sel=(sugg._sel+1)%sugg._items.length; [...sugg.children].forEach((c,i)=>c.classList.toggle('sel',i===sugg._sel)); return;}
+    if(e.key==='ArrowUp'&&vis){e.preventDefault(); sugg._sel=(sugg._sel-1+sugg._items.length)%sugg._items.length; [...sugg.children].forEach((c,i)=>c.classList.toggle('sel',i===sugg._sel)); return;}
+    if(e.key==='Enter'){ e.preventDefault();
+      if(vis&&sugg._sel>=0){ const x=sugg._items[sugg._sel]; addr.value=x.url; sugg.style.display='none'; api.navigate(x.url); }
+      else { addr.blur(); api.navigate(addr.value); }
+      e.stopPropagation(); return;
+    }
+    if(e.key==='Escape'){ sugg.style.display='none'; }
+  });
+  addr.addEventListener('blur',()=>{ setTimeout(()=>{ sugg.style.display='none'; },150); });
 
   function findNext(back){ const q=findQ.value; if(!q) return; try{ window.find(q, false, !!back, true); }catch(e){} }
   findQ.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();findNext(e.shiftKey);} else if(e.key==='Escape'){findBar.classList.remove('on');} e.stopPropagation(); });
@@ -601,6 +631,7 @@ _JS = """
 
   try{ state=await api.get_state()||state; state.setdefault('zoom', 1); }catch(e){}
   try{ bookmarks=await api.get_bookmarks()||[]; }catch(e){}
+  try{ hist=await api.get_history(80)||[]; }catch(e){}
   render();
   if(api.report_injection) api.report_injection({toolbar:!!document.getElementById('pwb'),tabs:state.tabs.length});
   if(getZoom()!==1){ try{ api.set_zoom && api.set_zoom(getZoom()); }catch(e){} }
@@ -661,7 +692,7 @@ _JS = """
         }
         if(urlChanged||titleChanged||st.private!==state.private||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio){
           state=Object.assign(state,st); render();
-          if(urlChanged) refreshBookmarks();
+          if(urlChanged){ refreshBookmarks(); try{ hist=await api.get_history(80)||[]; }catch(e){} }
         }
       }
     }catch(e){}
