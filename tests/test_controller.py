@@ -425,6 +425,14 @@ def test_get_history_query_filter(ctl):
     assert ctl.get_history(query="zzz") == []
 
 
+def test_get_history_limit_zero_or_negative_returns_empty(ctl):
+    for i in range(3):
+        ctl.navigate(f"https://x{i}.example")
+    assert ctl.get_history(0) == []
+    assert ctl.get_history(-1) == []
+    assert [h["url"] for h in ctl.get_history(2)] == ["https://x2.example", "https://x1.example"]
+
+
 def test_remove_history_persists(ctl, tmp_path):
     ctl.navigate("https://a.com")
     assert len(ctl.data["history"]) == 1

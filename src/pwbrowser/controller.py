@@ -221,7 +221,9 @@ class Controller:
         q = (query or "").strip().lower()
         if q:
             items = [h for h in items if q in (h.get("title") or "").lower() or q in (h.get("url") or "").lower()]
-        return list(reversed(items[-limit:]))
+        n = len(items)
+        start = max(0, n - max(0, int(limit)))
+        return list(reversed(items[start:]))
 
     def remove_history(self, url: str, ts=None) -> bool:
         removed = store.remove_history(self.data, url, ts)
