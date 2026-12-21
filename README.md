@@ -50,6 +50,7 @@ python main.py
 | 下载 | 原生保存对话框；菜单打开下载目录 | 菜单 |
 | 设置 | 主页 / 搜索引擎 / 隐私 / 深色模式 / UA | 菜单 |
 | 会话恢复 | 标签 + 活动索引持久化 | — |
+| 内存优化 | 默认内存优先提示 `MemoryUsageTargetLevel=Low`；最小化自动挂起 `TrySuspendAsync`（-28%）；`PWB_MEM_LOW=1` 低内存模式（`--disable-gpu`+V8 堆上限，-29%～-36%） | 最小化 / 环境变量 |
 | CDP 自动化 | `PWB_CDP_PORT=9333` 开远程调试，供 e2e 驱动 | 环境变量 |
 
 ## 截图（由 `tools/e2e.py` 自动生成）
@@ -88,7 +89,7 @@ tools/          自动化验证：e2e.py（编排）+ e2e.mjs（CDP）+ site/ + 
 ## 测试与验证
 
 ```bash
-python -m pytest        # 134 用例（含同 URL 导航重载修复、书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航）
+python -m pytest        # 137 用例（含同 URL 导航重载修复、书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航）
 python tools/e2e.py     # 73 项 CDP 端到端检查 + 30 张界面截图 → docs/images/
 ```
 
@@ -96,11 +97,11 @@ python tools/e2e.py     # 73 项 CDP 端到端检查 + 30 张界面截图 → do
 
 ```bash
 python tools/perf.py        # 开发模式
-python tools/perf.py --exe  # 冻结 EXE（全新数据目录 + CDP 计时）
+python tools/perf.py --exe  # 冻结 EXE（全新数据目录 + CDP 计时 + 进程树内存）
 ```
 
-实测（冻结 EXE）：页面加载 **120ms**、新建标签 **95ms**、后退 ~114–154ms、菜单/面板 <20ms、
-`get_state` 往返 ~2ms；窗口出现后工具栏就绪 70–100ms。详见 [docs/performance.md](docs/performance.md)。
+实测（冻结 EXE）：页面加载 ~131–149ms、新建标签 ~61–63ms、后退 ~93–96ms、菜单/面板 <31ms、`get_state` 往返 ~2ms；
+进程树内存：默认正常 **733–743MB**、最小化挂起 **531–536MB（-28%）**、低内存模式 `PWB_MEM_LOW=1` **515–530MB**（最小化后 473–489MB，-36%）。详见 [docs/performance.md](docs/performance.md)。
 
 ## 打包
 

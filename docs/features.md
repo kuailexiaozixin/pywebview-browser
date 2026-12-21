@@ -385,3 +385,12 @@
   面板行支持 `labelHtml/subHtml`）。样式 `#pwb mark` 黄底深字。
 - **页面信息**：页面右键菜单新增“页面信息”→ 面板显示 标题 / 网址 / 缩放 / 标签页序号与总数 / 隐私模式状态。
 - 测试：e2e `history-search-highlight`（marks≥1）、`page-info-panel`，共 73 项；pytest 134 通过。
+
+
+## 47. 内存优化（需求 12）
+- 默认 `MemoryUsageTargetLevel=Low`；窗口最小化 `TrySuspendAsync()`、恢复 `Resume()`（原生挂起释放内存）。
+- `PWB_MEM_LOW=1` 一键低内存模式：`--disable-gpu` + `--js-flags=--max-old-space-size=256`（经 `PWB_BROWSER_ARGS` 环境参数注入环境选项）；
+  `PWB_BROWSER_ARGS` 亦支持任意自定义浏览器参数。
+- 下载结束释放 `CoreWebView2DownloadOperation` 引用；`Tab.back` 历史栈上限 200。
+- 测试：`test_app.py`（`_suspend_webview/_resume_webview`、`make_ext_webview_cls` 追加参数）、`test_tabs.py::test_back_stack_is_capped`；
+  perf 实测：默认正常 733–743MB、最小化挂起 531–536MB（-28%）、低内存模式 515–530MB（最小化 473–489MB，-36%）。

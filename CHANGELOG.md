@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Memory optimizations: default Low memory target, suspend on minimize (`TrySuspendAsync`),
+  `PWB_MEM_LOW=1` low-memory mode (`--disable-gpu` + V8 heap cap), `PWB_BROWSER_ARGS` passthrough,
+  download-op release, tab history stack cap (200); perf harness reports process-tree memory.
 - History search hit highlighting (`<mark>`, escaped); page-info panel in context menu.
 - Extension hot-reload (re-register enabled extensions without restart); bookmarks panel search filter.
 - Favorites-bar drag-and-drop reorder; history panel grouped by day (Today/Yesterday/date).

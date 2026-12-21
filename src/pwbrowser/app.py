@@ -49,8 +49,8 @@ def inject_js(ctl: Controller) -> str:
     return ui.doc_start_js(ctl.user_scripts())
 
 
-def make_ext_webview_cls(base, Options, Env):
-    """生成拦截 EnsureCoreWebView2Async 的子类：环境选项开启浏览器扩展。"""
+def make_ext_webview_cls(base, Options, Env, extra_args: str = ""):
+    """生成拦截 EnsureCoreWebView2Async 的子类：开启浏览器扩展 + 追加自定义浏览器参数。"""
 
     class ExtWebView2(base):
         def EnsureCoreWebView2Async(self, env=None):
@@ -58,8 +58,13 @@ def make_ext_webview_cls(base, Options, Env):
                 props = self.CreationProperties
                 opts = Options()
                 opts.AreBrowserExtensionsEnabled = True
+                args = ""
                 if props is not None and getattr(props, "AdditionalBrowserArguments", None):
-                    opts.AdditionalBrowserArguments = props.AdditionalBrowserArguments
+                    args = props.AdditionalBrowserArguments
+                if extra_args:
+                    args = (args + " " + extra_args).strip()
+                if args:
+                    opts.AdditionalBrowserArguments = args
                 env = Env.CreateAsync(
                     None, getattr(props, "UserDataFolder", None), opts
                 ).GetAwaiter().GetResult()
@@ -68,15 +73,17 @@ def make_ext_webview_cls(base, Options, Env):
     return ExtWebView2
 
 
-def enable_browser_extensions() -> bool:
-    """在 webview.start 之前替换 edgechromium.WebView2 为开启扩展环境的子类。"""
+def enable_browser_extensions(extra_args: str = "") -> bool:
+    """在 webview.start 之前替换 edgechromium.WebView2 为自定义环境子类（扩展开关 + 额外浏览器参数）。"""
     try:
         import webview.platforms.edgechromium as ec
         from Microsoft.Web.WebView2.Core import CoreWebView2Environment, CoreWebView2EnvironmentOptions
 
         if getattr(ec, "_pwb_ext_patched", False):
             return True
-        ec.WebView2 = make_ext_webview_cls(ec.WebView2, CoreWebView2EnvironmentOptions, CoreWebView2Environment)
+        ec.WebView2 = make_ext_webview_cls(
+            ec.WebView2, CoreWebView2EnvironmentOptions, CoreWebView2Environment, extra_args
+        )
         ec._pwb_ext_patched = True
         return True
     except Exception:
@@ -302,6 +309,49 @@ def _native_nav(core, window, method: str):
     return holder.get("ok", False)
 
 
+def _apply_mem_level(core, low: bool) -> None:
+    try:
+        from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as L
+
+        core.MemoryUsageTargetLevel = L.Low if low else L.Normal
+    except Exception:
+        pass
+
+
+def _suspend_webview(window) -> None:
+    """窗口最小化：提示 WebView2 降低内存目标并挂起渲染（类似 Edge 睡眠标签）。"""
+
+    def ui() -> None:
+        try:
+            core = window.native.browser.webview.CoreWebView2
+            _apply_mem_level(core, True)
+            core.TrySuspendAsync()
+        except Exception:
+            pass
+
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+
+
+def _resume_webview(window) -> None:
+    """窗口恢复：唤醒 WebView2 并恢复内存目标等级。"""
+
+    def ui() -> None:
+        try:
+            core = window.native.browser.webview.CoreWebView2
+            core.Resume()
+            _apply_mem_level(core, True)
+        except Exception:
+            pass
+
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+
+
 def _set_zoom(window, factor: float) -> bool:
     """原生缩放：WinForms WebView2.ZoomFactor（UI 线程）。"""
     def ui() -> None:
@@ -522,6 +572,8 @@ def _install_download_hook(core, ctl: Controller, window=None) -> None:
                     st = str(op.State)
                     state = "completed" if "Completed" in st else ("interrupted" if "Interrupted" in st else "in_progress")
                     store.update_download(ctl.data, path, state)
+                    if state != "in_progress":
+                        ops.pop(path, None)
                     ctl._persist()
                 except Exception:
                     pass
@@ -568,6 +620,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "ext_toggle": lambda eid, enable: _ext_toggle(window, ctl, eid, enable),
                 "ext_reload": lambda: _ext_reload(window, ctl),
             }
+            _apply_mem_level(core, True)  # 默认内存优先提示（Low），配合最小化挂起
             _install_download_hook(core, ctl, window)
             _install_nav_hook(core, ctl)
             _install_favicon_hook(core, ctl)
@@ -611,8 +664,16 @@ def attach_events(window, ctl: Controller) -> None:
             pass
         return True
 
+    def _minimized(*_a) -> None:
+        _suspend_webview(window)
+
+    def _restored(*_a) -> None:
+        _resume_webview(window)
+
     window.events.loaded += _loaded
     window.events.closing += _closing
+    window.events.minimized += _minimized
+    window.events.restored += _restored
 
 
 def create_app() -> dict:
@@ -648,10 +709,14 @@ def main() -> None:
     cdp_port = os.environ.get("PWB_CDP_PORT")
     if cdp_port:
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(cdp_port)
-    # 无扩展时不改写 WebView2 环境创建（pywebview 默认异步建环境，启动更快）；
-    # 仅 data/extensions 下有有效扩展时才开启扩展开关（同步 CreateAsync）。
-    if scan_extensions(extensions_dir(data_dir())):
-        enable_browser_extensions()
+    # 无扩展且无额外浏览器参数时不动 WebView2 环境创建（pywebview 默认异步建环境，启动更快）；
+    # 有扩展（扩展开关）或 PWB_BROWSER_ARGS（如 --disable-gpu 低内存）时才走同步环境补丁。
+    extra_args = os.environ.get("PWB_BROWSER_ARGS", "").strip()
+    if os.environ.get("PWB_MEM_LOW") == "1" and "--disable-gpu" not in extra_args:
+        # 低内存模式：关闭 GPU 进程 + 限制渲染器 V8 堆（实测正常态 -12%、最小化后 -25%）
+        extra_args = ("--disable-gpu --js-flags=--max-old-space-size=256 " + extra_args).strip()
+    if scan_extensions(extensions_dir(data_dir())) or extra_args:
+        enable_browser_extensions(extra_args)
     app = create_app()
     opts = {"private_mode": False, "storage_path": str(app["data_dir"])}
     if app["ctl"].data["settings"].get("user_agent"):

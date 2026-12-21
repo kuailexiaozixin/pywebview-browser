@@ -457,3 +457,71 @@ def test_nav_hook_skips_duplicate_persist_after_navigate(tmp_path, monkeypatch):
     core.SourceChanged.handlers[0](core, None)
     assert len(calls) == 1  # URL/前进后退态未变化 → 不重复写盘
     assert [h["url"] for h in ctl.data["history"]] == ["https://a.com"]
+
+
+def test_suspend_and_resume_webview(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    class Core:
+        def __init__(self):
+            self.calls = []
+
+        def TrySuspendAsync(self):
+            self.calls.append("suspend")
+
+        def Resume(self):
+            self.calls.append("resume")
+
+    core = Core()
+
+    class WV:
+        CoreWebView2 = core
+
+    class Browser:
+        webview = WV()
+
+    class Native:
+        browser = Browser()
+
+    win = FakeWindow()
+    win.native = Native()
+    app_mod._suspend_webview(win)
+    app_mod._resume_webview(win)
+    assert core.calls == ["suspend", "resume"]
+
+
+def test_make_ext_webview_cls_appends_extra_args():
+    seen = {}
+
+    class Base:
+        CreationProperties = None
+
+        def EnsureCoreWebView2Async(self, env=None):
+            pass
+
+    class Props:
+        UserDataFolder = "UDF"
+        AdditionalBrowserArguments = "--base"
+
+    class Opts:
+        AreBrowserExtensionsEnabled = None
+        AdditionalBrowserArguments = None
+
+    class Task:
+        def GetAwaiter(self):
+            return self
+
+        def GetResult(self):
+            return "ENV"
+
+    class Env:
+        @staticmethod
+        def CreateAsync(bef, udf, opts):
+            seen["args"] = opts.AdditionalBrowserArguments
+            return Task()
+
+    cls = app_mod.make_ext_webview_cls(Base, Opts, Env, "--disable-gpu --foo")
+    w = cls()
+    w.CreationProperties = Props()
+    w.EnsureCoreWebView2Async(None)
+    assert seen["args"] == "--base --disable-gpu --foo"

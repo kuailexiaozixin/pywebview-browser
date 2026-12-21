@@ -141,3 +141,15 @@ def test_set_group_empty_clears_color():
     m.set_group(0, "组1", "#ff8c00")
     m.set_group(0, "", "#ff8c00")
     assert m.tabs[0].group == "" and m.tabs[0].color == ""
+
+
+def test_back_stack_is_capped():
+    from pwbrowser.tabs import STACK_CAP
+
+    m = TabManager()
+    m.add("https://e0.example")
+    for i in range(1, STACK_CAP + 60):
+        m.navigate(f"https://e{i}.example")
+    assert len(m.tabs[0].back) == STACK_CAP
+    assert m.tabs[0].back[-1] == f"https://e{STACK_CAP + 58}.example"
+    assert m.tabs[0].back[0] == "https://e59.example"

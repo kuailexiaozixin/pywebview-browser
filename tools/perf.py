@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import socketserver
+import ctypes
 import subprocess
 import sys
 import threading
@@ -58,6 +59,63 @@ def wait_cdp(timeout=30.0):
     return None
 
 
+def tree_rss_mb(root_pid: int) -> float:
+    """应用进程树（exe/python + WebView2 子进程）Working Set 合计（MB）。"""
+    ps = (
+        "$all = Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId,WorkingSetSize;"
+        "$set = New-Object 'System.Collections.Generic.HashSet[int]';"
+        "[void]$set.Add(" + str(root_pid) + ");"
+        "$changed = $true;"
+        "while ($changed) { $changed = $false; foreach ($p in $all) { "
+        "if ($set.Contains([int]$p.ParentProcessId) -and -not $set.Contains([int]$p.ProcessId)) { "
+        "[void]$set.Add([int]$p.ProcessId); $changed = $true } } };"
+        "$sum = 0; foreach ($p in $all) { if ($set.Contains([int]$p.ProcessId)) { $sum += $p.WorkingSetSize } };"
+        "[math]::Round($sum / 1MB, 1)"
+    )
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, timeout=25)
+        return float(out.stdout.strip().splitlines()[-1])
+    except Exception:
+        return -1.0
+
+
+def _find_hwnd(pid: int):
+    user32 = ctypes.windll.user32
+    found = []
+    from ctypes import wintypes
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)
+    def cb(hwnd, lparam):
+        p = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(p))
+        if p.value == pid and user32.IsWindowVisible(hwnd):
+            n = user32.GetWindowTextLengthW(hwnd)
+            if n > 0:
+                found.append(hwnd)
+                return False
+        return True
+
+    user32.EnumWindows(cb, 0)
+    return found[0] if found else None
+
+
+def measure_minimized_mb(root_pid: int) -> float:
+    hwnd = _find_hwnd(root_pid)
+    if not hwnd:
+        return -1.0
+    try:
+        ctypes.windll.user32.ShowWindow(hwnd, 6)  # SW_MINIMIZE
+        vals = []
+        for _ in range(4):  # 挂起后内存逐步释放，采样 4 秒取最小值
+            time.sleep(1.0)
+            vals.append(tree_rss_mb(root_pid))
+        vals = [v for v in vals if v > 0]
+        return min(vals) if vals else -1.0
+    finally:
+        ctypes.windll.user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        time.sleep(0.4)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", action="store_true")
@@ -90,7 +148,10 @@ def main() -> int:
             return 3
         m = json.loads(line[5:])
         m["cdp_ms"] = cdp_ms
-        order = ["cdp_ms", "ready_ms", "page_load_ms", "back_ms", "new_tab_ms", "menu_ms", "panel_ms", "api_ms"]
+        m["mem_mb"] = tree_rss_mb(proc.pid)
+        m["mem_min_mb"] = measure_minimized_mb(proc.pid)
+        order = ["cdp_ms", "ready_ms", "page_load_ms", "back_ms", "new_tab_ms", "menu_ms", "panel_ms",
+                 "api_ms", "mem_mb", "mem_min_mb"]
         print(f"[perf] {'mode':<6} " + "  ".join(f"{k}={m.get(k)}" for k in order))
         if args.json:
             Path(args.json).write_text(json.dumps(m, indent=2), encoding="utf-8")

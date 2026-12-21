@@ -94,3 +94,37 @@ e2e 探针 CDP `send` 增加 10s 超时防挂死；探针 `READY` 判定收紧�
 ## 第四轮复测（收藏夹排序/历史分组后）
 冻结 EXE 温启动：`cdp 2347(冷)/—  ready 2416  page_load 147  back 93  new_tab 62  menu 1  panel 16  api 2`（ms），
 与第三轮持平，无性能回归。
+
+
+## 内存优化（需求 12）
+### 测量方法
+`tools/perf.py --exe` 在计时后追加两项（PowerShell 进程树合计 WorkingSet）：
+- `mem_mb`：应用进程树（exe + 全部 `msedgewebview2.exe` 子进程）正常状态内存。
+- `mem_min_mb`：最小化窗口（`ShowWindow(SW_MINIMIZE)`）后挂起释放，逐秒采样 4 次取最小值（挂起后内存逐步释放，约 3–4s 稳定）。
+
+### 进程内存分解（冻结 EXE 全新启动 ~535MB）
+| 进程 | Working Set |
+|---|---|
+| `PyWebView Browser.exe`（Python+CLR+WinForms） | 107 MB |
+| WebView2 browser（--embedded-browser） | 120 MB |
+| **gpu-process** | **173 MB** |
+| renderer | 61 MB |
+| utility ×2（网络/存储等） | 41 + 21 MB |
+| crashpad-handler | 11 MB |
+
+### 优化项
+1. **默认内存优先提示**：`CoreWebView2.MemoryUsageTargetLevel = Low`（启动即设置，恢复窗口后仍为 Low）。
+2. **最小化挂起**：订阅 pywebview `minimized` → 原生 `TrySuspendAsync()` + Low；`restored` → `Resume()`（等价 Edge 睡眠标签）。
+3. **低内存模式 `PWB_MEM_LOW=1`**：除以上外追加 `--disable-gpu`（关闭 GPU 进程）+ `--js-flags=--max-old-space-size=256`（限制渲染器 V8 堆）；经 `PWB_BROWSER_ARGS` 机制注入 `CoreWebView2EnvironmentOptions`。
+4. **下载操作对象回收**：下载结束（completed/interrupted）后从 `ctl._download_ops` 移除 COM 引用。
+5. **标签历史栈封顶 200**：`Tab.back` 超限截断，避免长会话内存/会话文件膨胀。
+
+### 复测结果（冻结 EXE 温启动，各 2 次）
+| 场景 | `mem_mb` | `mem_min_mb`（最小化） | 对比默认正常 |
+|---|---|---|---|
+| 默认（Low + 挂起） | 743.0 / 733.1 | **536.3 / 531.0** | 最小化 **-28%** |
+| `PWB_MEM_LOW=1` | **529.8 / 514.8** | **488.5 / 473.4** | 正常 **-29%**，最小化 **-36%** |
+| 耗时指标 | page_load 131–149 / back 93–96 / new_tab 61–63 / api 2 ms | 与之前持平，无性能回归 |
+
+> 说明：WorkingSet 各进程含共享页会重复计数，绝对值仅作对比；同一场景多次运行有 ±5% 波动。
+> 低内存模式以软件渲染换取内存，图形/视频密集页面体验可能下降，默认不启用（硬件 GPU 保留）。

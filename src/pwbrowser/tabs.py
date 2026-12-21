@@ -5,6 +5,8 @@
 """
 from dataclasses import dataclass, field
 
+STACK_CAP = 200
+
 
 @dataclass(slots=True)
 class Tab:
@@ -52,6 +54,8 @@ class TabManager:
         if not tab:
             return
         tab.back.append(tab.url)
+        if len(tab.back) > STACK_CAP:
+            del tab.back[: len(tab.back) - STACK_CAP]
         tab.forward.clear()
         tab.url = url
 
