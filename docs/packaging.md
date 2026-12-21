@@ -62,3 +62,8 @@ unicodedata 0.67 / WebView2 Core.dll 0.62 / msvcp140 0.55 / 其余 <0.5。
 - `interop_dll_path` 要求 webview/lib/runtimes/{win-arm64,win-x64,win-x86} 三目录存在，
   删 arm64 加载器会 `FileNotFoundError: Cannot find win-arm64`。
 - 排除 stdlib 必须按真实导入链验证：`http.server → email/html`、`bottle → unicodedata`。
+
+## 重建复验（2026-12-22）
+
+源码多轮修复后重新 `python -m PyInstaller --clean --noconfirm build.pywebview-browser.spec`：
+- 产物 **25.09 MB**（≤40 MB 阈值），`python tools/eval.py --exe` **16/16 PASS**（单依赖/体积/对比度/引擎/CDP 域/无障碍/隐私/清数据/虚拟标签内存/协议端点/页面加载/隐私隐藏收藏夹/js_api 延迟/CDP 目标页/NTP 本地页全部通过）。

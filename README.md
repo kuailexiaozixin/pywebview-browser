@@ -111,7 +111,7 @@ python tools/perf.py --exe  # 冻结 EXE（全新数据目录 + CDP 计时 + 进
 build.cmd               # 等价于: python -m PyInstaller --clean --noconfirm build.pywebview-browser.spec
 ```
 
-产物 `dist/PyWebView Browser/PyWebView Browser.exe`（onedir，**25.08 MB**，较初始 37.0 MB 减 32%）。
+产物 `dist/PyWebView Browser/PyWebView Browser.exe`（onedir，**25.09 MB**，较初始 37.0 MB 减 32%）。
 体积解剖与裁剪依据见 `docs/packaging.md`。
 
 ## 已知限制
