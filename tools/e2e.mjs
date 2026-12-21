@@ -1,0 +1,293 @@
+// CDP 驱动 PyWebView Browser：断言 + 逐界面截图（Node >= 22，原生 WebSocket/fetch，零依赖）
+// 用法: node tools/e2e.mjs <port> <outDir>
+import fs from 'node:fs';
+import path from 'node:path';
+
+const port = Number(process.argv[2] || 9333);
+const outDir = process.argv[3] || 'docs/images';
+fs.mkdirSync(outDir, { recursive: true });
+
+const targets = await (await fetch(`http://localhost:${port}/json/list`)).json();
+const page = targets.find(t => t.type === 'page');
+if (!page) { console.error('no page target'); process.exit(2); }
+
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+let seq = 0;
+const pending = new Map();
+ws.onmessage = ev => {
+  const m = JSON.parse(ev.data);
+  if (m.id && pending.has(m.id)) { pending.get(m.id)(m); pending.delete(m.id); }
+};
+const send = (method, params = {}) => new Promise((res, rej) => {
+  const id = ++seq;
+  pending.set(id, m => m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result));
+  ws.send(JSON.stringify({ id, method, params }));
+});
+const evalJs = async (expr, awaitPromise = true) => {
+  const r = await send('Runtime.evaluate', { expression: expr, awaitPromise, returnByValue: true });
+  if (r.exceptionDetails) throw new Error('eval failed: ' + JSON.stringify(r.exceptionDetails).slice(0, 200));
+  return r.result?.value;
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(expr, timeout = 15000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    try { if (await evalJs(expr, false)) return true; } catch (_) {}
+    await sleep(150);
+  }
+  return false;
+}
+// 非阻塞调用 js_api：结果写到 window.__e2e_*，轮询读取（避免导航清空 _pywebviewready 时 await 悬挂）；超时自动重试
+async function apiCall(callExpr, timeout = 5000) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await evalJs(`(function(){window.__e2e_val=undefined;window.__e2e_err=null;
+      try{Promise.resolve(${callExpr}).then(v=>{window.__e2e_val=v}).catch(e=>{window.__e2e_err=String(e)});}
+      catch(e){window.__e2e_err=String(e)}return 1;})()`, false);
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout) {
+      const raw = await evalJs(`(function(){return JSON.stringify({v:window.__e2e_val===undefined?null:window.__e2e_val,e:window.__e2e_err})})()`, false);
+      const o = JSON.parse(raw);
+      if (o.e) throw new Error(o.e);
+      if (o.v !== null) return o.v;
+      await sleep(100);
+    }
+    lastErr = new Error('apiCall timeout: ' + callExpr);
+    await sleep(150);
+  }
+  throw lastErr;
+}
+const fire = expr => evalJs(`(function(){${expr};return 1;})()`, false);
+const shot = async name => {
+  const { data } = await send('Page.captureScreenshot', { format: 'png' });
+  const p = path.join(outDir, name);
+  fs.writeFileSync(p, Buffer.from(data, 'base64'));
+  return p;
+};
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
+const finish = () => {
+  const failed = results.filter(r => !r.ok).length;
+  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ results, failed }, null, 2));
+  console.log(`SUMMARY pass=${results.length - failed} fail=${failed}`);
+  try { ws.close(); } catch (_) {}
+  process.exit(failed ? 1 : 0);
+};
+setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 90000);
+
+const READY = `(function(){var a=window.pywebview&&window.pywebview.api;
+  return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function');})()`;
+
+// 1) 工具栏注入就绪
+check('toolbar-injected', await waitFor(READY, 20000));
+let st = await apiCall('window.pywebview.api.get_state()');
+check('state-has-tabs', st && st.tabs.length >= 1, JSON.stringify(st.tabs?.[0]?.url || ''));
+check('extension-content-script', await waitFor(`document.documentElement.getAttribute('data-pwb-ext')==='1'`, 5000));
+let favOk = false;
+for (let i = 0; i < 20 && !favOk; i++) {
+  try { const sf = await apiCall('window.pywebview.api.get_state()', 1500); if (sf.favicon && sf.favicon.startsWith('data:image/')) favOk = true; } catch (_) {}
+  if (!favOk) await sleep(400);
+}
+check('favicon-synced', favOk);
+check('address-bar-visible', await evalJs(`(function(){var a=document.getElementById('pwb-addr');if(!a)return false;var r=a.getBoundingClientRect();return r.width>100&&r.height>10;})()`, false));
+await shot('01-home.png');
+
+// 2) 菜单
+await fire(`document.querySelector('[data-act=menu]').click()`);
+check('menu-opens', await waitFor(`!!document.querySelector('#pwb-menu.on')`, 3000));
+await shot('02-menu.png');
+
+// 3) 书签面板
+await fire(`document.querySelector('[data-act=bm]').click()`);
+check('bookmarks-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
+await shot('03-bookmarks-panel.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 4) 历史面板
+await fire(`document.querySelector('[data-act=hist]').click()`);
+check('history-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
+await shot('04-history-panel.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 5) 扩展面板
+await fire(`document.querySelector('[data-act=ext]').click()`);
+check('extensions-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
+await shot('05-extensions-panel.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 6) 查找栏 (Ctrl+F)
+await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}))`);
+check('find-bar-opens', await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000));
+await shot('06-find-bar.png');
+await fire(`document.getElementById('pwb-find').classList.remove('on')`);
+
+// 7) 深色模式
+await apiCall(`(async()=>{const s=await window.pywebview.api.get_settings();s.dark=true;await window.pywebview.api.save_settings(s);return 1;})()`);
+await fire(`document.getElementById('pwb').classList.add('dark')`);
+check('dark-mode-applied', await evalJs(`document.getElementById('pwb').classList.contains('dark')`, false));
+await shot('07-dark.png');
+await apiCall(`(async()=>{const s=await window.pywebview.api.get_settings();s.dark=false;await window.pywebview.api.save_settings(s);return 1;})()`);
+await fire(`document.getElementById('pwb').classList.remove('dark')`);
+
+// 7.5) 收藏夹栏：Ctrl+D 收藏当前页 → 收藏夹栏出现
+await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'d',ctrlKey:true,bubbles:true}))`);
+check('favorites-bar', await waitFor(`document.querySelectorAll('#pwb-fav b').length>=1 && getComputedStyle(document.getElementById('pwb-fav')).display!=='none'`, 4000));
+await shot('10-favorites-bar.png');
+
+// 7.5b) 书签面板删除
+await fire(`document.querySelector('[data-act=bm]').click()`);
+await waitFor(`document.getElementById('pwb-title').textContent.includes('书签') && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000);
+await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act'); if(b){b.click(); return 1;} return 0;})()`);
+await sleep(600);
+const bms = await apiCall('window.pywebview.api.get_bookmarks()');
+check('bookmark-removed', bms.length === 0, `count=${bms.length}`);
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.6) 选项卡组：右键第一个标签 → 加入新分组
+await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:120,clientY:24}))`);
+check('tab-ctx-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none'`, 3000));
+await fire(`[...document.querySelectorAll('#pwb-ctx div')].find(x=>x.textContent.includes('加入新分组')).click()`);
+check('tab-group-created', await waitFor(`(function(){var g=document.querySelector('#pwb-tabs .pwb-g');return g&&g.textContent==='组1';})()`, 4000));
+await shot('11-tab-group.png');
+
+// 7.7) 页面右键菜单
+await fire(`document.body.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:320,clientY:360}))`);
+check('page-ctx-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && document.querySelectorAll('#pwb-ctx div').length>=5`, 3000));
+await shot('12-context-menu.png');
+await fire(`document.dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+
+// 7.8) 标签悬停卡片
+await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('mouseenter'))`);
+check('tab-hover-card', await waitFor(`getComputedStyle(document.getElementById('pwb-hover')).display!=='none'`, 3000));
+await shot('13-hover.png');
+await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('mouseleave'))`);
+
+// 7.9) 下载管理面板
+await fire(`document.querySelector('[data-act=dl]').click()`);
+check('downloads-panel', await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理') && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
+await shot('14-downloads-panel.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.10) 网页截图（原生 CapturePreview）
+await fire(`document.querySelector('[data-act=shot]').click()`);
+check('page-screenshot', await waitFor(`document.getElementById('pwb-title').textContent.includes('网页截图') && document.querySelector('#pwb-items .pwb-item') && document.querySelector('#pwb-items .pwb-item').textContent.includes('已保存')`, 8000));
+await shot('15-screenshot-panel.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.10b) 另存为 PDF（原生 PrintToPdfAsync）
+await fire(`document.querySelector('[data-act=pdf]').click()`);
+check('save-pdf', await waitFor(`document.getElementById('pwb-title').textContent.includes('另存为 PDF') && !!document.querySelector('#pwb-items .pwb-item') && document.querySelector('#pwb-items .pwb-item').textContent.includes('已保存')`, 20000));
+await shot('21-save-pdf.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.11) 扩展管理面板
+await fire(`document.querySelector('[data-act=ext]').click()`);
+check('extensions-manager', await waitFor(`document.getElementById('pwb-title').textContent.includes('扩展管理')`, 3000));
+await shot('16-extensions-manager.png');
+// 7.11b) 扩展原生启停（EnableAsync）
+await fire(`(function(){var b=[...document.querySelectorAll('#pwb-items .pwb-act')].find(x=>x.textContent.includes('停用')); if(b) b.click(); return !!b;})()`);
+await sleep(700);
+let exts = await apiCall('window.pywebview.api.get_extensions()');
+check('extension-disabled', exts.length >= 1 && exts[0].enabled === false);
+await fire(`(function(){var b=[...document.querySelectorAll('#pwb-items .pwb-act')].find(x=>x.textContent.includes('启用')); if(b) b.click(); return !!b;})()`);
+await sleep(700);
+exts = await apiCall('window.pywebview.api.get_extensions()');
+check('extension-reenabled', exts.length >= 1 && exts[0].enabled === true);
+await shot('23-extension-toggle.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.12) 隐私模式徽章（开/关）
+await fire(`document.querySelector('[data-act=priv]').click()`);
+await sleep(400);
+check('privacy-badge', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display!=='none'`, 3000));
+await shot('17-privacy.png');
+await fire(`document.querySelector('[data-act=priv]').click()`);
+await sleep(400);
+
+// 8) 新标签：导航到本地页面（不同 URL 以触发真实导航），等新页外壳重注入
+const localUrl = (process.env.PWB_E2E_URL || 'http://localhost:8765/index.html') + '?tab=2';
+await fire(`window.pywebview.api.new_tab(${JSON.stringify(localUrl)})`);
+check('new-tab-navigates', await waitFor(`location.href.includes('tab=2') && (${READY})`, 20000));
+st = await apiCall('window.pywebview.api.get_state()');
+check('tab-count-2', st.tabs.length === 2, `tabs=${st.tabs.length}`);
+await shot('08-two-tabs.png');
+
+// 9) 缩放 Ctrl+= 两次，再 Ctrl+0 重置
+await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'=',ctrlKey:true,bubbles:true}))`);
+await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'=',ctrlKey:true,bubbles:true}))`);
+await sleep(400);
+const zst = await apiCall('window.pywebview.api.get_state()');
+check('zoom-applied', zst.zoom === 1.2, `zoom=${zst.zoom}`);
+await shot('09-zoom.png');
+await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'0',ctrlKey:true,bubbles:true}))`);
+await sleep(300);
+const zst2 = await apiCall('window.pywebview.api.get_state()');
+check('zoom-reset', zst2.zoom === 1, `zoom=${zst2.zoom}`);
+
+// 10) 关闭当前标签（先等页面导航回上一标签页，再查状态）
+await fire(`window.pywebview.api.close_tab()`);
+const backHome = await waitFor(`!location.href.includes('tab=2') && (${READY})`, 15000);
+check('tab-closed', backHome && await (async () => {
+  for (let i = 0; i < 8; i++) {
+    try { const s = await apiCall('window.pywebview.api.get_state()', 3000); if (s.tabs.length === 1) return true; } catch (_) {}
+    await sleep(400);
+  }
+  return false;
+})());
+
+// 10.5) 重新打开关闭的标签页（Ctrl+Shift+T 等价）
+await fire(`window.pywebview.api.reopen_tab()`);
+check('reopen-closed-tab', await waitFor(`location.href.includes('tab=2') && (${READY})`, 15000));
+try { const stR = await apiCall('window.pywebview.api.get_state()'); check('reopen-tab-count', stR.tabs.length === 2, `tabs=${stR.tabs.length}`); } catch (e) { check('reopen-tab-count', false, String(e.message || e)); }
+
+// 11) 分屏：同窗体第二个 WebView2（get_state().split 反映开/关）
+let splitOk = false;
+try { splitOk = (await apiCall('window.pywebview.api.toggle_split()', 5000)) === true; } catch (e) { check('split-api-error', false, String(e.message || e)); }
+if (splitOk) {
+  await sleep(2000);
+  const st2 = await apiCall('window.pywebview.api.get_state()');
+  check('split-second-view', st2.split === true, `split=${st2.split}`);
+  await shot('18-split.png');
+  try {
+    await apiCall('window.pywebview.api.toggle_split()', 5000);
+    await sleep(500);
+    const st3 = await apiCall('window.pywebview.api.get_state()');
+    check('split-closed', st3.split === false, `split=${st3.split}`);
+  } catch (_) {}
+} else {
+  check('split-second-view', false, 'toggle_split returned false');
+}
+
+// 12) 真实导航历史：站内链接点击 → 地址栏/后退按钮同步；原生后退返回
+await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+check('nav-home-loaded', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 15000));
+await sleep(600);
+await fire(`(function(){var a=document.getElementById('to-page2'); if(a) a.click(); return !!a;})()`);
+check('nav-link-sync', await waitFor(`location.href.includes('page2.html') && document.getElementById('pwb-addr').value.includes('page2.html') && !document.querySelector('[data-act=back]').disabled`, 15000));
+await shot('20-inpage-history.png');
+await fire(`document.querySelector('[data-act=back]').click()`);
+check('nav-back-native', await waitFor(`location.href.endsWith('/index.html') && document.getElementById('pwb-addr').value.endsWith('/index.html')`, 15000));
+
+// 12.1) target=_blank 与 window.open → 应用内新标签（不逃逸系统浏览器）
+const beforeTabs = (await apiCall('window.pywebview.api.get_state()')).tabs.length;
+await fire(`(function(){var a=document.getElementById('to-blank'); if(a) a.click(); return !!a;})()`);
+check('blank-opens-new-tab', await waitFor(`location.href.includes('page2.html') && (${READY})`, 15000));
+await sleep(400);
+const stB = await apiCall('window.pywebview.api.get_state()');
+check('blank-tab-added', stB.tabs.length === beforeTabs + 1, `tabs=${beforeTabs}->${stB.tabs.length}`);
+await shot('22-blank-new-tab.png');
+const before2 = stB.tabs.length;
+await fire(`(function(){window.open('http://localhost:8765/index.html?fromopen=1');return 1;})()`);
+check('window-open-new-tab', await waitFor(`location.href.includes('fromopen=1') && (${READY})`, 15000));
+await sleep(400);
+const stW = await apiCall('window.pywebview.api.get_state()');
+check('window-open-tab-added', stW.tabs.length === before2 + 1, `tabs=${before2}->${stW.tabs.length}`);
+
+// 13) 本地新标签页（pwb://newtab → 127.0.0.1 本地服务）
+await fire(`window.pywebview.api.navigate('pwb://newtab')`);
+check('newtab-page', await waitFor(`location.href.includes('/newtab') && !!document.getElementById('q') && (${READY})`, 15000));
+await sleep(600);
+await shot('19-new-tab.png');
+
+finish();

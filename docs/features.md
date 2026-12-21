@@ -1,0 +1,238 @@
+# 功能文档（开发 + 使用）
+
+每个功能一节：**怎么用** + **在哪实现** + **测试**。
+
+## 1. 多标签（虚拟）
+- 用：工具栏标签条；`＋` 新建，`×` 关闭，点标签切换。快捷键 `Ctrl+T`/`Ctrl+W`。
+- 实现：`tabs.TabManager.add/close/activate`；`controller.new_tab/close_tab/activate_tab`。
+- 限制：切换=重载，页内 JS 状态不保留（见 README 限制）。
+- 测试：`tests/test_tabs.py`、`tests/test_controller.py::test_close_tab`。
+
+## 2. 前进 / 后退 / 刷新 / 主页
+- 用：工具栏 `← → ⟳ ⌂`。`Alt+←/→`、`F5`。
+- 实现：`tabs.TabManager.go_back/go_forward`（栈顶操作）；`controller.go_back/go_forward/reload/home`。
+- 测试：`test_tabs.py::test_go_back_and_forward`。
+
+## 3. 地址栏 + 搜索回退
+- 用：`Ctrl+L` 聚焦；输入域名或关键词，回车。
+- 实现：`url.normalize_url`（有 scheme 原样；`host:port`→http；其余域名→https；
+  非 URL → `ENGINES[settings.engine]` 模板编码）；`controller.navigate`。
+- 测试：`test_url.py`（12 例）。
+
+## 4. 书签
+- 用：`Ctrl+D` 收藏/取消；菜单“☆ 书签”列出现有。
+- 实现：`store.toggle_bookmark`（按 url 去重）；`controller.toggle_bookmark/get_bookmarks`。
+- 测试：`test_store.py::test_toggle_bookmark_add_and_remove`。
+
+## 5. 历史
+- 用：菜单“⏱ 历史”；“清除历史”。
+- 实现：`store.record_history`（连续同 URL 去重 + `HISTORY_CAP=2000`）；
+  `controller.get_history/clear_history`。
+- 测试：`test_store.py::test_record_history_dedupes_consecutive / _caps`。
+
+## 6. 下载
+- 用：点击 `<a download>` 或链接 → 原生保存对话框；菜单“⬇ 下载”打开下载目录。
+- 实现：`webview.settings['ALLOW_DOWNLOADS']=True`（`app.main`）；
+  `controller.open_downloads`（`os.startfile`，仅 Windows）。
+- 限制：无下载列表/多线程/断点续传（SimpleBrowser 的 `.part` 断点、多线程未移植）。
+
+## 7. 设置
+- 用：菜单下拉（主页输入、搜索引擎下拉、深色、隐私、UA）。
+- 实现：`controller.get_settings/save_settings`；`store.DEFAULTS['settings']`。
+- 深色：`ui.py` 的 `#pwb.dark` CSS 变量切换。
+
+## 8. 会话恢复
+- 用：启动自动恢复上次标签。
+- 实现：`Controller.__init__` 读 `data.session`；`_persist` 每次写回；`TabManager.from_state`。
+- 测试：`test_controller.py::test_session_restores_tabs`。
+
+## 9. 用户脚本（扩展能力替代）
+- 用：把 `.js` 放入 `data/user_scripts/`，重启或刷新即全局注入。
+- 实现：`controller.user_scripts`（目录枚举）；`ui.injection_js` 追加 IIFE；
+  `app._loaded` 每次 `run_js`。
+- 限制：仅 document_end 全局注入；**非** SimpleBrowser 的 manifest 真扩展 / pyaddons 契约。
+- 示例：`data/user_scripts/example.js`（见仓库）。
+
+## 10. 无痕 / 隐私
+- 用：菜单“🕶 隐私模式”开关。
+- 实现：`settings.private` 持久化；当前为**标记位**（未真正禁用历史写入）。
+  升级：`private` 为真时跳过 `record_history`。
+
+
+## 11. 页内查找（Ctrl+F）
+- 用：`Ctrl+F` 打开查找栏，输入关键词回车下一个、Shift+回车上一个、Esc 关闭。
+- 实现：`ui.py` 注入 `#pwb-find`；`window.find(q, false, back, true)`（Chromium 内置）。
+- 测试：`tools/e2e.py` 断言查找栏打开并截图 `06-find-bar.png`。
+
+## 12. 缩放（Ctrl+ + / - / 0）
+- 用：`Ctrl+=` 放大、`Ctrl+-` 缩小、`Ctrl+0` 复位（范围 50%–300%）。
+- 实现：`ui.py` 设 `document.documentElement.style.zoom` 并写 `localStorage.pwb_zoom`，每次注入恢复。
+- 测试：e2e 断言 `zoom=1.2` 与复位 `1`，截图 `09-zoom.png`。
+
+## 13. 面板（书签 / 历史 / 扩展）
+- 用：菜单 ☰ → 书签 / 历史 / 扩展；面板内点击书签或历史项即导航，`✕` 或 Esc 关闭。
+- 实现：`ui.py` 的 `openPanel(title, rows, onPick)`；数据来自 `api.get_bookmarks()/get_history()/get_extensions()`。
+- 测试：e2e 断言面板显示并截图 `03/04/05-*.png`。
+
+## 14. 浏览器扩展（WebView2 原生）
+- 用：把未打包扩展目录放到 `data/extensions/<name>/`（含 `manifest.json`），重启即加载；
+  菜单 🧩 查看已装扩展；示例见 `tools/demo_ext/`。
+- 实现：`app.py` 的 `enable_browser_extensions()` 子类化 `edgechromium.WebView2` 拦截
+  `EnsureCoreWebView2Async`，以 `AreBrowserExtensionsEnabled=True` 创建环境；
+  `start_extensions()` 在 UI 线程调用 `CoreWebView2Profile.AddBrowserExtensionAsync(dir)`；
+  `webview.start(private_mode=False, ...)` 使用持久 Profile（InPrivate 不注入扩展）。
+- 限制：需扩展目录稳定（内容不复制进 Profile，改动会移除）；不支持商店 CRX 一键装。
+- 测试：`tests/test_extensions.py`、`tests/test_app.py`（env 拦截/注册）、
+  e2e `extension-content-script` 断言 `data-pwb-ext=1` 与 `05-extensions-panel.png`。
+
+## 15. CDP 自动化与截图
+- 用：`PWB_CDP_PORT=9333 python main.py` → `node tools/e2e.mjs 9333 docs/images`；
+  或一键 `python tools/e2e.py`（本地站 + 隔离数据目录 + 启动 + 断言 + 截图 + 清理）。
+- 实现：`app.py` 读 `PWB_CDP_PORT` 设 `webview.settings['REMOTE_DEBUGGING_PORT']`；
+  `tools/e2e.mjs` 用 Node 原生 WebSocket 连 CDP，`Runtime.evaluate` 断言、`Page.captureScreenshot` 落盘。
+- 测试：15 项检查（工具栏/地址栏/扩展注入/菜单/三面板/查找/深色/新标签/缩放/关闭标签）。
+
+
+## 16. 收藏夹栏
+- 用：书签自动显示为地址栏下方胶囊条；`Ctrl+Shift+B` 或菜单勾选框开关；点击即导航。
+- 实现：`ui.py` `renderFav()`（读 `api.get_bookmarks()`，状态存 `localStorage.pwb_favbar`）；
+  Ctrl+D 后 `refreshBookmarks()` 即时刷新。截图 `10-favorites-bar.png`。
+
+## 17. 选项卡组
+- 用：右键标签 → “加入新分组”（自动命名“组N”+调色板配色）；已分组标签右键可“移出分组”；
+  组标随标签显示，会话持久化。
+- 实现：`Tab.group/color`（`tabs.py::set_group`）+ `controller.set_group()`；`ui.py` 标签右键菜单。
+- 测试：`tests/test_tabs.py::test_set_group_and_roundtrip`、`test_controller.py::test_set_group_persists`；
+  e2e `tab-group-created` + `11-tab-group.png`。
+
+## 18. 右键菜单 & 悬停卡片
+- 用：页面右键弹出自定义菜单（链接：新标签打开/复制；选区：必应搜索/复制；后退/前进/刷新/查找/
+  翻译/截图/打印/复制页面地址）。悬停标签显示标题 + 完整 URL 卡片。
+- 实现：`ui.py` `contextmenu` 捕获 + `showCtx()`；`mouseenter/mouseleave` → `showHover()`。
+- 测试：e2e `page-ctx-menu`/`tab-hover-card` + `12-context-menu.png`/`13-hover.png`。
+
+## 19. 下载管理
+- 用：菜单“⬇ 下载”查看下载列表（文件名/状态/来源），点击打开所在目录；“打开下载目录”。
+- 实现：`app.py::_install_download_hook` 在 pywebview 的保存对话框之后订阅 `DownloadStarting`
+  （记录 `ResultFilePath`+`DownloadOperation`，`StateChanged` 更新为 in_progress/completed/interrupted）；
+  `store.record_download/update_download` 纯函数；`controller.get_downloads()`。
+- 测试：`tests/test_store.py::test_record_and_update_download`；e2e `downloads-panel` + `14-downloads-panel.png`。
+
+## 20. 翻译 / 截图 / 打印 / 分屏
+- 翻译：`url.translate_url()`（Bing 网页翻译代理 `translatetheweb.com`）→ `controller.translate_page()`
+  新标签打开译文；非 http(s) 返回 None。测试：`test_url.py`、`test_controller.py`。
+- 截图：`controller.screenshot()` → `app._screenshot`：UI 线程 `CapturePreviewAsync(Png, MemoryStream)`，
+  工作线程 `Task.Wait` 后写 `data/screenshots/pwb-<ts>.png`。e2e `page-screenshot`。
+- 打印：`controller.print_page()` → UI 线程 `CoreWebView2.ShowPrintUI(Browser)`。
+- 分屏：`controller.toggle_split()` → `app._toggle_split`：UI 线程内创建第二个 `WebView2`
+  （独立 UDF `data/EBWebView_split`）`Dock=Right` 停靠到窗体并导航当前页；再次调用移除。
+  `get_state()["split"]` 反映状态。e2e `split-second-view`/`split-closed` + `18-split.png`。
+
+## 21. 隐私模式（行为）
+- 用：菜单“🕶 隐私模式”切换；开启后工具栏显示徽章、收藏夹栏隐藏、**不写入历史**。
+- 实现：`controller._after_navigate` 按 `settings.private` 跳过 `record_history`；
+  `get_state()["private"]` 驱动徽章。测试：`test_controller.py::test_private_mode_skips_history`；
+  e2e `privacy-badge` + `17-privacy.png`。
+
+## 22. 扩展管理
+- 用：菜单“🧩 扩展”面板列出 `data/extensions` 下扩展；可打开扩展目录、点击条目移除（目录删除）。
+- 实现：`controller.get_extensions()`（含 `id`）/`remove_extension(name)`（正则校验防路径穿越）/
+  `open_extensions_dir()`；`ui.py::openExtPanel()`。测试：`test_controller.py::test_remove_extension_safe`；
+  e2e `extensions-manager` + `16-extensions-manager.png`。
+
+
+## 23. 本地新标签页（NTP，默认主页）
+- 用：启动/新建标签/主页按钮打开 `pwb://newtab` — 本地瞬时页面（搜索框 + 书签快捷方式），
+  地址栏显示“搜索或输入网址”占位；输入关键词回车走用户所选搜索引擎。
+- 实现：`startpage.py`（HTML + `http.server` Handler）；`app.start_local_server()` 在
+  127.0.0.1 随机端口托管；`controller.NEWTAB/_target()` 把 `pwb://newtab` 映射为本地 URL
+  （未启服务时安全降级为空操作）；`store.DEFAULTS.settings.home = "pwb://newtab"`；
+  `ui.py` 在 NTP 上设置地址栏 placeholder。
+- 收益：离线/慢网也能秒开工具栏与可操作界面（不再等外网首页）。
+- 测试：`tests/test_startpage.py`、`tests/test_controller.py::test_newtab_maps_to_start_url` 等；
+  e2e `newtab-page` + `19-new-tab.png`。
+
+
+## 24. 真实导航历史（对标 Edge 后退/前进 + 地址栏同步）
+- 用：点击页内链接、`pushState` 或任意跳转后，地址栏与前进/后退按钮状态自动同步；
+  后退/前进走原生导航历史，不再产生重复历史条目。
+- 实现：
+  - `app._install_nav_hook`：UI 线程订阅 `CoreWebView2.HistoryChanged` 与 `SourceChanged`，
+    写 `ctl.nav_state={url,can_back,can_forward}`，更新当前标签 `url` 并写入历史（去重、隐私模式/起始页跳过）；
+  - `app._native_nav`：`GoBack()/GoForward()/Reload()`（先判 `CanGoBack/CanGoForward`）；
+  - `controller.go_back/go_forward/reload` 优先 `_native_actions`，缺原生时回退标签自维护栈（向后兼容/可单测）；
+  - `ui.py` 每 800ms 轮询 `api.get_state()`，url/标题/前进后退态变化时重绘（避免从 UI 线程事件回调
+    `run_js` 的死锁）；焦点在地址栏时不覆盖用户输入。
+- 测试：`tests/test_controller.py`（原生优先/回退/导航态清零）、`tests/test_app.py::test_install_nav_hook_syncs_url_history_and_state`；
+  e2e `nav-home-loaded`/`nav-link-sync`/`nav-back-native` + `20-inpage-history.png`。
+
+
+## 25. 重新打开关闭的标签页（Ctrl+Shift+T）
+- 关闭标签时把 `(url,title)` 压入 LIFO 栈（上限 20），`reopen_tab()` 弹出并新开标签恢复；
+  空栈安全 no-op；菜单项与快捷键均可触发。
+- 测试：`tests/test_controller.py::test_reopen_closed_tab_lifo`；e2e `reopen-closed-tab`/`reopen-tab-count`。
+
+## 26. 本轮稳定性 / 安全修正
+- **js_api 提权面收敛**：`api.open_in_folder(path)` 原可打开任意目录（任意网页可调）→ 改为
+  仅允许数据目录、系统下载目录及已记录下载所在目录（防路径越权）；`store.downloads_dir()`
+  从注册表取得真实下载目录并回退 `~/Downloads`（兼容重定位/非英文系统）。
+- **历史标题回填**：`set_title` 同步更新最近一条同 URL 历史记录的标题（不再停留在旧标题/URL）。
+- **会话恢复端口漂移**：新标签页为 `127.0.0.1:<随机端口>/newtab`，持久化后在下次启动失效 →
+  载入会话时统一归一为 `pwb://newtab` 别名，启动时再映射到新端口。
+- 测试：`test_open_in_folder_allowlist`、`test_set_title_updates_history_title`、
+  `test_session_restores_newtab_alias`、`test_downloads_dir_returns_string_and_fallback`。
+
+
+## 27. 下载管理器增强：进度与操作（对标 Edge 下载）
+- 用：菜单“⬇ 下载”面板实时刷新（每秒），进行中的下载显示百分比与 ⏸/▶/✕ 按钮（暂停/继续/取消）；
+  点击条目打开所在目录。进度只更新内存，状态变化时才落盘（避免高频磁盘写）。
+- 实现：`app._install_download_hook` 订阅 `DownloadOperation.BytesReceivedChanged`（更新
+  `received/total`）与 `StateChanged`（completed/interrupted）；`ctl._download_ops[path]=op`；
+  `api.download_action(path,action)` 校验 action∈{pause,resume,cancel} 后经 UI 线程调用
+  `op.Pause()/Resume()/Cancel()`；`store.update_download_progress()` 纯函数。
+- 测试：`test_store.py`（进度字段/更新）、`test_controller.py::test_download_action_validates_and_dispatches`、
+  `test_app.py::test_download_do_dispatches_to_op`。
+
+## 28. 标签图标（favicon）与静音标记
+- 用：标签显示当前页 favicon；页面播放音频时标签显示 🔊。
+- 实现：`app._install_favicon_hook` 在 UI 线程订阅 `FaviconChanged`（启动 `GetFaviconAsync(Png)`，
+  工作线程 `Task.Wait(2000)` + `MemoryStream.CopyTo` → `data:image/png;base64,...`）与
+  `IsDocumentPlayingAudioChanged`；导航切换时清零。`get_state()` 下发 `favicon/audio`，
+  注入外壳在活动标签渲染 `<img>` 与 🔊。
+- 测试：`test_controller.py::test_get_state_has_favicon_audio_defaults`、`test_app.py::test_favicon_data_url_encodes_png`；
+  e2e `favicon-synced`（测试站点用 data: SVG 图标触发）。
+
+
+## 29. 原生能力升级：缩放 / 另存为 PDF / 清除浏览数据
+- **缩放改原生**：`api.set_zoom(z)` → UI 线程设置 WinForms `WebView2.ZoomFactor`（替代 CSS zoom）；
+  `get_state()["zoom"]` 反映当前值，e2e 以状态断言（`zoom=1.2` → 复位 `1`）。
+- **另存为 PDF**：菜单“📄 另存为 PDF” → UI 线程 `core.PrintToPdfAsync(path, core.Environment.CreatePrintSettings())`
+  （工作线程 `Task.Wait(15000)`）→ `data/pdf/pwb-<ts>.pdf`，面板显示路径并可打开所在目录。
+- **清除浏览数据（原生）**：菜单“🧹 清除 Cookie 与缓存” → `Profile.ClearBrowsingDataAsync(kinds)`
+  （`Cookies|DiskCache|AllDomStorage|IndexedDb|ServiceWorkers|CacheStorage`，`System.Enum.ToObject` 组合位标志）；
+  开启隐私模式时自动清一次，隐私模式下关闭窗口时 best-effort 清理。
+- 测试：`test_controller.py`（set_zoom 钳制/分派、save_pdf/clear 分派）、`test_app.py::test_set_zoom_sets_native_zoomfactor`；
+  e2e `save-pdf`/`zoom-applied`/`zoom-reset` + `21-save-pdf.png`。
+
+
+## 30. 新标签打开链接（_blank / Ctrl+点击 / window.open，不逃逸系统浏览器）
+- 背景：pywebview 默认 `OPEN_EXTERNAL_LINKS_IN_BROWSER=True`，`target=_blank` 与 `window.open`
+  会 `webbrowser.open` 交给系统浏览器，不符合浏览器行为。
+- 实现：注入外壳在文档起始重写 `window.open`（相对地址 `new URL(u, location.href)` 规范化）并
+  监听冒泡阶段 click（`target=_blank` 或 Ctrl/Meta+点击且未 `defaultPrevented`）→ `api.new_tab(href)`；
+  `app.main()` 设 `webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"]=False` 作兜底（未拦截场景改为当前窗加载，不弹外部浏览器）。
+- 测试：e2e `blank-opens-new-tab` / `blank-tab-added`（2→3）/ `window-open-new-tab` / `window-open-tab-added`（3→4）
+  + `22-blank-new-tab.png`。
+
+
+## 31. 扩展原生启停 + 书签删除
+- **扩展启用/停用**：扩展管理面板每条显示“启用中/已停用”，提供 ⏸ 停用 / ▶ 启用 按钮 →
+  `api.set_extension_enabled(id, enabled)` → 记录 `data.extensions_disabled`（持久化），
+  并调用原生 `CoreWebView2BrowserExtension.EnableAsync(bool)`（经 UI 线程；启动时停用项不再
+  `AddBrowserExtensionAsync`，重新启用走 `AddBrowserExtensionAsync(dir)`）。启动时
+  `_collect_ext_objs` 在 UI 线程缓存扩展对象（COM 结果须在 UI 线程读取）。
+- **书签删除**：书签面板每条提供 🗑 按钮 → `api.remove_bookmark(url)`（`store.remove_bookmark`），
+  删除后收藏夹栏与面板即时刷新。
+- 测试：`test_controller.py`（remove_bookmark、set_extension_enabled 持久化/分派/非法 id）、
+  `test_app.py`（start_extensions 跳过停用项、_ext_toggle 原生 EnableAsync 与重启用路径）；
+  e2e `bookmark-removed` / `extension-disabled` / `extension-reenabled` + `23-extension-toggle.png`。

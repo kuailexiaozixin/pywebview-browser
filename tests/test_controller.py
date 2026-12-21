@@ -1,0 +1,388 @@
+"""js_api 控制器测试（窗口用 stub 替身，只断言自身状态）。"""
+import pytest
+
+from pwbrowser import controller as C
+
+
+class FakeWindow:
+    def __init__(self):
+        self.urls = []
+        self.js = []
+        self.returns = {}
+
+    def load_url(self, url):
+        self.urls.append(url)
+
+    def run_js(self, script):
+        self.js.append(script)
+
+    def evaluate_js(self, script, callback=None):
+        if callback and script in self.returns:
+            callback(self.returns[script])
+
+
+@pytest.fixture
+def ctl(tmp_path):
+    return C.Controller(FakeWindow(), tmp_path / "data.json")
+
+
+def test_navigate_normalizes_url(ctl):
+    ctl.navigate("example.com")
+    assert ctl.window.urls[-1] == "https://example.com"
+
+
+def test_navigate_search_fallback(ctl):
+    ctl.navigate("hello world")
+    assert ctl.window.urls[-1].startswith("https://www.bing.com/search?q=")
+
+
+def test_navigate_records_history(ctl):
+    ctl.navigate("https://a.com")
+    assert ctl.data["history"][-1]["url"] == "https://a.com"
+
+
+def test_go_back(ctl):
+    ctl.navigate("https://a.com")
+    ctl.navigate("https://b.com")
+    ctl.go_back()
+    assert ctl.window.urls[-1] == "https://a.com"
+
+
+def test_activate_tab_reloads_url(ctl):
+    ctl.new_tab("https://a.com")
+    ctl.new_tab("https://b.com")
+    ctl.activate_tab(1)
+    assert ctl.window.urls[-1] == "https://a.com"
+
+
+def test_close_tab(ctl):
+    ctl.new_tab("https://a.com")
+    n = len(ctl.get_state()["tabs"])
+    ctl.close_tab()
+    assert len(ctl.get_state()["tabs"]) == n - 1
+
+
+def test_set_title_persists(ctl, tmp_path):
+    ctl.navigate("https://a.com")
+    ctl.set_title("Page A")
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.get_state()["title"] == "Page A"
+
+
+def test_report_injection_records_payload(ctl):
+    assert ctl.last_injection is None
+    ctl.report_injection({"toolbar": True, "tabs": 2})
+    assert ctl.last_injection == {"toolbar": True, "tabs": 2}
+
+
+def test_toggle_bookmark(ctl):
+    ctl.navigate("https://a.com")
+    assert ctl.toggle_bookmark() is True
+    assert ctl.toggle_bookmark() is False
+    assert ctl.get_bookmarks() == []
+
+
+def test_get_extensions_lists_installed(ctl, tmp_path):
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(
+        json.dumps({"manifest_version": 3, "name": "Demo Ext", "version": "1.2"}), encoding="utf-8"
+    )
+    assert ctl.get_extensions() == [{"id": "demo", "name": "Demo Ext", "version": "1.2",
+                                     "manifest_version": 3, "enabled": True}]
+
+
+def test_session_restores_tabs(ctl, tmp_path):
+    ctl.new_tab("https://a.com")
+    ctl.new_tab("https://b.com")
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    urls = [t["url"] for t in c2.get_state()["tabs"]]
+    assert "https://a.com" in urls and "https://b.com" in urls
+
+
+def test_save_settings(ctl):
+    ctl.save_settings({"home": "https://example.com", "engine": "google"})
+    assert ctl.data["settings"]["home"] == "https://example.com"
+    assert ctl.data["settings"]["engine"] == "google"
+
+
+def test_user_scripts_injected_on_load(ctl, tmp_path):
+    (tmp_path / "user_scripts").mkdir()
+    (tmp_path / "user_scripts" / "a.js").write_text("console.log('a')", encoding="utf-8")
+    assert "console.log('a')" in ctl.user_scripts()
+
+
+def test_get_state_shape(ctl):
+    s = ctl.get_state()
+    for key in ("tabs", "active", "can_back", "can_forward", "url", "title"):
+        assert key in s
+
+
+def test_set_group_persists(ctl, tmp_path):
+    ctl.new_tab("https://a.com")
+    st = ctl.set_group(1, "组1", "#d13438")
+    assert st["tabs"][1]["group"] == "组1" and st["tabs"][1]["color"] == "#d13438"
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.get_state()["tabs"][1]["group"] == "组1"
+
+
+def test_private_mode_skips_history(ctl):
+    ctl.save_settings({"private": True})
+    ctl.navigate("https://secret.example")
+    assert ctl.data["history"] == []
+    assert ctl.get_state()["private"] is True
+    ctl.save_settings({"private": False})
+    ctl.navigate("https://ok.example")
+    assert ctl.data["history"][-1]["url"] == "https://ok.example"
+
+
+def test_translate_page_opens_new_tab(ctl):
+    ctl.navigate("https://example.com/en")
+    url = ctl.translate_page()
+    assert url and "translatetheweb.com" in url and "example.com" in url
+    assert len(ctl.get_state()["tabs"]) == 2
+    assert ctl.window.urls[-1] == url
+
+
+def test_translate_page_none_on_non_http(ctl):
+    ctl.tabs.active().url = "file:///C:/x.html"
+    assert ctl.translate_page() is None
+
+
+def test_remove_extension_safe(ctl, tmp_path):
+    import json
+
+    for name in ("demo", "keep"):
+        d = tmp_path / "extensions" / name
+        d.mkdir(parents=True)
+        (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": name, "version": "1"}), encoding="utf-8")
+    assert [e["id"] for e in ctl.remove_extension("demo")] == ["keep"]
+    # 路径穿越/非法名不删除任何东西
+    out = ctl.remove_extension("../extensions/keep")
+    assert [e["id"] for e in out] == ["keep"]
+    assert ctl.remove_extension("../keep") == out and (tmp_path / "extensions" / "keep").is_dir()
+
+
+def test_native_actions_dispatch(ctl):
+    calls = []
+    ctl._native_actions = {"screenshot": lambda: calls.append("s") or "p.png", "print": lambda: calls.append("p"), "split": lambda: True}
+    assert ctl.screenshot() == "p.png"
+    assert ctl.print_page() is None
+    assert ctl.toggle_split() is True
+    assert calls == ["s", "p"]
+
+
+def test_get_downloads_returns_list(ctl):
+    from pwbrowser.store import record_download
+
+    record_download(ctl.data, "https://a/x.zip", "C:/dl/x.zip")
+    assert ctl.get_downloads()[0]["path"] == "C:/dl/x.zip"
+
+
+def test_window_assignment_marks_nonserializable(tmp_path):
+    class W:
+        pass
+
+    ctl = C.Controller(None, tmp_path / "data.json")
+    w = W()
+    ctl.window = w
+    assert getattr(w, "_serializable", True) is False
+    assert getattr(ctl.tabs, "_serializable", True) is False
+
+
+def test_init_window_also_marked(tmp_path):
+    class W:
+        pass
+
+    w = W()
+    ctl = C.Controller(w, tmp_path / "data.json")
+    assert ctl.window is w
+    assert getattr(w, "_serializable", True) is False
+
+
+def test_newtab_maps_to_start_url(ctl):
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl.navigate("pwb://newtab")
+    assert ctl.window.urls[-1] == ctl.start_url
+    st = ctl.get_state()
+    assert st["url"] == ctl.start_url and st["start"] == ctl.start_url
+
+
+def test_new_tab_defaults_to_start_url(ctl):
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl.new_tab()
+    assert ctl.window.urls[-1] == ctl.start_url
+
+
+def test_newtab_without_server_is_safe(ctl):
+    ctl.start_url = ""
+    ctl.navigate("pwb://newtab")
+    assert ctl.window.urls == []
+
+
+def test_default_home_is_newtab(ctl):
+    from pwbrowser.store import DEFAULTS
+
+    assert DEFAULTS["settings"]["home"] == "pwb://newtab"
+
+
+def test_native_back_preferred_over_stack(ctl):
+    ctl.navigate("https://a.com")
+    ctl.window.urls.clear()
+    ctl._native_actions = {"back": lambda: True, "reload": lambda: True, "forward": lambda: False}
+    ctl.go_back()
+    ctl.reload()
+    assert ctl.window.urls == []
+
+
+def test_get_state_prefers_nav_state(ctl):
+    ctl.navigate("https://a.com")
+    ctl.nav_state = {"url": "https://b.com", "can_back": True, "can_forward": True}
+    st = ctl.get_state()
+    assert st["url"] == "https://b.com"
+    assert st["can_back"] is True and st["can_forward"] is True
+
+
+def test_nav_state_cleared_on_new_navigate(ctl):
+    ctl.nav_state = {"url": "https://x.com", "can_back": True, "can_forward": False}
+    ctl.navigate("https://a.com")
+    assert ctl.nav_state is None
+
+
+def test_open_in_folder_allowlist(tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr("os.startfile", lambda p: opened.append(p))
+    ctl = C.Controller(FakeWindow(), tmp_path / "data" / "data.json")
+    shots = tmp_path / "data" / "screenshots"
+    shots.mkdir(parents=True)
+    (shots / "a.png").write_text("x", encoding="utf-8")
+    ctl.open_in_folder(str(shots / "a.png"))
+    assert opened and opened[0].endswith("screenshots")
+    opened.clear()
+    secret = tmp_path / "secret"
+    secret.mkdir()
+    ctl.open_in_folder(str(secret / "x.txt"))
+    assert opened == []
+    from pwbrowser.store import record_download
+
+    dl = tmp_path / "dl"
+    dl.mkdir()
+    f = dl / "x.zip"
+    f.write_text("z", encoding="utf-8")
+    record_download(ctl.data, "https://e/x.zip", str(f))
+    ctl.open_in_folder(str(f))
+    assert opened and opened[0].endswith("dl")
+
+
+def test_set_title_updates_history_title(ctl):
+    ctl.navigate("https://a.com")
+    ctl.set_title("Page A")
+    assert ctl.data["history"][-1]["title"] == "Page A"
+
+
+def test_session_restores_newtab_alias(tmp_path):
+    import json
+
+    p = tmp_path / "s2.json"
+    p.write_text(
+        json.dumps({
+            "session": {
+                "tabs": [{
+                    "url": "http://127.0.0.1:51234/newtab", "title": "新标签页",
+                    "back": ["http://127.0.0.1:111/newtab", "https://x.com"], "forward": [],
+                }],
+                "index": 0,
+            }
+        }),
+        encoding="utf-8",
+    )
+    c2 = C.Controller(FakeWindow(), p)
+    t = c2.tabs.active()
+    assert t.url == "pwb://newtab"
+    assert t.back == ["pwb://newtab", "https://x.com"]
+    c2.start_url = "http://127.0.0.1:9/newtab"
+    assert c2._target(t.url) == c2.start_url
+
+
+def test_reopen_closed_tab_lifo(ctl):
+    ctl.navigate("https://a.com")
+    ctl.close_tab()
+    ctl.reopen_tab()
+    assert ctl.tabs.active().url == "https://a.com"
+    n = len(ctl.get_state()["tabs"])
+    ctl.reopen_tab()
+    assert len(ctl.get_state()["tabs"]) == n
+
+
+def test_get_state_has_favicon_audio_defaults(ctl):
+    st = ctl.get_state()
+    assert st["favicon"] == "" and st["audio"] is False
+    ctl.favicon = "data:image/png;base64,AAA"
+    ctl.audio = True
+    st = ctl.get_state()
+    assert st["favicon"].startswith("data:image/") and st["audio"] is True
+
+
+def test_download_action_validates_and_dispatches(ctl):
+    calls = []
+    ctl._native_actions = {"download_action": lambda p, a: calls.append((p, a)) or True}
+    assert ctl.download_action("C:/dl/x.zip", "pause") is True
+    assert ctl.download_action("C:/dl/x.zip", "resume") is True
+    assert ctl.download_action("C:/dl/x.zip", "cancel") is True
+    assert calls == [("C:/dl/x.zip", "pause"), ("C:/dl/x.zip", "resume"), ("C:/dl/x.zip", "cancel")]
+    assert ctl.download_action("C:/dl/x.zip", "evil") is False
+    ctl._native_actions = {}
+    assert ctl.download_action("C:/dl/x.zip", "pause") is False
+
+
+def test_set_zoom_clamps_and_dispatches(ctl):
+    got = []
+    ctl._native_actions = {"zoom": lambda z: got.append(z)}
+    assert ctl.set_zoom(1.5) == 1.5
+    assert ctl.set_zoom("bad") == 1.0
+    assert ctl.set_zoom(99) == 3.0
+    assert ctl.set_zoom(0.1) == 0.5
+    assert ctl.set_zoom(1.23456) == 1.23
+    assert got == [1.5, 1.0, 3.0, 0.5, 1.23]
+    assert ctl.get_state()["zoom"] == 1.23
+
+
+def test_save_pdf_and_clear_data_dispatch(ctl):
+    ctl._native_actions = {"pdf": lambda: "C:/x.pdf", "clear_data": lambda: True}
+    assert ctl.save_pdf() == "C:/x.pdf"
+    assert ctl.clear_browsing_data() is True
+    ctl._native_actions = {}
+    assert ctl.save_pdf() is None
+    assert ctl.clear_browsing_data() is False
+
+
+def test_remove_bookmark(ctl):
+    ctl.navigate("https://a.com")
+    ctl.toggle_bookmark()
+    assert ctl.remove_bookmark("https://a.com") is True
+    assert ctl.remove_bookmark("https://a.com") is False
+    assert ctl.get_bookmarks() == []
+
+
+def test_set_extension_enabled_persists_and_dispatches(ctl, tmp_path):
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Demo", "version": "1"}), encoding="utf-8")
+    got = []
+    ctl._native_actions = {"ext_toggle": lambda eid, en: got.append((eid, en))}
+    out = ctl.set_extension_enabled("demo", False)
+    assert out[0]["enabled"] is False
+    assert got == [("demo", False)]
+    assert ctl.data["extensions_disabled"] == ["demo"]
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.get_extensions()[0]["enabled"] is False
+    out2 = ctl.set_extension_enabled("demo", True)
+    assert out2[0]["enabled"] is True and ctl.data["extensions_disabled"] == []
+    # 非法/不存在的 id 不改变状态、不调用原生
+    ctl.set_extension_enabled("../demo", False)
+    ctl.set_extension_enabled("nope", False)
+    assert got == [("demo", False), ("demo", True)]

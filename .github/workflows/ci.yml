@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: pytest (${{ matrix.os }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pywebview pytest pyinstaller
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Check generated JS syntax
+        run: |
+          python -c "import sys; sys.path.insert(0, 'src'); from pwbrowser import ui; open('_ci.js','w',encoding='utf-8').write(ui.doc_start_js([]))"
+          node --check _ci.js
+          Remove-Item _ci.js
+
+  build:
+    name: PyInstaller build
+    runs-on: windows-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pywebview pyinstaller
+
+      - name: Build frozen app
+        run: python -m PyInstaller --clean --noconfirm build.pywebview-browser.spec
+
+      - name: Verify artifact
+        run: |
+          $exe = "dist/PyWebView Browser/PyWebView Browser.exe"
+          if (-not (Test-Path $exe)) { throw "missing $exe" }
+          $size = (Get-ChildItem "dist/PyWebView Browser" -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
+          Write-Host ("dist size: {0:N2} MB" -f $size)
+          if ($size -gt 40) { throw "dist size regression: $size MB" }

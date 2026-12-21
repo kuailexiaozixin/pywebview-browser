@@ -1,0 +1,135 @@
+"""JSON 持久化与纯数据操作。
+
+文件损坏/缺失时回退默认值（幂等：重跑终态一致）。
+"""
+import copy
+import json
+import os
+import tempfile
+import time
+from pathlib import Path
+
+HISTORY_CAP = 2000
+DOWNLOADS_CAP = 100
+
+DEFAULTS = {
+    "settings": {
+        "home": "pwb://newtab",
+        "engine": "bing",
+        "private": False,
+        "user_agent": "",
+        "dark": False,
+        "window": {"width": 1100, "height": 760},
+    },
+    "bookmarks": [],
+    "history": [],
+    "downloads": [],
+    "session": {"tabs": [], "index": 0},
+}
+
+
+def _merge(base: dict, override: dict) -> dict:
+    out = dict(base)
+    for k, v in override.items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def load_data(path: str | os.PathLike) -> dict:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return _merge(copy.deepcopy(DEFAULTS), json.load(f))
+    except (OSError, ValueError):
+        return copy.deepcopy(DEFAULTS)
+
+
+def save_data(path: str | os.PathLike, data: dict) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+
+
+def record_history(data: dict, url: str, title: str) -> None:
+    hist = data["history"]
+    if hist and hist[-1]["url"] == url:
+        return
+    hist.append({"url": url, "title": title or url, "ts": time.time()})
+    del hist[:-HISTORY_CAP]
+
+
+def toggle_bookmark(data: dict, url: str, title: str) -> bool:
+    marks = data["bookmarks"]
+    for i, b in enumerate(marks):
+        if b["url"] == url:
+            del marks[i]
+            return False
+    marks.append({"url": url, "title": title or url, "ts": time.time()})
+    return True
+
+
+def record_download(data: dict, uri: str, path: str, state: str = "in_progress",
+                    received: int = 0, total: int = 0) -> None:
+    ds = data.setdefault("downloads", [])
+    for d in ds:
+        if d["path"] == path:
+            d["uri"] = uri
+            d["state"] = state
+            d["received"] = received
+            d["total"] = total
+            return
+    ds.insert(0, {"uri": uri, "path": path, "state": state, "received": received,
+                  "total": total, "ts": time.time()})
+    del ds[DOWNLOADS_CAP:]
+
+
+def update_download_progress(data: dict, path: str, received: int, total: int) -> bool:
+    for d in data.get("downloads", []):
+        if d["path"] == path:
+            d["received"] = received
+            d["total"] = total
+            return True
+    return False
+
+
+def update_download(data: dict, path: str, state: str) -> bool:
+    for d in data.get("downloads", []):
+        if d["path"] == path:
+            d["state"] = state
+            return True
+    return False
+
+
+def downloads_dir() -> str:
+    """系统下载目录（注册表 Shell Folders），失败回退 ~/Downloads。"""
+    try:
+        import winreg
+
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders",
+        ) as k:
+            path = winreg.QueryValueEx(k, "{374DE290-123F-4565-9164-39C4925E467B}")[0]
+        if path:
+            return str(path)
+    except Exception:
+        pass
+    return os.path.join(os.path.expanduser("~"), "Downloads")
+
+
+def remove_bookmark(data: dict, url: str) -> bool:
+    marks = data.get("bookmarks", [])
+    for i, b in enumerate(marks):
+        if b["url"] == url:
+            del marks[i]
+            return True
+    return False

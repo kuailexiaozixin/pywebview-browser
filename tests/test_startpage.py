@@ -1,0 +1,27 @@
+"""本地新标签页（NTP）服务测试。"""
+import http.server
+import threading
+import urllib.request
+
+from pwbrowser import startpage
+
+
+def test_html_has_search_and_bridge():
+    assert "搜索网页或输入网址" in startpage.HTML
+    assert "pywebview.api" in startpage.HTML
+    assert "get_bookmarks" in startpage.HTML
+
+
+def test_handler_serves_newtab_and_204_else():
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), startpage.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        with urllib.request.urlopen(base + "/newtab", timeout=3) as r:
+            assert r.status == 200
+            assert "PyWebView Browser" in r.read().decode("utf-8")
+        with urllib.request.urlopen(base + "/favicon.ico", timeout=3) as r:
+            assert r.status == 204
+    finally:
+        srv.shutdown()
+        srv.server_close()

@@ -1,0 +1,97 @@
+"""标签页状态机（纯数据结构，无 GUI 依赖）。
+
+每个标签持有独立的前进/后退栈；导航在入口处统一走 navigate()，
+使非法状态（forward 非空时导航）不可构造。
+"""
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class Tab:
+    url: str
+    title: str = ""
+    back: list = field(default_factory=list)
+    forward: list = field(default_factory=list)
+    group: str = ""
+    color: str = ""
+
+
+class TabManager:
+    def __init__(self, tabs: list[Tab] | None = None, index: int = 0):
+        self.tabs: list[Tab] = tabs or []
+        self.index = index
+
+    def add(self, url: str, title: str = "") -> Tab:
+        tab = Tab(url, title)
+        self.tabs.append(tab)
+        self.index = len(self.tabs) - 1
+        return tab
+
+    def activate(self, i: int) -> None:
+        if 0 <= i < len(self.tabs):
+            self.index = i
+
+    def active(self) -> Tab | None:
+        return self.tabs[self.index] if self.tabs else None
+
+    def can_back(self) -> bool:
+        return bool(self.active() and self.active().back)
+
+    def can_forward(self) -> bool:
+        return bool(self.active() and self.active().forward)
+
+    def close(self, i: int | None = None) -> None:
+        i = self.index if i is None else i
+        if not 0 <= i < len(self.tabs):
+            return
+        del self.tabs[i]
+        self.index = min(i, len(self.tabs) - 1) if self.tabs else -1
+
+    def navigate(self, url: str) -> None:
+        tab = self.active()
+        if not tab:
+            return
+        tab.back.append(tab.url)
+        tab.forward.clear()
+        tab.url = url
+
+    def set_group(self, i: int, name: str, color: str = "") -> None:
+        if 0 <= i < len(self.tabs):
+            self.tabs[i].group = name
+            self.tabs[i].color = color if name else ""
+
+    def reload(self) -> None:
+        tab = self.active()
+        if tab:
+            tab.forward.clear()
+
+    def go_back(self) -> Tab | None:
+        tab = self.active()
+        if tab and tab.back:
+            tab.forward.insert(0, tab.url)
+            tab.url = tab.back.pop()
+            return tab
+        return None
+
+    def go_forward(self) -> Tab | None:
+        tab = self.active()
+        if tab and tab.forward:
+            tab.url = tab.forward.pop(0)
+            return tab
+        return None
+
+    def state(self) -> dict:
+        return {
+            "tabs": [
+                {"url": t.url, "title": t.title, "back": t.back, "forward": t.forward,
+                 "group": t.group, "color": t.color}
+                for t in self.tabs
+            ],
+            "index": self.index,
+        }
+
+    @classmethod
+    def from_state(cls, s: dict) -> "TabManager":
+        tabs = [Tab(t["url"], t.get("title", ""), list(t.get("back", [])), list(t.get("forward", [])),
+                    t.get("group", ""), t.get("color", "")) for t in s.get("tabs", [])]
+        return cls(tabs, min(s.get("index", 0), len(tabs) - 1) if tabs else 0)

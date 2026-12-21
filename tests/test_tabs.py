@@ -1,0 +1,143 @@
+"""标签页状态机测试。"""
+import pytest
+
+from pwbrowser.tabs import TabManager
+
+
+def test_new_tab_is_active():
+    m = TabManager()
+    assert len(m.tabs) == 0
+    m.add("https://a.com")
+    assert len(m.tabs) == 1
+    assert m.active() is m.tabs[0]
+    assert m.tabs[0].url == "https://a.com"
+
+
+def test_add_sets_title():
+    m = TabManager()
+    m.add("https://a.com", "A")
+    assert m.tabs[0].title == "A"
+
+
+def test_close_active_promotes_neighbor():
+    m = TabManager()
+    m.add("https://a.com")
+    m.add("https://b.com")
+    m.add("https://c.com")
+    m.activate(1)
+    m.close(1)
+    assert m.active().url == "https://c.com"
+    assert [t.url for t in m.tabs] == ["https://a.com", "https://c.com"]
+
+
+def test_close_last_tab_falls_back():
+    m = TabManager()
+    m.add("https://a.com")
+    m.close(0)
+    assert len(m.tabs) == 0
+    assert m.active() is None
+
+
+def test_activate_out_of_range_is_noop():
+    m = TabManager()
+    m.add("https://a.com")
+    m.activate(5)
+    assert m.active().url == "https://a.com"
+
+
+def test_navigate_records_back_stack():
+    m = TabManager()
+    m.add("https://a.com")
+    m.navigate("https://b.com")
+    assert m.active().url == "https://b.com"
+    assert m.active().back == ["https://a.com"]
+    assert m.active().forward == []
+
+
+def test_navigate_clears_forward():
+    m = TabManager()
+    m.add("https://a.com")
+    m.navigate("https://b.com")
+    m.go_back()
+    assert m.active().url == "https://a.com"
+    m.navigate("https://b.com")
+    m.navigate("https://c.com")
+    assert m.active().forward == []
+
+
+def test_go_back_and_forward():
+    m = TabManager()
+    m.add("https://a.com")
+    m.navigate("https://b.com")
+    m.navigate("https://c.com")
+    assert m.go_back().url == "https://b.com"
+    assert m.go_back().url == "https://a.com"
+    assert m.go_back() is None
+    assert m.go_forward().url == "https://b.com"
+    assert m.go_forward().url == "https://c.com"
+    assert m.go_forward() is None
+
+
+def test_reload_keeps_history():
+    m = TabManager()
+    m.add("https://a.com")
+    m.navigate("https://b.com")
+    m.reload()
+    assert m.active().url == "https://b.com"
+    assert m.active().back == ["https://a.com"]
+
+
+def test_go_back_restores_url():
+    m = TabManager()
+    m.add("https://a.com")
+    m.navigate("https://b.com")
+    m.go_back()
+    assert m.active().url == "https://a.com"
+
+
+def test_state_roundtrip():
+    m = TabManager()
+    m.add("https://a.com", "A")
+    m.add("https://b.com", "B")
+    m.navigate("https://c.com")
+    m.go_back()
+    m.activate(0)
+    s = m.state()
+    m2 = TabManager.from_state(s)
+    assert [t.url for t in m2.tabs] == ["https://a.com", "https://b.com"]
+    assert m2.active().url == "https://a.com"
+    assert m2.tabs[1].back == []
+    assert m2.tabs[1].forward == ["https://c.com"]
+
+
+def test_can_go_back_forward():
+    m = TabManager()
+    m.add("https://a.com")
+    assert not m.can_back()
+    assert not m.can_forward()
+    m.navigate("https://b.com")
+    assert m.can_back()
+    assert not m.can_forward()
+    m.go_back()
+    assert m.can_forward()
+    assert not m.can_back()
+
+
+def test_set_group_and_roundtrip():
+    m = TabManager()
+    m.add("https://a.com")
+    m.add("https://b.com")
+    m.set_group(1, "组1", "#d13438")
+    assert m.tabs[1].group == "组1" and m.tabs[1].color == "#d13438"
+    m.set_group(5, "x")  # 越界 no-op
+    assert m.tabs[0].group == ""
+    m2 = TabManager.from_state(m.state())
+    assert m2.tabs[1].group == "组1" and m2.tabs[1].color == "#d13438"
+
+
+def test_set_group_empty_clears_color():
+    m = TabManager()
+    m.add("https://a.com")
+    m.set_group(0, "组1", "#ff8c00")
+    m.set_group(0, "", "#ff8c00")
+    assert m.tabs[0].group == "" and m.tabs[0].color == ""

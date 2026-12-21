@@ -1,0 +1,100 @@
+"""JSON 持久化与纯数据操作测试。"""
+import pytest
+
+from pwbrowser.store import (
+    HISTORY_CAP,
+    DEFAULTS,
+    load_data,
+    record_history,
+    save_data,
+    toggle_bookmark,
+)
+
+
+def test_load_missing_returns_defaults(tmp_path):
+    assert load_data(tmp_path / "data.json") == DEFAULTS
+
+
+def test_save_load_roundtrip(tmp_path):
+    p = tmp_path / "data.json"
+    data = load_data(p)
+    data["settings"]["home"] = "https://example.com"
+    save_data(p, data)
+    assert load_data(p)["settings"]["home"] == "https://example.com"
+
+
+def test_load_partial_file_merges_defaults(tmp_path):
+    p = tmp_path / "data.json"
+    p.write_text('{"settings": {"home": "https://example.com"}}', encoding="utf-8")
+    data = load_data(p)
+    assert data["settings"]["home"] == "https://example.com"
+    assert data["settings"]["engine"] == DEFAULTS["settings"]["engine"]
+    assert data["bookmarks"] == []
+    assert data["history"] == []
+
+
+def test_load_corrupt_file_falls_back_to_defaults(tmp_path):
+    p = tmp_path / "data.json"
+    p.write_text("{not json", encoding="utf-8")
+    assert load_data(p) == DEFAULTS
+
+
+def test_record_history_dedupes_consecutive(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    record_history(data, "https://a.com", "A")
+    record_history(data, "https://b.com", "B")
+    record_history(data, "https://a.com", "A")
+    assert [e["url"] for e in data["history"]] == ["https://a.com", "https://b.com", "https://a.com"]
+
+
+def test_record_history_caps(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    for i in range(HISTORY_CAP + 5):
+        record_history(data, f"https://h{i}.com", str(i))
+    assert len(data["history"]) == HISTORY_CAP
+    assert data["history"][-1]["url"] == f"https://h{HISTORY_CAP + 4}.com"
+
+
+def test_toggle_bookmark_add_and_remove(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    toggle_bookmark(data, "https://a.com", "A")
+    assert [b["url"] for b in data["bookmarks"]] == ["https://a.com"]
+    toggle_bookmark(data, "https://a.com", "A")
+    assert data["bookmarks"] == []
+    toggle_bookmark(data, "https://a.com", "A")
+    assert [b["url"] for b in data["bookmarks"]] == ["https://a.com"]
+    assert data["bookmarks"][0]["title"] == "A"
+
+
+def test_record_and_update_download(tmp_path):
+    from pwbrowser.store import DOWNLOADS_CAP, record_download, update_download
+
+    data = load_data(tmp_path / "data.json")
+    record_download(data, "https://a.com/x.zip", "C:/dl/x.zip")
+    record_download(data, "https://a.com/x.zip", "C:/dl/x.zip", "completed")  # 同 path 更新
+    assert len(data["downloads"]) == 1
+    assert data["downloads"][0]["state"] == "completed"
+    assert update_download(data, "C:/dl/x.zip", "interrupted") is True
+    assert update_download(data, "C:/dl/none.zip", "x") is False
+    for i in range(DOWNLOADS_CAP + 5):
+        record_download(data, f"https://e/{i}", f"C:/dl/{i}")
+    assert len(data["downloads"]) == DOWNLOADS_CAP
+
+
+def test_downloads_dir_returns_string_and_fallback(monkeypatch):
+    import pwbrowser.store as st
+
+    assert isinstance(st.downloads_dir(), str) and st.downloads_dir()
+    monkeypatch.setattr("winreg.OpenKey", lambda *a, **k: (_ for _ in ()).throw(OSError("no")))
+    assert st.downloads_dir().endswith("Downloads")
+
+
+def test_download_progress_fields(tmp_path):
+    from pwbrowser.store import record_download, update_download_progress
+
+    data = load_data(tmp_path / "data.json")
+    record_download(data, "https://a/b.zip", "C:/dl/b.zip", received=10, total=100)
+    assert data["downloads"][0]["received"] == 10 and data["downloads"][0]["total"] == 100
+    assert update_download_progress(data, "C:/dl/b.zip", 55, 100) is True
+    assert data["downloads"][0]["received"] == 55
+    assert update_download_progress(data, "C:/dl/none.zip", 1, 2) is False

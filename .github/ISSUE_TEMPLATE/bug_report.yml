@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible bug in PyWebView Browser
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please fill in the details below (redact personal URLs from `data/data.json`).
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "0.2.0 (dev or dist exe)"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Windows version
+      placeholder: "Windows 11 26200 x64"
+    validations:
+      required: true
+  - type: input
+    id: webview2
+    attributes:
+      label: WebView2 Runtime version
+      description: See `edge://version` in Edge or the EdgeWebView\Application folder
+      placeholder: "159.0.4402.72"
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Launch PyWebView Browser
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / logs
+      description: Console output, screenshots, or `docs/images` evidence
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate
+          required: true
+        - label: I can reproduce this on the latest version
+          required: true

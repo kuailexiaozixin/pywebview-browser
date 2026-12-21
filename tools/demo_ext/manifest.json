@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Demo Ext",
+  "version": "1.0",
+  "description": "PyWebView Browser 演示扩展：在页面右下角显示一个标记",
+  "content_scripts": [
+    {"matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_end"}
+  ]
+}

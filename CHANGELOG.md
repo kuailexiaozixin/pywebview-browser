@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-12-21
+
+### Added
+- **Browser shell** injected at document-start via Edge WebView2
+  `AddScriptToExecuteOnDocumentCreatedAsync`: tab strip, address bar, menu, panels,
+  find bar, zoom, favorites bar, custom context menu, tab hover cards.
+- **Edge-aligned features**: tab groups (right-click tab), favorites bar, history
+  panel (with clear), downloads manager (progress %, pause/resume/cancel), extensions
+  manager (native enable/disable/remove), privacy mode (no history + native data
+  clearing), translate page, split view (second WebView2), screenshot
+  (`CapturePreviewAsync`), print (`ShowPrintUI`) and save-as-PDF (`PrintToPdfAsync`),
+  find-in-page, native zoom (`ZoomFactor`), favicon + audio indicator, reopen closed
+  tab (`Ctrl+Shift+T`), in-app new tabs for `target=_blank` / `window.open`.
+- **Real navigation history** via `HistoryChanged` / `SourceChanged`, native
+  `GoBack` / `GoForward` / `Reload`, address bar sync.
+- **Local new-tab page** (`pwb://newtab`, 127.0.0.1 ephemeral server), offline-ready.
+- **Native MV3/MV2 extension loading** via a WebView2 environment interception
+  (`AreBrowserExtensionsEnabled`, `private_mode=False`, `AddBrowserExtensionAsync`).
+- **User scripts** (`data/user_scripts/*.js`), bookmarks, settings, session restore.
+- **Automation & QA**: `tools/e2e.py` + `tools/e2e.mjs` (zero-dependency CDP),
+  41 assertions and 23 screenshots; 106 pytest unit tests.
+- **Docs**: architecture, features (with screenshots), packaging (size dissection),
+  browser automation, and skill audit (pywebview / pyinstaller / browser-automation).
+
+### Fixed
+- Startup hang ("not responding") caused by pywebview bridge introspection recursing
+  into `window.native` — `Controller.window` property marks `_serializable = False`.
+- `target=_blank` / `window.open` leaking to the system browser
+  (`OPEN_EXTERNAL_LINKS_IN_BROWSER = False` + injected interception).
+- Session restore of the local new-tab URL (random port normalized to `pwb://newtab`).
+- History titles not updated after `set_title`; `open_in_folder` path allowlist.
+
+### Security
+- `open_in_folder` restricted to data / downloads roots; `remove_extension` and
+  `set_extension_enabled` validate ids; dangerous URL schemes rejected.
+
+## [0.1.0] - 2026-12-21
+
+### Added
+- Initial browser: virtual tabs, address bar + search fallback, bookmarks, history,
+  settings, session restore, user scripts, doc-start chrome injection.
+
+[0.2.0]: https://github.com/kuailexiaozixin/pywebview-browser/releases/tag/v0.2.0
+[0.1.0]: https://github.com/kuailexiaozixin/pywebview-browser/releases/tag/v0.1.0

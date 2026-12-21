@@ -1,0 +1,360 @@
+"""app 层纯函数测试（不实际建窗）。"""
+import pytest
+
+import pwbrowser.app as app_mod
+from pwbrowser.app import _add_doc_start, initial_url, inject_js
+from pwbrowser.controller import Controller
+
+
+class FakeWindow:
+    def __init__(self):
+        self.urls = []
+
+    def load_url(self, url):
+        self.urls.append(url)
+
+
+@pytest.fixture
+def ui_invoke(monkeypatch):
+    """把 UI 线程投递替换为同步执行（无需真实 WinForms）。"""
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+
+def test_initial_url_active_tab(tmp_path):
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.new_tab("https://a.com")
+    assert initial_url(ctl) == "https://a.com"
+
+
+def test_inject_js_is_doc_start_script(tmp_path):
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    js = inject_js(ctl)
+    assert "#pwb" in js
+    assert "api.get_state()" in js
+    assert "__pwb_injected" in js
+
+
+def test_inject_js_includes_user_scripts(tmp_path):
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    (tmp_path / "user_scripts").mkdir()
+    (tmp_path / "user_scripts" / "x.js").write_text("console.log('x')", encoding="utf-8")
+    assert "console.log('x')" in inject_js(ctl)
+
+
+def _wire_native(win):
+    class FakeCore:
+        def __init__(self):
+            self.scripts = []
+
+        def AddScriptToExecuteOnDocumentCreatedAsync(self, js):
+            self.scripts.append(js)
+
+    core = FakeCore()
+
+    class FakeWebview:
+        CoreWebView2 = core
+
+    class FakeBrowser:
+        webview = FakeWebview()
+
+    class FakeNative:
+        browser = FakeBrowser()
+
+    win.native = FakeNative()
+    return core
+
+
+def test_add_doc_start_installs_script_and_navigates(tmp_path, ui_invoke):
+    win = FakeWindow()
+    core = _wire_native(win)
+    ctl = Controller(win, tmp_path / "data.json")
+    ctl.new_tab("https://a.com")
+    _add_doc_start(win, ctl)
+    assert len(core.scripts) == 1
+    assert "#pwb" in core.scripts[0]
+    assert win.urls[-1] == "https://a.com"
+
+
+def test_add_doc_start_is_idempotent(tmp_path, ui_invoke):
+    win = FakeWindow()
+    core = _wire_native(win)
+    ctl = Controller(win, tmp_path / "data.json")
+    _add_doc_start(win, ctl)
+    _add_doc_start(win, ctl)
+    assert len(core.scripts) == 1
+
+
+def test_add_doc_start_noop_when_no_native(tmp_path, ui_invoke):
+    win = FakeWindow()
+    ctl = Controller(win, tmp_path / "data.json")
+    _add_doc_start(win, ctl)
+    assert win.urls == []
+
+
+def test_make_ext_webview_cls_enables_extensions():
+    seen = {}
+
+    class Base:
+        def __init__(self, props=None):
+            self.CreationProperties = props
+
+        def EnsureCoreWebView2Async(self, env=None):
+            seen["env"] = env
+
+    class Props:
+        UserDataFolder = "UDF"
+        AdditionalBrowserArguments = "--remote-debugging-port=9333"
+
+    class Opts:
+        AreBrowserExtensionsEnabled = None
+        AdditionalBrowserArguments = None
+
+    class Awaiter:
+        def __init__(self, v):
+            self.v = v
+
+        def GetResult(self):
+            return self.v
+
+    class Task:
+        def __init__(self, v):
+            self.v = v
+
+        def GetAwaiter(self):
+            return Awaiter(self.v)
+
+    class Env:
+        @staticmethod
+        def CreateAsync(bef, udf, opts):
+            seen["create"] = (bef, udf, opts)
+            return Task("ENV")
+
+    cls = app_mod.make_ext_webview_cls(Base, Opts, Env)
+    w = cls(Props())
+    w.EnsureCoreWebView2Async(None)
+    bef, udf, opts = seen["create"]
+    assert bef is None and udf == "UDF"
+    assert opts.AreBrowserExtensionsEnabled is True
+    assert opts.AdditionalBrowserArguments == "--remote-debugging-port=9333"
+    assert seen["env"] == "ENV"
+
+
+def test_make_ext_webview_cls_passes_existing_env_through():
+    seen = {}
+
+    class Base:
+        CreationProperties = None
+
+        def EnsureCoreWebView2Async(self, env=None):
+            seen["env"] = env
+
+    class Env:
+        @staticmethod
+        def CreateAsync(*a):
+            raise AssertionError("should not create env")
+
+    cls = app_mod.make_ext_webview_cls(Base, object, Env)
+    cls().EnsureCoreWebView2Async("PRE")
+    assert seen["env"] == "PRE"
+
+
+def test_start_extensions_registers_manifests(tmp_path):
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(
+        json.dumps({"manifest_version": 3, "name": "Demo", "version": "1.0"}), encoding="utf-8"
+    )
+
+    class Profile:
+        def __init__(self):
+            self.dirs = []
+
+        def AddBrowserExtensionAsync(self, path):
+            self.dirs.append(path)
+            return "TASK"
+
+    class Core:
+        pass
+
+    Core.Profile = Profile()
+    tasks = app_mod.start_extensions(Core(), tmp_path / "extensions")
+    assert tasks == ["TASK"]
+    assert Core.Profile.dirs and Core.Profile.dirs[0].endswith("demo")
+
+
+def test_initial_url_maps_newtab(tmp_path):
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    assert initial_url(ctl) == "http://127.0.0.1:9/newtab"
+
+
+def test_start_local_server_serves_newtab():
+    import urllib.request
+
+    url = app_mod.start_local_server()
+    assert url.startswith("http://127.0.0.1:") and url.endswith("/newtab")
+    with urllib.request.urlopen(url, timeout=3) as r:
+        assert r.status == 200 and b"PyWebView Browser" in r.read()
+
+
+def test_install_nav_hook_syncs_url_history_and_state(tmp_path):
+    class Ev:
+        def __init__(self):
+            self.handlers = []
+
+        def __iadd__(self, f):
+            self.handlers.append(f)
+            return self
+
+    class Core:
+        def __init__(self):
+            self.HistoryChanged = Ev()
+            self.SourceChanged = Ev()
+            self.Source = "https://example.com/a"
+            self.CanGoBack = True
+            self.CanGoForward = False
+
+    win = FakeWindow()
+    ctl = Controller(win, tmp_path / "data.json")
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl.navigate("https://first.example")
+    core = Core()
+    app_mod._install_nav_hook(core, ctl)
+    assert len(core.HistoryChanged.handlers) == 1 and len(core.SourceChanged.handlers) == 1
+    for h in core.HistoryChanged.handlers:
+        h(core, None)
+    assert ctl.nav_state == {"url": "https://example.com/a", "can_back": True, "can_forward": False}
+    assert ctl.tabs.active().url == "https://example.com/a"
+    assert ctl.data["history"][-1]["url"] == "https://example.com/a"
+
+
+def test_favicon_data_url_encodes_png():
+    out = app_mod._favicon_data_url(b"PNGDATA")
+    assert out.startswith("data:image/png;base64,")
+
+
+def test_download_do_dispatches_to_op(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    class Op:
+        def __init__(self):
+            self.called = []
+
+        def Pause(self):
+            self.called.append("pause")
+
+        def Resume(self):
+            self.called.append("resume")
+
+        def Cancel(self):
+            self.called.append("cancel")
+
+    win = FakeWindow()
+    ctl = Controller(win, tmp_path / "data.json")
+    op = Op()
+    ctl._download_ops = {"C:/dl/x.zip": op}
+    assert app_mod._download_do(win, ctl, "C:/dl/x.zip", "pause") is True
+    assert app_mod._download_do(win, ctl, "C:/dl/x.zip", "resume") is True
+    assert app_mod._download_do(win, ctl, "C:/dl/x.zip", "cancel") is True
+    assert op.called == ["pause", "resume", "cancel"]
+    assert app_mod._download_do(win, ctl, "C:/dl/missing.zip", "pause") is False
+    assert app_mod._download_do(win, ctl, "C:/dl/x.zip", "nope") is False
+
+
+def test_set_zoom_sets_native_zoomfactor(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    class WV:
+        ZoomFactor = 1.0
+
+    wv = WV()
+
+    class Browser:
+        webview = wv
+
+    class Native:
+        browser = Browser()
+
+    win = FakeWindow()
+    win.native = Native()
+    assert app_mod._set_zoom(win, 1.4) is True
+    assert abs(wv.ZoomFactor - 1.4) < 1e-9
+
+
+def test_start_extensions_skips_disabled(tmp_path):
+    import json
+
+    for name in ("on", "off"):
+        d = tmp_path / "extensions" / name
+        d.mkdir(parents=True)
+        (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": name, "version": "1"}), encoding="utf-8")
+
+    class Profile:
+        def __init__(self):
+            self.dirs = []
+
+        def AddBrowserExtensionAsync(self, path):
+            self.dirs.append(path)
+            return "T"
+
+    class Core:
+        pass
+
+    Core.Profile = Profile()
+    tasks = app_mod.start_extensions(Core(), tmp_path / "extensions", disabled={"off"})
+    assert tasks == ["T"]
+    assert len(Core.Profile.dirs) == 1 and Core.Profile.dirs[0].endswith("on")
+
+
+def test_ext_toggle_enable_disable_native(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    class Ext:
+        def __init__(self):
+            self.calls = []
+
+        def EnableAsync(self, en):
+            self.calls.append(en)
+
+    class WV:
+        class CoreWebView2:
+            pass
+
+    class Browser:
+        webview = WV()
+
+    class Native:
+        browser = Browser()
+
+    win = FakeWindow()
+    win.native = Native()
+    ctl = Controller(win, tmp_path / "data.json")
+    ext = Ext()
+    ctl._ext_objs = {"demo": ext}
+    assert app_mod._ext_toggle(win, ctl, "demo", False) is True
+    assert app_mod._ext_toggle(win, ctl, "demo", True) is True
+    assert ext.calls == [False, True]
+    # 未加载的扩展（停用后重启）：启用走 AddBrowserExtensionAsync
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "demo", "version": "1"}), encoding="utf-8")
+    added = []
+
+    class Profile:
+        def AddBrowserExtensionAsync(self, path):
+            added.append(path)
+            return "T"
+
+    class Core:
+        pass
+
+    Core.Profile = Profile()
+    WV.CoreWebView2 = Core()
+    ctl._ext_objs = {}
+    assert app_mod._ext_toggle(win, ctl, "demo", True) is True
+    assert added and added[0].endswith("demo")
+    assert app_mod._ext_toggle(win, ctl, "missing", True) is False

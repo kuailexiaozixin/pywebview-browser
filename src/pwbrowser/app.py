@@ -1,0 +1,574 @@
+"""窗口创建与事件装配。pywebview 的 import 仅出现在本层（便于测试以 stub 替换）。
+
+外壳（工具栏/标签/菜单）经 WebView2 的「文档起始脚本」钩子注入，而非 run_js/事件触发：
+run_js 底层是 webview.Invoke + 无超时 semaphore，在 GUI 线程的事件回调里调用会死锁，
+故改由 C# CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync 一次性挂载，每页自动重跑。
+扩展：子类化 edgechromium.WebView2 拦截 EnsureCoreWebView2Async，以带
+AreBrowserExtensionsEnabled=True 的环境选项创建 WebView2 环境，再经 Profile 加载
+data/extensions/ 下未打包扩展（需 private_mode=False 的持久 Profile）。
+"""
+import base64
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+from pwbrowser import store, ui
+from pwbrowser.controller import Controller
+from pwbrowser.extensions import extensions_dir, scan_extensions
+
+
+def data_dir() -> Path:
+    if os.environ.get("PWB_DATA_DIR"):
+        return Path(os.environ["PWB_DATA_DIR"])
+    if getattr(sys, "frozen", False):
+        return Path(os.path.dirname(sys.argv[0])) / "data"
+    return Path(__file__).resolve().parent.parent.parent / "data"
+
+
+def start_local_server() -> str:
+    """启动仅监听 127.0.0.1 随机端口的本地新标签页服务，返回其 URL。"""
+    import http.server
+
+    from pwbrowser import startpage
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), startpage.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return f"http://127.0.0.1:{srv.server_address[1]}/newtab"
+
+
+def initial_url(ctl: Controller) -> str:
+    t = ctl.tabs.active()
+    url = t.url if t else ctl.data["settings"]["home"]
+    return ctl._target(url) or url
+
+
+def inject_js(ctl: Controller) -> str:
+    """文档起始脚本（外壳 + 用户脚本）；测试与非 WebView2 后端复用。"""
+    return ui.doc_start_js(ctl.user_scripts())
+
+
+def make_ext_webview_cls(base, Options, Env):
+    """生成拦截 EnsureCoreWebView2Async 的子类：环境选项开启浏览器扩展。"""
+
+    class ExtWebView2(base):
+        def EnsureCoreWebView2Async(self, env=None):
+            if env is None:
+                props = self.CreationProperties
+                opts = Options()
+                opts.AreBrowserExtensionsEnabled = True
+                if props is not None and getattr(props, "AdditionalBrowserArguments", None):
+                    opts.AdditionalBrowserArguments = props.AdditionalBrowserArguments
+                env = Env.CreateAsync(
+                    None, getattr(props, "UserDataFolder", None), opts
+                ).GetAwaiter().GetResult()
+            return base.EnsureCoreWebView2Async(self, env)
+
+    return ExtWebView2
+
+
+def enable_browser_extensions() -> bool:
+    """在 webview.start 之前替换 edgechromium.WebView2 为开启扩展环境的子类。"""
+    try:
+        import webview.platforms.edgechromium as ec
+        from Microsoft.Web.WebView2.Core import CoreWebView2Environment, CoreWebView2EnvironmentOptions
+
+        if getattr(ec, "_pwb_ext_patched", False):
+            return True
+        ec.WebView2 = make_ext_webview_cls(ec.WebView2, CoreWebView2EnvironmentOptions, CoreWebView2Environment)
+        ec._pwb_ext_patched = True
+        return True
+    except Exception:
+        return False
+
+
+def start_extensions(core, ext_dir, disabled=None) -> list:
+    """向 CoreWebView2Profile 注册未打包扩展（跳过停用项），返回异步任务列表（UI 线程调用）。"""
+    disabled = set(disabled or [])
+    tasks = []
+    for e in scan_extensions(ext_dir):
+        if os.path.basename(e["dir"]) in disabled:
+            continue
+        try:
+            tasks.append(core.Profile.AddBrowserExtensionAsync(e["dir"]))
+        except Exception:
+            pass
+    return tasks
+
+
+def _collect_ext_objs(window, ctl: Controller, tasks: list, ids: list) -> None:
+    """等扩展任务完成后在 UI 线程读取扩展对象（COM 结果须在 UI 线程取），存入 ctl._ext_objs。"""
+    _wait_tasks(tasks, timeout=5.0)
+
+    def ui() -> None:
+        for eid, t in zip(ids, tasks):
+            try:
+                if getattr(t, "IsCompleted", False) and not getattr(t, "IsFaulted", True):
+                    ctl._ext_objs[eid] = t.Result
+            except Exception:
+                pass
+
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+
+
+def _ext_toggle(window, ctl: Controller, eid: str, enable: bool) -> bool:
+    """原生启用/停用扩展；停用的扩展启动时未加载，重新启用走 AddBrowserExtensionAsync。"""
+    import webview.platforms.edgechromium as ec
+
+    holder = {}
+
+    def ui() -> None:
+        try:
+            core = window.native.browser.webview.CoreWebView2
+            ext = ctl._ext_objs.get(eid)
+            if ext is not None:
+                ext.EnableAsync(bool(enable))
+                holder["ok"] = True
+                return
+            if enable:
+                d = os.path.join(str(extensions_dir(os.path.dirname(ctl.data_path))), eid)
+                if os.path.isfile(os.path.join(d, "manifest.json")):
+                    t = core.Profile.AddBrowserExtensionAsync(d)
+                    ctl._ext_objs[eid] = t  # 占位；后续由 _collect 覆盖为真实对象亦可
+                    holder["ok"] = True
+        except Exception:
+            pass
+
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+    return holder.get("ok", False)
+
+
+def _wait_tasks(tasks, timeout: float = 3.0) -> None:
+    deadline = time.time() + timeout
+    while time.time() < deadline and any(not getattr(t, "IsCompleted", True) for t in tasks):
+        time.sleep(0.05)
+
+
+def _wait_bridge(window, timeout: float = 5.0) -> None:
+    """等起始页的 pywebview 桥接注入完成（_pywebviewready），避免 load_url 清空事件引发竞态。"""
+    try:
+        ev = getattr(window.events, "_pywebviewready", None)
+        if ev is not None:
+            ev.wait(timeout)
+    except Exception:
+        pass
+
+
+def _load_after_ready(window, ctl: Controller, tasks: list) -> None:
+    _wait_tasks(tasks)
+    _wait_bridge(window)
+    try:
+        window.load_url(initial_url(ctl))
+    except Exception:
+        pass
+
+
+def _screenshot(window, ctl: Controller):
+    """CapturePreviewAsync 截当前视口 → data/screenshots/*.png；返回路径。"""
+    from System.IO import MemoryStream
+    from Microsoft.Web.WebView2.Core import CoreWebView2CapturePreviewImageFormat
+
+    holder = {}
+
+    def ui() -> None:
+        core = window.native.browser.webview.CoreWebView2
+        stream = MemoryStream()
+        holder["stream"] = stream
+        holder["task"] = core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream)
+
+    _ui_invoke(window, ui)
+    holder["task"].Wait(5000)
+    d = Path(ctl.data_path).parent / "screenshots"
+    d.mkdir(parents=True, exist_ok=True)
+    out = d / f"pwb-{int(time.time())}.png"
+    out.write_bytes(bytes(holder["stream"].ToArray()))
+    return str(out)
+
+
+def _print_page(window) -> bool:
+    from Microsoft.Web.WebView2.Core import CoreWebView2PrintDialogKind
+
+    _ui_invoke(
+        window,
+        lambda: window.native.browser.webview.CoreWebView2.ShowPrintUI(CoreWebView2PrintDialogKind.Browser),
+    )
+    return True
+
+
+def _toggle_split(window, ctl: Controller) -> bool:
+    """分屏：同 WinForms 窗体右侧停靠第二个 WebView2 显示当前页；再次调用关闭。"""
+    form = window.native
+    existing = getattr(ctl, "_split_view", None)
+    if existing is not None:
+        try:
+            _ui_invoke(window, lambda: form.Controls.Remove(existing))
+        except Exception:
+            pass
+        ctl._split_view = None
+        return False
+    holder = {}
+
+    def ui() -> None:
+        import webview.platforms.edgechromium as ec
+        from System.Windows.Forms import DockStyle
+
+        view = ec.WebView2()
+        props = ec.CoreWebView2CreationProperties()
+        props.UserDataFolder = str(Path(ctl.data_path).parent / "EBWebView_split")
+        view.CreationProperties = props
+        view.Dock = DockStyle.Right
+        view.Width = max(320, int(form.Width / 2))
+
+        def on_ready(sender, args) -> None:
+            try:
+                if args.IsSuccess:
+                    sender.CoreWebView2.Navigate(initial_url(ctl))
+            except Exception:
+                pass
+
+        form.Controls.Add(view)
+        view.CoreWebView2InitializationCompleted += on_ready
+        view.EnsureCoreWebView2Async(None)
+        holder["view"] = view
+
+    _ui_invoke(window, ui)
+    ctl._split_view = holder.get("view")
+    return ctl._split_view is not None
+
+
+def _native_nav(core, window, method: str):
+    """在 UI 线程调用 CoreWebView2.GoBack/GoForward/Reload；可执行返回 True。"""
+    holder = {}
+
+    def ui() -> None:
+        try:
+            if method == "back" and not core.CanGoBack:
+                return
+            if method == "forward" and not core.CanGoForward:
+                return
+            getattr(core, {"back": "GoBack", "forward": "GoForward", "reload": "Reload"}[method])()
+            holder["ok"] = True
+        except Exception:
+            pass
+
+    _ui_invoke(window, ui)
+    return holder.get("ok", False)
+
+
+def _set_zoom(window, factor: float) -> bool:
+    """原生缩放：WinForms WebView2.ZoomFactor（UI 线程）。"""
+    def ui() -> None:
+        window.native.browser.webview.ZoomFactor = float(factor)
+
+    try:
+        _ui_invoke(window, ui)
+        return True
+    except Exception:
+        return False
+
+
+def _save_pdf(window, ctl: Controller):
+    """原生 PrintToPdfAsync 保存当前页为 PDF；返回路径或 None。"""
+    d = Path(ctl.data_path).parent / "pdf"
+    d.mkdir(parents=True, exist_ok=True)
+    out = d / f"pwb-{int(time.time())}.pdf"
+    holder = {}
+
+    def ui() -> None:
+        core = window.native.browser.webview.CoreWebView2
+        settings = core.Environment.CreatePrintSettings()
+        holder["task"] = core.PrintToPdfAsync(str(out), settings)
+
+    try:
+        _ui_invoke(window, ui)
+        task = holder["task"]
+        if not task.Wait(15000) or task.IsFaulted:
+            return None
+        return str(out) if task.Result and out.exists() else None
+    except Exception:
+        return None
+
+
+def _browsing_kinds():
+    from System import Enum
+    from Microsoft.Web.WebView2.Core import CoreWebView2BrowsingDataKinds as K
+
+    bits = (int(K.Cookies) | int(K.DiskCache) | int(K.AllDomStorage)
+            | int(K.IndexedDb) | int(K.ServiceWorkers) | int(K.CacheStorage))
+    return Enum.ToObject(K, bits)
+
+
+def _clear_site_data(window, ctl: Controller) -> bool:
+    """原生 ClearBrowsingDataAsync 清除 Cookie/缓存/站点存储。"""
+    holder = {}
+
+    def ui() -> None:
+        core = window.native.browser.webview.CoreWebView2
+        holder["task"] = core.Profile.ClearBrowsingDataAsync(_browsing_kinds())
+
+    try:
+        _ui_invoke(window, ui)
+        task = holder["task"]
+        return bool(task.Wait(5000) and not task.IsFaulted)
+    except Exception:
+        return False
+
+
+def _favicon_data_url(data: bytes) -> str:
+    return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+
+
+def _install_favicon_hook(core, ctl: Controller) -> None:
+    """FaviconChanged / IsDocumentPlayingAudioChanged → 标签图标与静音标记状态。"""
+    try:
+        from Microsoft.Web.WebView2.Core import CoreWebView2FaviconImageFormat
+    except Exception:
+        return
+
+    def on_fav(sender, args) -> None:
+        try:
+            task = sender.GetFaviconAsync(CoreWebView2FaviconImageFormat.Png)
+        except Exception:
+            return
+
+        def worker() -> None:
+            try:
+                if not task.Wait(2000) or task.IsFaulted:
+                    return
+                stream = task.Result
+                if stream is None:
+                    return
+                from System.IO import MemoryStream
+
+                ms = MemoryStream()
+                stream.CopyTo(ms)
+                data = bytes(ms.ToArray())
+                if data:
+                    ctl.favicon = _favicon_data_url(data)
+            except Exception:
+                pass
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def on_audio(sender, args) -> None:
+        try:
+            ctl.audio = bool(sender.IsDocumentPlayingAudio)
+        except Exception:
+            pass
+
+    try:
+        core.FaviconChanged += on_fav
+        core.IsDocumentPlayingAudioChanged += on_audio
+    except Exception:
+        pass
+
+
+def _install_nav_hook(core, ctl: Controller) -> None:
+    """订阅 HistoryChanged/SourceChanged（UI 线程回调），把真实 URL/前进后退态同步到状态。"""
+
+    def on_nav(sender, args) -> None:
+        try:
+            url = str(sender.Source)
+            ctl.nav_state = {
+                "url": url,
+                "can_back": bool(sender.CanGoBack),
+                "can_forward": bool(sender.CanGoForward),
+            }
+            tab = ctl.tabs.active()
+            if tab and url and url != tab.url:
+                tab.url = url
+                ctl.favicon = ""
+                ctl.audio = False
+                if not ctl.data["settings"].get("private") and ctl.start_url and url != ctl.start_url:
+                    store.record_history(ctl.data, url, tab.title or "")
+            ctl._persist()
+        except Exception:
+            pass
+
+    try:
+        core.HistoryChanged += on_nav
+        core.SourceChanged += on_nav
+    except Exception:
+        pass
+
+
+def _download_do(window, ctl: Controller, path: str, action: str) -> bool:
+    op = getattr(ctl, "_download_ops", {}).get(path)
+    if op is None:
+        return False
+    holder = {}
+
+    def ui() -> None:
+        try:
+            getattr(op, {"pause": "Pause", "resume": "Resume", "cancel": "Cancel"}[action])()
+            holder["ok"] = True
+        except Exception:
+            pass
+
+    _ui_invoke(window, ui)
+    return holder.get("ok", False)
+
+
+def _install_download_hook(core, ctl: Controller, window=None) -> None:
+    """订阅 DownloadStarting（pywebview 保存对话框之后触发），记录下载并支持进度与暂停/继续/取消。"""
+    ops = getattr(ctl, "_download_ops", None)
+    if ops is None:
+        ops = ctl._download_ops = {}
+    if window is not None:
+        ctl._native_actions["download_action"] = lambda path, action: _download_do(window, ctl, path, action)
+
+    def on_download(sender, args) -> None:
+        try:
+            op = args.DownloadOperation
+            path = str(args.ResultFilePath)
+            ops[path] = op
+            store.record_download(
+                ctl.data, str(op.Uri), path, "in_progress",
+                int(op.BytesReceived), int(op.TotalBytesToReceive),
+            )
+            ctl._persist()
+
+            def on_progress(s, a) -> None:
+                try:
+                    store.update_download_progress(
+                        ctl.data, path, int(op.BytesReceived), int(op.TotalBytesToReceive)
+                    )
+                except Exception:
+                    pass
+
+            def on_state(s, a) -> None:
+                try:
+                    st = str(op.State)
+                    state = "completed" if "Completed" in st else ("interrupted" if "Interrupted" in st else "in_progress")
+                    store.update_download(ctl.data, path, state)
+                    ctl._persist()
+                except Exception:
+                    pass
+
+            op.BytesReceivedChanged += on_progress
+            op.StateChanged += on_state
+        except Exception:
+            pass
+
+    try:
+        core.DownloadStarting += on_download
+    except Exception:
+        pass
+
+
+def _ui_invoke(window, fn) -> None:
+    """把回调投递到 WinForms UI 线程执行（CoreWebView2 仅允许 UI 线程访问）。"""
+    from System import Func, Type
+
+    window.native.Invoke(Func[Type](fn))
+
+
+def _add_doc_start(window, ctl: Controller) -> None:
+    """在 UI 线程挂载文档起始脚本并注册扩展，随后导航到真实首页。"""
+    if getattr(ctl, "_docstart_added", False):
+        return
+
+    def _do() -> None:
+        try:
+            core = window.native.browser.webview.CoreWebView2
+            core.AddScriptToExecuteOnDocumentCreatedAsync(inject_js(ctl))
+            ctl._docstart_added = True
+            ctl._native_actions = {
+                "screenshot": lambda: _screenshot(window, ctl),
+                "print": lambda: _print_page(window),
+                "split": lambda: _toggle_split(window, ctl),
+                "back": lambda: _native_nav(core, window, "back"),
+                "forward": lambda: _native_nav(core, window, "forward"),
+                "reload": lambda: _native_nav(core, window, "reload"),
+                "zoom": lambda z: _set_zoom(window, z),
+                "pdf": lambda: _save_pdf(window, ctl),
+                "clear_data": lambda: _clear_site_data(window, ctl),
+                "ext_toggle": lambda eid, enable: _ext_toggle(window, ctl, eid, enable),
+            }
+            _install_download_hook(core, ctl, window)
+            _install_nav_hook(core, ctl)
+            _install_favicon_hook(core, ctl)
+            ext_dir = extensions_dir(os.path.dirname(ctl.data_path))
+            disabled = set(ctl.data.get("extensions_disabled", []))
+            tasks = start_extensions(core, ext_dir, disabled)
+            ids = [os.path.basename(e["dir"]) for e in scan_extensions(ext_dir)
+                   if os.path.basename(e["dir"]) not in disabled]
+            if tasks:
+                threading.Thread(target=_collect_ext_objs, args=(window, ctl, tasks, ids), daemon=True).start()
+            threading.Thread(target=_load_after_ready, args=(window, ctl, tasks), daemon=True).start()
+        except Exception:
+            return
+
+    try:
+        _ui_invoke(window, _do)
+    except Exception:
+        return
+
+
+def attach_events(window, ctl: Controller) -> None:
+    def _loaded() -> None:
+        _add_doc_start(window, ctl)
+
+    def _closing() -> bool:
+        ctl._persist()
+        try:
+            if ctl.data["settings"].get("private"):
+                window.native.browser.webview.CoreWebView2.Profile.ClearBrowsingDataAsync(_browsing_kinds())
+        except Exception:
+            pass
+        return True
+
+    window.events.loaded += _loaded
+    window.events.closing += _closing
+
+
+def create_app() -> dict:
+    import webview
+
+    d = data_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    ctl = Controller(None, d / "data.json")
+    ctl.start_url = start_local_server()
+    s = ctl.data["settings"]
+    # 起始页用内联 html（不联网即可触发 loaded → 桥接就绪）；
+    # 不用 about:blank：pywebview 对 about:blank 不触发后续桥接注入。
+    window = webview.create_window(
+        "PyWebView Browser",
+        html="<!doctype html><meta charset='utf-8'><title>PyWebView Browser</title><body></body>",
+        js_api=ctl,
+        width=s.get("window", {}).get("width", 1100),
+        height=s.get("window", {}).get("height", 760),
+        frameless=False,
+        easy_drag=True,
+    )
+    ctl.window = window
+    attach_events(window, ctl)
+    return {"window": window, "ctl": ctl, "data_dir": d}
+
+
+def main() -> None:
+    import webview
+
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    # 默认 True 会把 target=_blank/window.open 交给系统浏览器；置 False 让 pywebview 兜底在当前窗内加载
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
+    cdp_port = os.environ.get("PWB_CDP_PORT")
+    if cdp_port:
+        webview.settings["REMOTE_DEBUGGING_PORT"] = int(cdp_port)
+    enable_browser_extensions()
+    app = create_app()
+    opts = {"private_mode": False, "storage_path": str(app["data_dir"])}
+    if app["ctl"].data["settings"].get("user_agent"):
+        opts["user_agent"] = app["ctl"].data["settings"]["user_agent"]
+    webview.start(**opts)
+
+
+if __name__ == "__main__":
+    main()

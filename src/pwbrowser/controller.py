@@ -1,0 +1,366 @@
+"""js_api 控制器：注入界面的 JS 唯一回调面（单一 Controller，见 pywebview 技能 SOP）。
+
+窗口对象以 duck typing 使用（load_url/run_js/evaluate_js），便于测试以 stub 替换。
+"""
+import os
+import re
+import pwbrowser.url as u
+from pwbrowser import store
+from pwbrowser.tabs import TabManager
+
+NEWTAB = "pwb://newtab"
+
+
+class Controller:
+    def __init__(self, window, data_path):
+        self.data_path = os.fspath(data_path)
+        self.data = store.load_data(self.data_path)
+        self.last_injection: dict | None = None
+        self._native_actions: dict = {}
+        self.nav_state: dict | None = None
+        self.start_url = ""
+        self.favicon = ""
+        self.audio = False
+        self.zoom = 1.0
+        self._ext_objs: dict = {}
+        self.tabs = TabManager.from_state(self.data.get("session") or {"tabs": [], "index": 0})
+        self._closed: list = []
+        self._canon_newtab()
+        self.window = window
+        if not self.tabs.tabs:
+            self.tabs.add(self.data["settings"]["home"])
+        self._persist()
+
+    @property
+    def window(self):
+        return getattr(self, "_window", None)
+
+    @window.setter
+    def window(self, w):
+        # 阻止 pywebview 每次导航的桥接内省递归进 window.native 的 .NET 对象图：
+        # 那会触发大量 COM 异常并卡死 UI 线程（启动“未响应”根因）。
+        # 窗口在 create_window 之后才赋值，故必须在 setter 里打 _serializable=False。
+        self._window = w
+        tabs = getattr(self, "tabs", None)
+        if tabs is not None:
+            tabs._serializable = False
+        if w is not None:
+            try:
+                w._serializable = False
+            except Exception:
+                pass
+
+    # --- 导航（js_api）---
+    def navigate(self, raw: str) -> None:
+        url = self._resolve(raw)
+        if not url:
+            return
+        if self.tabs.active() is None:
+            self.tabs.add(url)
+        else:
+            self.tabs.navigate(url)
+        self._after_navigate(url)
+
+    def go_back(self) -> None:
+        if self._native("back"):
+            return
+        if self.tabs.go_back():
+            self._after_navigate(self.tabs.active().url)
+        else:
+            self._persist()
+
+    def go_forward(self) -> None:
+        if self._native("forward"):
+            return
+        if self.tabs.go_forward():
+            self._after_navigate(self.tabs.active().url)
+        else:
+            self._persist()
+
+    def reload(self) -> None:
+        if self._native("reload"):
+            return
+        if self.tabs.active():
+            self.window.load_url(self.tabs.active().url)
+
+    def home(self) -> None:
+        self.navigate(self.data["settings"]["home"])
+
+    def new_tab(self, raw: str = "") -> None:
+        url = self._resolve(raw) if raw else (self.start_url or self.data["settings"]["home"])
+        self.tabs.add(url)
+        self._after_navigate(url)
+
+    def close_tab(self, i: int | None = None) -> None:
+        idx = self.tabs.index if i is None else i
+        if 0 <= idx < len(self.tabs.tabs):
+            closing = self.tabs.tabs[idx]
+            if closing.url:
+                self._closed.append((closing.url, closing.title))
+                del self._closed[:-20]
+        self.tabs.close(i)
+        if self.tabs.tabs:
+            self._after_navigate(self.tabs.active().url)
+        else:
+            self.new_tab()
+
+    def reopen_tab(self) -> None:
+        if not self._closed:
+            return
+        url, title = self._closed.pop()
+        url = self._target(url) or url
+        self.tabs.add(url, title)
+        self._after_navigate(url)
+
+    def activate_tab(self, i: int) -> None:
+        self.tabs.activate(i)
+        if self.tabs.active():
+            self._after_navigate(self.tabs.active().url)
+
+    # --- 状态（js_api）---
+    def get_state(self) -> dict:
+        t = self.tabs.active()
+        nav = self.nav_state or {}
+        nav_url = nav.get("url") or (t.url if t else "")
+        return {
+            "tabs": [{"url": x.url, "title": x.title or x.url, "group": x.group, "color": x.color} for x in self.tabs.tabs],
+            "active": self.tabs.index,
+            "can_back": nav.get("can_back", self.tabs.can_back()),
+            "can_forward": nav.get("can_forward", self.tabs.can_forward()),
+            "url": nav_url,
+            "title": t.title if t else "",
+            "private": bool(self.data["settings"].get("private")),
+            "split": getattr(self, "_split_view", None) is not None,
+            "start": self.start_url,
+            "favicon": self.favicon,
+            "audio": bool(self.audio),
+            "zoom": self.zoom,
+        }
+
+    def set_title(self, title: str) -> None:
+        t = self.tabs.active()
+        if t:
+            t.title = title
+            if title:
+                for h in reversed(self.data["history"]):
+                    if h["url"] == t.url:
+                        h["title"] = title
+                        break
+            self._persist()
+
+    def report_injection(self, payload: dict) -> None:
+        self.last_injection = payload
+
+    def remove_bookmark(self, url: str) -> bool:
+        removed = store.remove_bookmark(self.data, url)
+        if removed:
+            self._persist()
+        return removed
+
+    def toggle_bookmark(self) -> bool:
+        t = self.tabs.active()
+        if not t:
+            return False
+        added = store.toggle_bookmark(self.data, t.url, t.title)
+        self._persist()
+        return added
+
+    def get_bookmarks(self) -> list:
+        return self.data["bookmarks"]
+
+    def get_history(self, limit: int = 100) -> list:
+        return list(reversed(self.data["history"][-limit:]))
+
+    def clear_history(self) -> None:
+        self.data["history"] = []
+        self._persist()
+
+    def get_settings(self) -> dict:
+        return self.data["settings"]
+
+    def save_settings(self, s: dict) -> dict:
+        self.data["settings"].update(s)
+        self._persist()
+        return self.data["settings"]
+
+    def open_downloads(self) -> None:
+        d = store.downloads_dir()
+        if os.path.isdir(d):
+            os.startfile(d)
+
+    def _open_roots(self) -> list:
+        roots = [os.path.dirname(os.path.abspath(self.data_path)), store.downloads_dir()]
+        for item in self.data.get("downloads", []):
+            if item.get("path"):
+                roots.append(os.path.dirname(os.path.abspath(item["path"])))
+        return roots
+
+    def get_extensions(self) -> list:
+        from pwbrowser.extensions import extensions_dir, scan_extensions
+
+        d = extensions_dir(os.path.dirname(self.data_path))
+        disabled = set(self.data.get("extensions_disabled", []))
+        return [
+            {"id": os.path.basename(e["dir"]), "name": e["name"], "version": e["version"],
+             "manifest_version": e["manifest_version"], "enabled": os.path.basename(e["dir"]) not in disabled}
+            for e in scan_extensions(d)
+        ]
+
+    def set_extension_enabled(self, eid: str, enabled: bool) -> list:
+        from pwbrowser.extensions import extensions_dir, scan_extensions
+
+        if re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+            known = {os.path.basename(e["dir"]) for e in scan_extensions(extensions_dir(os.path.dirname(self.data_path)))}
+            if eid in known:
+                disabled = [x for x in self.data.get("extensions_disabled", []) if x != eid]
+                if not enabled:
+                    disabled.append(eid)
+                self.data["extensions_disabled"] = disabled
+                self._persist()
+                fn = self._native_actions.get("ext_toggle")
+                if callable(fn):
+                    try:
+                        fn(eid, bool(enabled))
+                    except Exception:
+                        pass
+        return self.get_extensions()
+
+    def remove_extension(self, name: str) -> list:
+        import re
+        import shutil
+        from pwbrowser.extensions import extensions_dir
+
+        if re.fullmatch(r"[A-Za-z0-9_.-]+", name or ""):
+            target = os.path.join(str(extensions_dir(os.path.dirname(self.data_path))), name)
+            if os.path.isdir(target):
+                shutil.rmtree(target, ignore_errors=True)
+        return self.get_extensions()
+
+    def open_extensions_dir(self) -> None:
+        from pwbrowser.extensions import extensions_dir
+
+        d = str(extensions_dir(os.path.dirname(self.data_path)))
+        os.makedirs(d, exist_ok=True)
+        os.startfile(d)
+
+    def open_in_folder(self, path: str) -> None:
+        """仅允许打开数据目录/下载目录（含已记录下载）内的文件夹，防任意网页滥用。"""
+        p = os.path.abspath(path or "")
+        folder = p if os.path.isdir(p) else os.path.dirname(p)
+        if not folder or not os.path.isdir(folder):
+            return
+        norm = os.path.normcase(os.path.abspath(folder))
+        for root in self._open_roots():
+            r = os.path.normcase(os.path.abspath(root))
+            if norm == r or norm.startswith(r + os.sep):
+                os.startfile(folder)
+                return
+
+    def get_downloads(self) -> list:
+        return list(self.data.get("downloads", []))
+
+    def set_zoom(self, factor) -> float:
+        try:
+            z = float(factor)
+        except (TypeError, ValueError):
+            z = 1.0
+        z = max(0.5, min(3.0, round(z, 2)))
+        self.zoom = z
+        fn = self._native_actions.get("zoom")
+        if callable(fn):
+            try:
+                fn(z)
+            except Exception:
+                pass
+        return z
+
+    def save_pdf(self):
+        return self._native("pdf")
+
+    def clear_browsing_data(self) -> bool:
+        return bool(self._native("clear_data"))
+
+    def download_action(self, path: str, action: str) -> bool:
+        if action not in ("pause", "resume", "cancel"):
+            return False
+        fn = self._native_actions.get("download_action")
+        try:
+            return bool(fn(path, action)) if callable(fn) else False
+        except Exception:
+            return False
+
+    def set_group(self, i: int, name: str, color: str = "") -> dict:
+        self.tabs.set_group(i, name, color)
+        self._persist()
+        return self.get_state()
+
+    def translate_page(self):
+        from pwbrowser.url import translate_url
+
+        t = self.tabs.active()
+        url = translate_url(t.url if t else "")
+        if url:
+            self.new_tab(url)
+        return url
+
+    def _native(self, action: str):
+        fn = self._native_actions.get(action)
+        return fn() if callable(fn) else None
+
+    def screenshot(self):
+        return self._native("screenshot")
+
+    def print_page(self):
+        return self._native("print")
+
+    def toggle_split(self):
+        return self._native("split")
+
+    # --- 用户脚本（扩展能力替代）---
+    def user_scripts(self) -> list:
+        d = os.path.join(os.path.dirname(self.data_path), "user_scripts")
+        out = []
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if f.endswith(".js"):
+                with open(os.path.join(d, f), encoding="utf-8") as fh:
+                    out.append(fh.read())
+        return out
+
+    # --- 内部 ---
+    def _resolve(self, raw: str):
+        engine = u.ENGINES.get(self.data["settings"]["engine"], u.ENGINES[u.DEFAULT_ENGINE])
+        return u.normalize_url(raw, engine)
+
+    _NEWTAB_RE = re.compile(r"^https?://127\.0\.0\.1:\d+/newtab$")
+
+    def _canon_newtab(self) -> None:
+        """会话恢复时把旧端口的新标签页 URL 归一为 pwb://newtab（随机端口不可复用）。"""
+        def canon(u: str) -> str:
+            return NEWTAB if self._NEWTAB_RE.match(u or "") else u
+
+        for t in self.tabs.tabs:
+            t.url = canon(t.url)
+            t.back = [canon(x) for x in t.back]
+            t.forward = [canon(x) for x in t.forward]
+
+    def _target(self, url: str) -> str:
+        """内部地址映射：pwb://newtab → 本地新标签页 URL（未启动本地服务时为空串）。"""
+        return (self.start_url or "") if url == NEWTAB else url
+
+    def _after_navigate(self, url: str) -> None:
+        url = self._target(url)
+        tab = self.tabs.active()
+        if tab and url:
+            tab.url = url
+        if not url:
+            self._persist()
+            return
+        if not self.data["settings"].get("private") and url != self.start_url:
+            store.record_history(self.data, url, tab.title if tab else "")
+        self.nav_state = None
+        self._persist()
+        self.window.load_url(url)
+
+    def _persist(self) -> None:
+        self.data["session"] = self.tabs.state()
+        store.save_data(self.data_path, self.data)

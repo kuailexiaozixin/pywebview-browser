@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>PyWebView Browser · 本地测试页</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%232f6fd0'/%3E%3C/svg%3E">
+<style>
+  body{margin:0;font:15px/1.7 system-ui,sans-serif;color:#1c2430;
+    background:linear-gradient(135deg,#eef4ff 0%,#f7fbff 45%,#fff6ec 100%);min-height:100vh}
+  main{max-width:720px;margin:0 auto;padding:32px 28px}
+  h1{font-size:26px;margin:0 0 6px}
+  p.lead{color:#5a6b7f;margin:0 0 22px}
+  .card{background:#fff;border:1px solid #e3e9f0;border-radius:14px;padding:18px 20px;
+    box-shadow:0 8px 24px rgba(30,50,80,.06);margin-bottom:14px}
+  .card h2{font-size:15px;margin:0 0 8px;color:#2f6fd0}
+  code{background:#eef2f7;border-radius:5px;padding:1px 6px;font-size:13px}
+  a{color:#2f6fd0}
+  ul{margin:0;padding-left:20px}
+</style>
+<main>
+  <h1>PyWebView Browser</h1>
+  <p class="lead">pywebview + Edge WebView2 · 注入式外壳（文档起始脚本）本地测试页</p>
+  <div class="card">
+    <h2>可验证的操作</h2>
+    <ul>
+      <li>地址栏导航 / 搜索回退（输入关键词回车）</li>
+      <li>多标签：<code>Ctrl+T</code> 新建、<code>Ctrl+W</code> 关闭、点击标签切换</li>
+      <li>页内查找 <code>Ctrl+F</code>、缩放 <code>Ctrl+ + / - / 0</code></li>
+      <li>书签 <code>Ctrl+D</code>、菜单 ☰ 中的历史 / 扩展 / 深色模式</li>
+    </ul>
+  </div>
+  <div class="card">
+    <h2>浏览器扩展（WebView2 原生）</h2>
+    <p>放入 <code>data/extensions/&lt;name&gt;/manifest.json</code> 的 MV3 扩展开启后由
+       <code>CoreWebView2Profile.AddBrowserExtensionAsync</code> 加载（本页已加载 Demo Ext 内容脚本）。</p>
+  </div>
+  <div class="card">
+    <h2>参考</h2>
+    <p><a href="https://learn.microsoft.com/microsoft-edge/webview2/" target="_blank">Microsoft Edge WebView2 文档</a> · <a id="to-page2" href="page2.html">第二页（站内链接）</a> · <a id="to-blank" href="page2.html" target="_blank" rel="noopener">新标签打开</a></p>
+  </div>
+</main>

@@ -1,0 +1,210 @@
+{
+  "results": [
+    {
+      "name": "toolbar-injected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "state-has-tabs",
+      "ok": true,
+      "detail": "\"http://localhost:8765/index.html\""
+    },
+    {
+      "name": "extension-content-script",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "favicon-synced",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "address-bar-visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "menu-opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bookmarks-panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "history-panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extensions-panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "find-bar-opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "dark-mode-applied",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "favorites-bar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bookmark-removed",
+      "ok": true,
+      "detail": "count=0"
+    },
+    {
+      "name": "tab-ctx-menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab-group-created",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "page-ctx-menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab-hover-card",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "downloads-panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "page-screenshot",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "save-pdf",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extensions-manager",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extension-disabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extension-reenabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "privacy-badge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "new-tab-navigates",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab-count-2",
+      "ok": true,
+      "detail": "tabs=2"
+    },
+    {
+      "name": "zoom-applied",
+      "ok": true,
+      "detail": "zoom=1.2"
+    },
+    {
+      "name": "zoom-reset",
+      "ok": true,
+      "detail": "zoom=1"
+    },
+    {
+      "name": "tab-closed",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reopen-closed-tab",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reopen-tab-count",
+      "ok": true,
+      "detail": "tabs=2"
+    },
+    {
+      "name": "split-second-view",
+      "ok": true,
+      "detail": "split=true"
+    },
+    {
+      "name": "split-closed",
+      "ok": true,
+      "detail": "split=false"
+    },
+    {
+      "name": "nav-home-loaded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav-link-sync",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nav-back-native",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "blank-opens-new-tab",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "blank-tab-added",
+      "ok": true,
+      "detail": "tabs=2->3"
+    },
+    {
+      "name": "window-open-new-tab",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "window-open-tab-added",
+      "ok": true,
+      "detail": "tabs=3->4"
+    },
+    {
+      "name": "newtab-page",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "failed": 0
+}
