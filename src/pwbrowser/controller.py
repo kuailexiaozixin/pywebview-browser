@@ -119,6 +119,11 @@ class Controller:
         self.tabs.index = 0
         self._after_navigate(keep.url)
 
+    def reorder_tab(self, old: int, new: int) -> dict:
+        self.tabs.reorder(old, new)
+        self._persist()
+        return self.get_state()
+
     def reopen_tab(self) -> None:
         if not self._closed:
             return

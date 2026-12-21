@@ -412,3 +412,12 @@
   `--disable-gpu --js-flags=--max-old-space-size=256`。
 - 测试：`test_controller.py::test_low_mem_setting_persists`、`test_app.py::test_low_mem_enabled_env_and_settings`；
   真实输入 e2e 新增 `menu-lowmem-on/off`、`panel-key-select`、`panel-key-enter`（共 53 项）。
+
+
+## 50. 标签页拖拽排序
+- 标签条每个标签 `draggable`（HTML5 拖拽；`text/plain` 以 `tab:<index>` 前缀区别于收藏夹拖拽），
+  `dragover` 允许放置，`drop` → `api.reorder_tab(from, to)` → 返回新状态并重绘。
+- 领域模型：`TabManager.reorder(old, new)`——越界/同位置安全 no-op；活动标签按对象身份保持不变（`index` 随之调整）。
+- 测试：`test_tabs.py::test_reorder_tabs_keeps_active`、`test_controller.py::test_reorder_tab_persists`；
+  e2e `tab-reorder`（`reorder_tab(0,1)` 后顺序交换且活动标签仍指向原活动页，共 74 项）。
+- 真实输入套件同步加固（Ctrl+L / Ctrl+H 前等待，避免高负载偶发时序抖动），复测 53/53 通过。

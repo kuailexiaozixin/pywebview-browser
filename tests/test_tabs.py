@@ -153,3 +153,19 @@ def test_back_stack_is_capped():
     assert len(m.tabs[0].back) == STACK_CAP
     assert m.tabs[0].back[-1] == f"https://e{STACK_CAP + 58}.example"
     assert m.tabs[0].back[0] == "https://e59.example"
+
+
+def test_reorder_tabs_keeps_active():
+    m = TabManager()
+    m.add("https://a.com")
+    m.add("https://b.com")
+    m.add("https://c.com")
+    m.activate(1)  # active b
+    m.reorder(1, 2)  # -> [a, c, b]
+    assert [t.url for t in m.tabs] == ["https://a.com", "https://c.com", "https://b.com"]
+    assert m.active().url == "https://b.com" and m.index == 2
+    m.reorder(0, 0)
+    m.reorder(0, 9)
+    m.reorder(-1, 0)
+    assert [t.url for t in m.tabs] == ["https://a.com", "https://c.com", "https://b.com"]
+    assert m.active().url == "https://b.com"

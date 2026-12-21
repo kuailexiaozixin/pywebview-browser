@@ -178,7 +178,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=22619"
+      "detail": "size=22638"
     },
     {
       "name": "extensions-manager",
@@ -254,6 +254,11 @@
       "name": "reopen-tab-count",
       "ok": true,
       "detail": "tabs=2"
+    },
+    {
+      "name": "tab-reorder",
+      "ok": true,
+      "detail": "active=0"
     },
     {
       "name": "split-second-view",

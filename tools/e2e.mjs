@@ -339,7 +339,16 @@ check('tab-closed', backHome && await (async () => {
 // 10.5) 重新打开关闭的标签页（Ctrl+Shift+T 等价）
 await fire(`window.pywebview.api.reopen_tab()`);
 check('reopen-closed-tab', await waitFor(`location.href.includes('tab=2') && (${READY})`, 15000));
-try { const stR = await apiCall('window.pywebview.api.get_state()'); check('reopen-tab-count', stR.tabs.length === 2, `tabs=${stR.tabs.length}`); } catch (e) { check('reopen-tab-count', false, String(e.message || e)); }
+try { const stR = await apiCall('window.pywebview.api.get_state()'); check('reopen-tab-count', stR.tabs.length === 2, `tabs=${stR.tabs.length}`);
+
+// 10.6) 标签排序（拖拽调用的同一 API）：reorder_tab 保活动标签不变
+{
+  const urlsBefore = stR.tabs.map(t => t.url);
+  let stO = null;
+  try { stO = await apiCall('window.pywebview.api.reorder_tab(0, 1)'); } catch (_) {}
+  check('tab-reorder', !!stO && stO.tabs.length === 2 && stO.tabs[0].url === urlsBefore[1] && stO.tabs[1].url === urlsBefore[0] && stO.active === 0,
+    stO ? `active=${stO.active}` : 'err');
+} } catch (e) { check('reopen-tab-count', false, String(e.message || e)); }
 
 // 11) 分屏：同窗体第二个 WebView2（get_state().split 反映开/关）
 let splitOk = false;

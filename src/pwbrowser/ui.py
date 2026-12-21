@@ -243,6 +243,10 @@ _JS = """
       };
       el.onmouseenter=(e)=>showHover(e,t);
       el.onmouseleave=hideHover;
+      el.draggable=true;
+      el.ondragstart=(e)=>{ try{ e.dataTransfer.setData('text/plain','tab:'+i); e.dataTransfer.effectAllowed='move'; }catch(_){} };
+      el.ondragover=(e)=>{ e.preventDefault(); };
+      el.ondrop=async (e)=>{ e.preventDefault(); let from=-1; try{ const d=e.dataTransfer.getData('text/plain')||''; if(d.indexOf('tab:')===0) from=parseInt(d.slice(4),10); }catch(_){} if(from>=0&&from!==i){ const st=await api.reorder_tab(from,i); if(st){ state=Object.assign(state,st); render(); } } };
       tabsEl.appendChild(el);
     });
     const actEl=tabsEl.querySelector('.on');

@@ -160,6 +160,7 @@ await key('Enter');
 check('ntp-search-enter', await waitFor(`location.href.includes('page2.html') && (${READY})`, 15000));
 
 // 6) Ctrl+L 聚焦地址栏 → 输入 → 回车
+await sleep(350);
 await key('l', { ctrl: true });
 check('key-ctrl-l-focus', (await ev(`document.activeElement && document.activeElement.id`, false)) === 'pwb-addr');
 await typeText(base + '/index.html');
@@ -191,6 +192,7 @@ await key('w', { ctrl: true });
 await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
 
 // 10) Ctrl+H / Ctrl+J 面板快捷键
+await sleep(300);
 await key('h', { ctrl: true });
 check('key-ctrl-h', (await panelOpen()) && (await panelTitle()).includes('历史记录'));
 // 面板键盘导航：↓ 选择第一行（历史条目）→ Enter 打开

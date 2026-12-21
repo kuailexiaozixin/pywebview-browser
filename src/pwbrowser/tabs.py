@@ -49,6 +49,15 @@ class TabManager:
         del self.tabs[i]
         self.index = min(i, len(self.tabs) - 1) if self.tabs else -1
 
+    def reorder(self, old: int, new: int) -> None:
+        if not (0 <= old < len(self.tabs)) or not (0 <= new < len(self.tabs)) or old == new:
+            return
+        active_tab = self.active()
+        tab = self.tabs.pop(old)
+        self.tabs.insert(new, tab)
+        if active_tab is not None:
+            self.index = self.tabs.index(active_tab)
+
     def navigate(self, url: str) -> None:
         tab = self.active()
         if not tab:

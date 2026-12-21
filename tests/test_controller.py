@@ -517,3 +517,13 @@ def test_low_mem_setting_persists(ctl, tmp_path):
     ctl.save_settings({"low_mem": True})
     c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
     assert c2.get_settings()["low_mem"] is True
+
+
+def test_reorder_tab_persists(ctl, tmp_path):
+    ctl.new_tab("https://b.com")
+    st = ctl.reorder_tab(0, 1)
+    urls = [t["url"] for t in st["tabs"]]
+    assert urls == ["https://b.com", "pwb://newtab"]
+    assert st["active"] == 0 and st["url"] == "https://b.com"
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert [t["url"] for t in c2.get_state()["tabs"]] == ["https://b.com", "pwb://newtab"]

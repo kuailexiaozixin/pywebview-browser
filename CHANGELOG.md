@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Tab drag-and-drop reorder (`TabManager.reorder`, `reorder_tab` API); real-input e2e timing hardening.
 - Panel keyboard navigation (↑/↓/Enter); low-memory mode toggle in menu (persisted, restart-required).
 - Real-input e2e suite (`tools/e2e_real.py`, 53 checks): real CDP mouse/keyboard/right-click covering every button.
 - Memory optimizations: default Low memory target, suspend on minimize (`TrySuspendAsync`),
