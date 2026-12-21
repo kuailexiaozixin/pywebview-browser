@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `toggle_bookmark` crash when `bookmarks` is not a list; now coerced to list.
 - `Controller.get_history` crash on non-dict history entries; now filtered.
 - `Controller.get_downloads` returns malformed entries; now filtered. E15 CDP target page check added (15/15).
+- E5 now requires `Target` domain; E12 navigates a distinct `page3.html`; tabs probe opens distinct-URL tabs (same-URL virtual tabs don't re-inject shell).
 - Initial page load was not recorded in history (now recorded once, deduplicated).
 - Same-URL navigation (new-tab button / Home on the local new-tab page) left the pywebview bridge
   cleared; now uses native `CoreWebView2.Reload()` so the bridge is rebuilt and toolbar stays.

@@ -50,11 +50,20 @@ await waitFor(READY, 20000);
 if (mode === 'tabs') {
   const count = Number(process.argv[5] || 20);
   for (let i = 0; i < count; i++) {
-    await ev(`(function(){window.pywebview.api.new_tab();return 1;})()`);
+    await ev(`(function(){window.pywebview.api.new_tab(${JSON.stringify(base + '/index.html?tab=' + i)});return 1;})()`);
     await sleep(120);
   }
   await sleep(800);
-  await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=${count + 1}`, 8000);
+  await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=${count + 1}`, 10000);
+  const want = String(count + 1);
+  for (let w = 0; w < 3; w++) {
+    try {
+      const ok = await (async () => (await window.pywebview.api.get_state()).tabs.length >= Number(want))();
+      if (ok) break;
+    } catch (e) {}
+    await sleep(500);
+  }
+  await waitFor(`(function(){try{return window.pywebview.api.get_state().tabs.length>=${want};}catch(e){return false;}})()`, 12000);
   out.tabs_after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
   await waitFor(READY, 8000);
   console.log('EVAL ' + JSON.stringify(out));
@@ -70,7 +79,7 @@ try {
 try {
   const doms = (await send('Schema.getDomains')).domains.map(d => d.name);
   out.domains_count = doms.length;
-  const need = ['Runtime', 'Page', 'Network', 'Input', 'DOM', 'Memory', 'Accessibility', 'Emulation', 'Performance', 'Schema'];
+  const need = ['Runtime', 'Page', 'Network', 'Input', 'DOM', 'Memory', 'Accessibility', 'Emulation', 'Performance', 'Schema', 'Target'];
   out.domains_missing = need.filter(n => !doms.includes(n));
   out.domains = doms.sort();
 } catch (e) { out.domains_count = 0; out.domains_missing = ['ERR ' + e.message]; }
@@ -133,7 +142,7 @@ try {
 
 // 5) 真实页面加载耗时（performance.timing 轮询，避免事件丢失）
 try {
-  await send('Page.navigate', { url: base + '/page2.html?e12=' + Date.now() });
+  await send('Page.navigate', { url: base + '/page3.html' });
   await waitFor(READY, 10000);
   const ms = await ev(`performance.timing.loadEventEnd - performance.timing.navigationStart`, false);
   out.page_load_ms = ms > 0 ? ms : null;
