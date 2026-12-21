@@ -1,0 +1,50 @@
+"""注入外壳 JS 的结构与语法守护（纯字符串检查 + node --check）。"""
+import shutil
+import subprocess
+
+from pwbrowser import ui
+
+
+def test_chrome_js_parses_with_node(tmp_path):
+    node = shutil.which("node")
+    if not node:
+        return
+    js = ui.chrome_js()
+    f = tmp_path / "chrome.js"
+    f.write_text(js, encoding="utf-8")
+    r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-500:]
+
+
+def test_refresh_bookmarks_rerenders_star():
+    js = ui.chrome_js()
+    assert "async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; render(); }" in js
+
+
+def test_ctrl_d_updates_star():
+    js = ui.chrome_js()
+    assert "api.toggle_bookmark().then(refreshBookmarks)" in js
+
+
+def test_star_handler_awaits_refresh():
+    js = ui.chrome_js()
+    assert "if(a==='star'){await api.toggle_bookmark(); await refreshBookmarks(); return;}" in js
+
+
+def test_star_on_uses_strict_url_match():
+    js = ui.chrome_js()
+    assert "bookmarks.some(b=>b.url===state.url)" in js
+    assert "star.classList.toggle('on',on)" in js
+
+
+def test_doc_start_js_includes_user_scripts():
+    out = ui.doc_start_js(["console.log(1)", "window.x=2"])
+    assert out.startswith(ui.chrome_js())
+    assert "(function(){console.log(1)})()" in out
+    assert "(function(){window.x=2})()" in out
+
+
+def test_css_has_focus_visible_and_contrast_vars():
+    css = ui._CSS
+    assert ":focus-visible" in css and "outline:2px solid var(--hi)" in css
+    assert "#pwb.dark{" in css

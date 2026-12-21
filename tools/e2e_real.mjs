@@ -176,9 +176,9 @@ check('find-esc-close', await waitFor(`!document.getElementById('pwb-find').clas
 
 // 8) 收藏 Ctrl+D（真实按键）→ 收藏夹栏出现 → 再按取消
 await key('d', { ctrl: true });
-check('key-ctrl-d-bookmark', await waitFor(`getComputedStyle(document.getElementById('pwb-fav')).display!=='none' && document.querySelectorAll('#pwb-fav b').length>=1`, 4000));
+check('key-ctrl-d-bookmark', await waitFor(`document.getElementById('pwb-star').classList.contains('on') && document.querySelectorAll('#pwb-fav b').length>=1`, 4000));
 await key('d', { ctrl: true });
-check('key-ctrl-d-unbookmark', await waitFor(`document.querySelectorAll('#pwb-fav b').length===0`, 4000));
+check('key-ctrl-d-unbookmark', await waitFor(`!document.getElementById('pwb-star').classList.contains('on') && document.querySelectorAll('#pwb-fav b').length===0`, 4000));
 
 // 9) 标签快捷键：Ctrl+T / Ctrl+W / Ctrl+Shift+T
 const tabs0 = (await ev(`window.pywebview.api.get_state()`, true)).tabs.length;

@@ -330,7 +330,7 @@ _JS = """
   $('#pwb-x').onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); closePanel(); } };
   function panelNote(title, text){ openPanel(title, [{label:text}], null); }
 
-  async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; renderFav(); syncPad(); }
+  async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; render(); }
   async function doScreenshot(){
     try{
       const p=await api.screenshot();
@@ -480,7 +480,7 @@ _JS = """
     const b=e.target.closest('[data-act]'); if(!b) return;
     const a=b.dataset.act;
     if(a==='addr'){b.focus();b.select();return;}
-    if(a==='star'){await api.toggle_bookmark(); await refreshBookmarks(); render(); return;}
+    if(a==='star'){await api.toggle_bookmark(); await refreshBookmarks(); return;}
     if(a==='back')return api.go_back();
     if(a==='fwd')return api.go_forward();
     if(a==='reload')return api.reload();
@@ -637,7 +637,7 @@ _JS = """
     if(e.ctrlKey&&e.shiftKey&&k==='t'){e.preventDefault();api.reopen_tab();return;}
     if(e.ctrlKey&&k==='t'){e.preventDefault();api.new_tab();return;}
     if(e.ctrlKey&&k==='w'){e.preventDefault();api.close_tab();return;}
-    if(e.ctrlKey&&k==='d'){e.preventDefault();api.toggle_bookmark();refreshBookmarks();return;}
+    if(e.ctrlKey&&k==='d'){e.preventDefault();api.toggle_bookmark().then(refreshBookmarks);return;}
     if(e.altKey&&e.key==='ArrowLeft'){api.go_back();return;}
     if(e.altKey&&e.key==='ArrowRight'){api.go_forward();return;}
   },true);
