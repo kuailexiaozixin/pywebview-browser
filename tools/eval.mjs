@@ -147,7 +147,14 @@ try {
   out.screenshot_ok = !!(shot && String(shot).length > 0);
 } catch (e) { out.screenshot_ok = false; out.screenshot_err = e.message; }
 
-// 7) js_api 往返延迟（注入桥响应性）
+// 7) 无障碍深度：标签条 role=tab + 活动标签 aria-selected
+try {
+  const n = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+  out.tab_roles = n;
+  out.tab_selected = await ev(`(function(){var a=document.querySelector('#pwb-tabs [id=pwb-tab].on'); return !!(a && a.getAttribute('aria-selected')==='true');})()`, false);
+} catch (e) { out.tab_roles = 0; out.tab_selected = false; }
+
+// 8) js_api 往返延迟（注入桥响应性）
 await waitFor(READY, 15000);
 try {
   const t0 = Date.now();

@@ -15,6 +15,7 @@ from pwbrowser.store import (
     update_bookmark,
     remove_bookmark,
     remove_history,
+    reorder_bookmark,
 )
 
 
@@ -300,3 +301,17 @@ def test_update_bookmark_writes_back(tmp_path):
     data["bookmarks"] = [{"url": "https://a.com", "title": "A"}, "garbage"]
     assert update_bookmark(data, "https://a.com", "https://b.com", "B") is True
     assert data["bookmarks"] == [{"url": "https://b.com", "title": "B"}]
+
+
+def test_all_mutation_writers_persist(tmp_path):
+    """防御：写回类函数在过滤畸形条目后必须回写 data（防静默 no-op）。"""
+    data = load_data(tmp_path / "data.json")
+    data["bookmarks"] = [{"url": "https://a.com", "title": "A"}, "garbage"]
+    update_bookmark(data, "https://a.com", "https://b.com", "B")
+    assert data["bookmarks"] == [{"url": "https://b.com", "title": "B"}]
+    data["history"] = [{"url": "https://h.com", "ts": 1}, "garbage"]
+    remove_history(data, "https://h.com", 1)
+    assert data["history"] == []
+    data["bookmarks"] = [{"url": "https://a.com"}, {"url": "https://b.com"}]
+    reorder_bookmark(data, 1, 0)
+    assert [b["url"] for b in data["bookmarks"]] == ["https://b.com", "https://a.com"]

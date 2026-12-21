@@ -145,6 +145,8 @@ def main() -> int:
               f"ntp_ok={out.get('ntp_ok')} err={out.get('ntp_err')}")
         check("E17-native-screenshot", bool(out.get("screenshot_ok")),
               f"screenshot_ok={out.get('screenshot_ok')} err={out.get('screenshot_err')}")
+        check("E18-a11y-tab-roles", out.get("tab_roles", 0) >= 1 and bool(out.get("tab_selected")),
+              f"tab_roles={out.get('tab_roles')} selected={out.get('tab_selected')}")
         a11y = out.get("a11y") or {}
         check("E6-a11y-accessible-names", a11y.get("missing") == [],
               f"total={a11y.get('total')} missing={a11y.get('missing')}")
