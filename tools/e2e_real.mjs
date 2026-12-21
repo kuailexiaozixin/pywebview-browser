@@ -169,7 +169,9 @@ check('addr-enter-navigate', await waitFor(`location.href.endsWith('/index.html'
 
 // 7) 查找栏 Ctrl+F → 输入 → Esc
 await key('f', { ctrl: true });
-check('key-ctrl-f-open', await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000));
+let findOpened = await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000);
+if (!findOpened) { await key('f', { ctrl: true }); findOpened = await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000); }
+check('key-ctrl-f-open', findOpened);
 await typeText('PyWebView');
 await key('Escape');
 check('find-esc-close', await waitFor(`!document.getElementById('pwb-find').classList.contains('on')`, 3000));

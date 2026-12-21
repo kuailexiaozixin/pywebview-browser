@@ -54,6 +54,7 @@ if (mode === 'tabs') {
     await sleep(120);
   }
   await sleep(800);
+  await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=${count + 1}`, 8000);
   out.tabs_after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
   await waitFor(READY, 8000);
   console.log('EVAL ' + JSON.stringify(out));
@@ -117,7 +118,14 @@ try {
   out.clear_data_ok = (await apiCall('window.pywebview.api.clear_browsing_data()')) === true;
 } catch (e) { out.privacy_history_unchanged = false; out.clear_data_ok = false; out.privacy_err = e.message; }
 
-// 4) 真实页面加载耗时（performance.timing 轮询，避免事件丢失）
+// 4) js_api 往返延迟（注入桥响应性）
+try {
+  const t0 = Date.now();
+  await apiCall('window.pywebview.api.get_state()');
+  out.api_ms = Date.now() - t0;
+} catch (e) { out.api_ms = null; out.api_err = e.message; }
+
+// 5) 真实页面加载耗时（performance.timing 轮询，避免事件丢失）
 try {
   await send('Page.navigate', { url: base + '/page2.html?e12=' + Date.now() });
   await waitFor(READY, 10000);
