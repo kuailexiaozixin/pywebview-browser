@@ -65,6 +65,15 @@ def test_record_history_dedupes_consecutive(tmp_path):
     assert [e["url"] for e in data["history"]] == ["https://a.com", "https://b.com", "https://a.com"]
 
 
+def test_record_history_tolerates_malformed_last_entry(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["history"] = [{"title": "no url key"}]
+    record_history(data, "https://a.com", "A")  # 不抛 KeyError
+    record_history(data, "https://a.com", "A")   # 与末条 url 相同 → 去重
+    assert len(data["history"]) == 2
+    assert data["history"][-1]["url"] == "https://a.com"
+
+
 def test_record_history_caps(tmp_path):
     data = load_data(tmp_path / "data.json")
     for i in range(HISTORY_CAP + 5):

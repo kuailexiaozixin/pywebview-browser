@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 同 URL 导航先写历史再置态；NTP 书签跨端口迁移规范化（`_canon_newtab` 同时改写书签/历史/主页）。
 - 同 URL 切换优化（`Controller._show_url` 与 `CoreWebView2.Reload` 替代 `load_url`，避免桥接清空；见 `test_controller.py`）。
 - 无障碍标记（`aria-label`/`title`/`placeholder` + `focus-visible` 2px outline；见 `docs/features.md` §51）。
-- pytest 164 通过、e2e 74/74、e2e_real 53/53。
+- pytest 166 通过、e2e 74/74、e2e_real 53/53。
 
 ### Performance
 - Initial navigation via native `CoreWebView2.Navigate`; skip env interception when no extensions;
@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   50ms bridge poll; dedupe persistence on title/navigation events. Frozen EXE: page load -38%, new tab -39%.
 
 ### Fixed
+- `get_history(limit<=0)` used `items[-limit:]` which returns the full list for 0; now slices from `max(0, n-limit)`.
+- `record_history` KeyError on malformed last entry (no `url` key); now uses `.get('url')`.
 - Initial page load was not recorded in history (now recorded once, deduplicated).
 - Same-URL navigation (new-tab button / Home on the local new-tab page) left the pywebview bridge
   cleared; now uses native `CoreWebView2.Reload()` so the bridge is rebuilt and toolbar stays.
