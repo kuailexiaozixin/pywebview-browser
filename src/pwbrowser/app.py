@@ -408,6 +408,7 @@ def _install_nav_hook(core, ctl: Controller) -> None:
                 "can_back": bool(sender.CanGoBack),
                 "can_forward": bool(sender.CanGoForward),
             }
+            ctl._loaded_url = url
             tab = ctl.tabs.active()
             if tab and url and url != tab.url:
                 tab.url = url

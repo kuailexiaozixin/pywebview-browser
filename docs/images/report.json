@@ -284,6 +284,41 @@
       "name": "star-bookmark-untoggle",
       "ok": true,
       "detail": "count=1"
+    },
+    {
+      "name": "home-nav-keeps-toolbar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "goto-newtab-ready",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "same-url-nav-keeps-bridge",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "same-url-state-responsive",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "new-tab-button-works",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "new-tab-toolbar-alive",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ntp-search-navigate-toolbar",
+      "ok": true,
+      "detail": ""
     }
   ],
   "failed": 0

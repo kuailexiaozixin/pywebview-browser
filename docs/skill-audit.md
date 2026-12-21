@@ -223,3 +223,13 @@
     `contextmenu` 捕获实现自绘菜单，原生 API 可作为后续“混合菜单”备选。
 37. `concepts/performance.md`：Evergreen 运行时、初始 UI 不经重型 WebView 页面、合理 UDF、避免多余
     WebView2 实例、共享环境 —— 本项目起始内联 HTML → 本地 NTP、UDF=data/EBWebView、分屏才按需建第二实例。
+
+
+## 十七、严重缺陷修复：同 URL `load_url` 导致桥接永久失联（pywebview 6.2.1，实测）
+38. `Window.load_url` 会先清空 `_pywebviewready/loaded/before_load`（window.py:283-285）；若目标 URL 与
+    当前页相同，WebView2 设置相同 `Source` 不产生新导航 → `inject_pywebview` 不再执行 → 事件永不恢复、
+    `evaluate_js/run_js`（及 js_api 结果回投线程 `_call`）全部挂起/超时，表现为“按钮无反应、丢工具栏”。
+    → 解法：导航前比较当前实际 URL（`HistoryChanged/SourceChanged` 记录的 `nav_state.url`），相同则改走
+    原生 `CoreWebView2.Reload()`（真实导航，仍触发 NavigationCompleted → 桥接重建）。
+39. 回归陷阱：e2e 的隔离数据把 `settings.home` 覆盖为本地测试页，断言「主页」时不能假设会回到 `/newtab`；
+    同 URL 回归应显式重复 `navigate('pwb://newtab')`（映射为当前 start_url）。

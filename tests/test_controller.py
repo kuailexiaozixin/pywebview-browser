@@ -440,3 +440,33 @@ def test_update_bookmark_and_clear_downloads_persist(ctl, tmp_path):
     assert c2.get_bookmarks()[0]["title"] == "Renamed"
     assert c2.get_downloads() == []
     assert ctl.save_mhtml() is None  # 无原生动作时安全返回 None
+
+
+def test_same_url_navigation_uses_native_reload(ctl):
+    reloads = []
+    ctl._native_actions = {"reload": lambda: reloads.append(1) or True}
+    ctl.navigate("https://a.com")
+    assert ctl.window.urls == ["https://a.com"]
+    # 模拟页面加载完成后钩子记录当前 URL（同 URL 再次导航）
+    ctl._loaded_url = "https://a.com"
+    ctl.navigate("https://a.com")
+    assert ctl.window.urls == ["https://a.com"]  # 不再走 load_url（避免清空桥接事件）
+    assert len(reloads) == 1
+
+
+def test_new_tab_same_as_current_uses_native_reload(ctl):
+    reloads = []
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl._native_actions = {"reload": lambda: reloads.append(1) or True}
+    ctl._loaded_url = ctl.start_url
+    ctl.new_tab()
+    assert ctl.window.urls == []
+    assert len(reloads) == 1
+    assert len(ctl.get_state()["tabs"]) == 2
+
+
+def test_same_url_without_native_falls_back_to_load_url(ctl):
+    ctl.navigate("https://a.com")
+    ctl._loaded_url = "https://a.com"
+    ctl.navigate("https://a.com")
+    assert ctl.window.urls == ["https://a.com", "https://a.com"]

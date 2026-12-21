@@ -376,4 +376,29 @@ await sleep(800);
 bst = await apiCall('window.pywebview.api.get_bookmarks()');
 check('star-bookmark-untoggle', !bst.some(b => b.url.includes('/newtab')), `count=${bst.length}`);
 
+// 13.2) 回归：主页 / 同 URL 导航（native reload）/ 新建标签按钮 / NTP 搜索跳转
+await fire(`document.querySelector('[data-act=home]').click()`);
+await sleep(800);
+check('home-nav-keeps-toolbar', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 10000));
+await fire(`window.pywebview.api.navigate('pwb://newtab')`);
+check('goto-newtab-ready', await waitFor(`location.href.includes('/newtab') && (${READY})`, 15000));
+await sleep(500);
+await fire(`window.pywebview.api.navigate('pwb://newtab')`);
+await sleep(1500);
+check('same-url-nav-keeps-bridge', await waitFor(`${READY}`, 8000));
+let sameOk = false;
+try { const ss = await apiCall('window.pywebview.api.get_state()', 4000); sameOk = !!ss && ss.url.includes('/newtab'); } catch (_) {}
+check('same-url-state-responsive', sameOk);
+await fire(`document.getElementById('pwb-new').click()`);
+let newTabOk = false;
+for (let i = 0; i < 20 && !newTabOk; i++) {
+  await sleep(300);
+  try { const s2 = await apiCall('window.pywebview.api.get_state()', 4000); if (s2.tabs.length >= 2) newTabOk = true; } catch (_) {}
+}
+check('new-tab-button-works', newTabOk);
+check('new-tab-toolbar-alive', (await evalJs(READY, false)) === true);
+await fire(`(function(){var q=document.getElementById('q'); if(!q) return 0; q.value='http://localhost:8765/page2.html'; document.getElementById('f').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})); return 1;})()`);
+check('ntp-search-navigate-toolbar', await waitFor(`location.href.includes('page2.html') && (${READY})`, 15000));
+await shot('30-same-url-nav-fixed.png');
+
 finish();

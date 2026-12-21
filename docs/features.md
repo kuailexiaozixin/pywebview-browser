@@ -307,3 +307,18 @@
   `syncPad()` 按模式计算 `body` 上/左内边距。`applyVtabs()/toggleVtabs()` 管理状态并触发重绘。
 - 测试：e2e `vertical-tabs-on`（`vtabs` 类生效 + 标签宽度>120）与 `vertical-tabs-off`（恢复水平）+
   `29-vertical-tabs.png`。
+
+
+## 39. 修复：同 URL 导航导致桥接失联（新建标签/主页无反应、丢工具栏）
+- 现象：在本地新标签页点击 `＋` 或「主页」后无反应；随后 NTP 搜索框跳转的页面没有工具栏。
+- 根因：目标 URL 与当前页相同（均为 `/newtab`）时，`window.load_url(url)` 会先清空 pywebview 的
+  `_pywebviewready/loaded/before_load` 事件，而 WebView2 对同一 `Source` 不产生新导航 →
+  桥接永不重建、`api.*` Promise 挂起；后续导航的桥接注入也被牵连。
+- 修复：`Controller._after_navigate` 比较目标与当前已加载 URL（`nav_state.url` / `_loaded_url`），
+  相同且有原生动作时改走 `core.Reload()`（真实重载会重新触发桥接注入），不再调用 pywebview 的 `load_url`。
+  `app._install_nav_hook` 同步维护 `_loaded_url`。
+- 测试：`test_controller.py::test_same_url_navigation_uses_native_reload` /
+  `test_new_tab_same_as_current_uses_native_reload` / `test_same_url_without_native_falls_back_to_load_url`；
+  e2e `home-nav-keeps-toolbar` / `goto-newtab-ready` / `same-url-nav-keeps-bridge` / `same-url-state-responsive` /
+  `new-tab-button-works` / `new-tab-toolbar-alive` / `ntp-search-navigate-toolbar` + `30-same-url-nav-fixed.png`；
+  冻结 EXE 实测点击 `＋` → `tabs:2, ready:true`。
