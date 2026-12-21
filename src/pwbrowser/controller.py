@@ -88,10 +88,18 @@ class Controller:
     def home(self) -> None:
         self.navigate(self.data["settings"]["home"])
 
+    def _show_url(self, url: str) -> None:
+        """虚拟标签切换：目标 URL 与当前显示相同则仅改状态，跳过重载（省时省内存）。"""
+        cur = (self.nav_state or {}).get("url") or self._loaded_url
+        if url and url == cur:
+            self._persist()
+            return
+        self._after_navigate(url)
+
     def new_tab(self, raw: str = "") -> None:
         url = self._resolve(raw) if raw else (self.start_url or self.data["settings"]["home"])
         self.tabs.add(url)
-        self._after_navigate(url)
+        self._show_url(url)
 
     def close_tab(self, i: int | None = None) -> None:
         idx = self.tabs.index if i is None else i
@@ -102,7 +110,7 @@ class Controller:
                 del self._closed[:-20]
         self.tabs.close(i)
         if self.tabs.tabs:
-            self._after_navigate(self.tabs.active().url)
+            self._show_url(self.tabs.active().url)
         else:
             self.new_tab()
 
@@ -135,7 +143,7 @@ class Controller:
     def activate_tab(self, i: int) -> None:
         self.tabs.activate(i)
         if self.tabs.active():
-            self._after_navigate(self.tabs.active().url)
+            self._show_url(self.tabs.active().url)
 
     # --- 状态（js_api）---
     def get_state(self) -> dict:

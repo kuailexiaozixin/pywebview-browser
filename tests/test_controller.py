@@ -455,15 +455,22 @@ def test_same_url_navigation_uses_native_reload(ctl):
     assert len(reloads) == 1
 
 
-def test_new_tab_same_as_current_uses_native_reload(ctl):
+def test_new_tab_same_as_current_skips_navigation(ctl):
     reloads = []
     ctl.start_url = "http://127.0.0.1:9/newtab"
     ctl._native_actions = {"reload": lambda: reloads.append(1) or True}
     ctl._loaded_url = ctl.start_url
     ctl.new_tab()
-    assert ctl.window.urls == []
-    assert len(reloads) == 1
+    assert ctl.window.urls == [] and reloads == []  # 同 URL 新标签不重载
     assert len(ctl.get_state()["tabs"]) == 2
+
+
+def test_activate_same_url_tab_skips_navigation(ctl):
+    ctl.new_tab("https://a.com")
+    ctl.new_tab("https://a.com")  # 两个同 URL 标签；当前显示 https://a.com
+    before = len(ctl.window.urls)
+    ctl.activate_tab(0)
+    assert len(ctl.window.urls) == before  # 同 URL 切换不重载
 
 
 def test_same_url_without_native_falls_back_to_load_url(ctl):

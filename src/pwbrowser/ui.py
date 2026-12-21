@@ -73,6 +73,7 @@ font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-hover small{color:var(--mut);word-break:break-all}
 #pwb-addr::placeholder,#pwb-findq::placeholder{color:var(--mut)}
 #pwb mark{background:#ffd54a;color:#1b1b1b;padding:0 1px;border-radius:2px}
+#pwb button:focus-visible,#pwb [tabindex]:focus-visible,#pwb a:focus-visible,#pwb input:focus-visible,#pwb select:focus-visible{outline:2px solid var(--hi);outline-offset:1px}
 .pwb-item.sel{background:var(--tabhover);outline:1px solid var(--hi);outline-offset:-1px}
 #pwb-main{position:relative}
 #pwb.vtabs #pwb-tabs{position:fixed;left:0;top:0;bottom:0;width:196px;padding:8px 6px;flex-direction:column;
@@ -97,13 +98,13 @@ _HTML = """
     <span id="pwb-priv" title="隐私模式：不记录历史">🕶 隐私</span>
     <div id="pwb-omni">
       <span id="pwb-omni-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-      <input id="pwb-addr" data-act="addr" spellcheck="false" placeholder="搜索或输入网址">
+      <input id="pwb-addr" data-act="addr" spellcheck="false" placeholder="搜索或输入网址" aria-label="地址栏">
       <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     </div>
     <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   </div>
   <div id="pwb-fav"></div>
-  <div id="pwb-find"><input id="pwb-findq" placeholder="在页面中查找（Enter 下一个 / Shift+Enter 上一个 / Esc 关闭）"></div>
+  <div id="pwb-find"><input id="pwb-findq" aria-label="页内查找" placeholder="在页面中查找（Enter 下一个 / Shift+Enter 上一个 / Esc 关闭）"></div>
   <div id="pwb-menu">
     <a data-act="bm">☆ 书签</a>
     <a data-act="hist">⏱ 历史</a>
@@ -122,15 +123,15 @@ _HTML = """
     <a data-act="keys">⌨ 快捷键一览</a>
     <a data-act="about">关于 PyWebView Browser</a>
     <hr>
-    <label><input type="checkbox" data-act="dark"> 深色模式</label>
-    <label><input type="checkbox" id="pwb-favtoggle"> 显示收藏夹栏 (Ctrl+Shift+B)</label>
-    <label><input type="checkbox" id="pwb-vtabstoggle"> 垂直标签页</label>
-    <label><input type="checkbox" id="pwb-lowmemtoggle"> 低内存模式（重启生效）</label>
-    <label>主页 <input type="text" id="pwb-home" style="width:70%"></label>
-    <label>搜索 <select id="pwb-engine"></select></label>
+    <label><input type="checkbox" data-act="dark" aria-label="深色模式"> 深色模式</label>
+    <label><input type="checkbox" id="pwb-favtoggle" aria-label="显示收藏夹栏"> 显示收藏夹栏 (Ctrl+Shift+B)</label>
+    <label><input type="checkbox" id="pwb-vtabstoggle" aria-label="垂直标签页"> 垂直标签页</label>
+    <label><input type="checkbox" id="pwb-lowmemtoggle" aria-label="低内存模式"> 低内存模式（重启生效）</label>
+    <label>主页 <input type="text" id="pwb-home" aria-label="主页地址" style="width:70%"></label>
+    <label>搜索 <select id="pwb-engine" aria-label="搜索引擎"></select></label>
   </div>
   <div id="pwb-panel">
-    <div id="pwb-head"><span id="pwb-title"></span><span id="pwb-x">✕</span></div>
+    <div id="pwb-head"><span id="pwb-title"></span><span id="pwb-x" role="button" tabindex="0" aria-label="关闭面板" title="关闭 (Esc)">✕</span></div>
     <div id="pwb-items"></div>
   </div>
   <div id="pwb-ctx"></div>
@@ -186,7 +187,7 @@ _JS = """
   function showCtx(x,y,items){
     ctx.innerHTML='';
     items.forEach(it=>{
-      const d=document.createElement('div'); d.textContent=it.label;
+      const d=document.createElement('div'); d.textContent=it.label; d.setAttribute('role','menuitem');
       d.onclick=(ev)=>{ ev.stopPropagation(); hideCtx(); it.fn && it.fn(); };
       ctx.appendChild(d);
     });
@@ -224,12 +225,14 @@ _JS = """
     tabsEl.innerHTML='';
     state.tabs.forEach((t,i)=>{
       const el=document.createElement('div');
-      el.id='pwb-tab'; if(i===state.active) el.className='on';
+      el.id='pwb-tab'; el.setAttribute('role','tab'); el.tabIndex=0;
+      el.setAttribute('aria-selected', i===state.active?'true':'false');
+      if(i===state.active) el.className='on';
       if(t.group){ const g=document.createElement('i'); g.className='pwb-g'; g.style.background=t.color||'#888'; g.textContent=t.group; el.appendChild(g); }
       if(i===state.active && state.favicon){ const im=document.createElement('img'); im.src=state.favicon; im.alt=''; el.appendChild(im); }
       if(i===state.active && state.audio){ const au=document.createElement('span'); au.textContent='🔊'; au.title='正在播放音频'; el.appendChild(au); }
       const sp=document.createElement('span'); sp.textContent=t.title||t.url; el.appendChild(sp);
-      const x=document.createElement('b'); x.textContent='×'; el.appendChild(x);
+      const x=document.createElement('b'); x.textContent='×'; x.setAttribute('aria-label','关闭标签页'); x.title='关闭标签页'; el.appendChild(x);
       sp.onclick=()=>api.activate_tab(i);
       x.onclick=(e)=>{ e.stopPropagation(); api.close_tab(i); };
       el.oncontextmenu=(e)=>{
@@ -251,7 +254,7 @@ _JS = """
     });
     const actEl=tabsEl.querySelector('.on');
     if(actEl&&actEl.scrollIntoView){ try{ actEl.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){} }
-    const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)';
+    const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)'; plus.setAttribute('aria-label','新建标签页');
     plus.onclick=()=>api.new_tab();
     tabsEl.appendChild(plus);
     if(document.activeElement!==addr) addr.value=state.url;
@@ -324,6 +327,7 @@ _JS = """
   }
   function closePanel(){ panel.style.display='none'; }
   $('#pwb-x').onclick=closePanel;
+  $('#pwb-x').onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); closePanel(); } };
   function panelNote(title, text){ openPanel(title, [{label:text}], null); }
 
   async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; renderFav(); syncPad(); }
@@ -517,6 +521,10 @@ _JS = """
       {label:'Enter（查找栏）', sub:'下一个匹配；Shift+Enter 上一个'},
     ], null);}
     if(a==='about')openPanel('关于', [{label:'PyWebView Browser v0.2.0',sub:'pywebview + Edge WebView2'}], null);
+  });
+  root.querySelectorAll('#pwb-menu a').forEach(a=>{
+    a.setAttribute('role','menuitem'); a.tabIndex=0;
+    a.onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); a.click(); } };
   });
   $('#pwb-favtoggle').onchange=toggleFav;
   const vtb=$('#pwb-vtabstoggle'); if(vtb){ vtb.checked=vtOn(); vtb.onchange=toggleVtabs; }

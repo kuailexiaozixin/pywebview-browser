@@ -128,3 +128,23 @@ e2e 探针 CDP `send` 增加 10s 超时防挂死；探针 `READY` 判定收紧�
 
 > 说明：WorkingSet 各进程含共享页会重复计数，绝对值仅作对比；同一场景多次运行有 ±5% 波动。
 > 低内存模式以软件渲染换取内存，图形/视频密集页面体验可能下降，默认不启用（硬件 GPU 保留）。
+
+## 同 URL 切换优化（`Controller._show_url`）
+
+- 虚拟标签切换 / `activate_tab` / 关闭当前标签后切换：目标 URL 与当前显示（`nav_state`/`_loaded_url`）相同时，跳过
+  pywebview `load_url`（省一次完整导航与事件清空），只 `_persist()`；否则走 `_after_navigate`。
+- 同 URL 的 `navigate()` 仍走原生 `CoreWebView2.Reload()`（`_native("reload")`），真实导航、重新注入桥接。
+- 测试：`test_controller.py::test_same_url_navigation_uses_native_reload`、`test_new_tab_same_as_current_skips_navigation`、
+  `test_activate_same_url_tab_skips_navigation`、`test_same_url_without_native_falls_back_to_load_url`。
+
+## 自建评测套件（`tools/eval.py` / `tools/eval.mjs`）
+
+```bash
+python tools/eval.py [--exe]   # 开发模式或冻结 EXE；产出 docs/evaluation_report.json（10/10 PASS）
+```
+- 检查：单依赖（仅 pywebview）、包体积 ≤40MB（实测 25.08 MB）、WCAG AA 对比色（min 5.41:1）、引擎 `Edg/`、
+  CDP 能力域（缺项=[]）、注入 UI 可访问名称（missing=[]）、焦点可见（2px）、隐私模式不写历史、
+  原生 ClearBrowsingData、虚拟标签内存增量（21 标签、Δ ≤60MB）。
+- 说明：`tools/e2e.py` 不支持 `--exe`（仅开发模式）；`tools/eval.py --exe` 用于冻结包评测。
+
+复测（冻结 EXE，25.08 MB，Edg/159、域 35、a11y total=33 missing=[]、tabs=21 Δ=40MB，min contrast 5.41:1）。
