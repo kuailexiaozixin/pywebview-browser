@@ -115,6 +115,38 @@ def _collect_ext_objs(window, ctl: Controller, tasks: list, ids: list) -> None:
         pass
 
 
+def _ext_reload(window, ctl: Controller) -> bool:
+    """热刷新扩展：对当前启用扩展重新调用 AddBrowserExtensionAsync（新增/修改无需重启）。"""
+    holder = {}
+
+    def ui() -> None:
+        try:
+            core = window.native.browser.webview.CoreWebView2
+            ext_dir = extensions_dir(os.path.dirname(ctl.data_path))
+            disabled = set(ctl.data.get("extensions_disabled", []))
+            tasks, ids = [], []
+            for e in scan_extensions(ext_dir):
+                eid = os.path.basename(e["dir"])
+                if eid in disabled:
+                    continue
+                try:
+                    tasks.append(core.Profile.AddBrowserExtensionAsync(e["dir"]))
+                    ids.append(eid)
+                except Exception:
+                    pass
+            holder["ok"] = True
+            if tasks:
+                threading.Thread(target=_collect_ext_objs, args=(window, ctl, tasks, ids), daemon=True).start()
+        except Exception:
+            pass
+
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+    return holder.get("ok", False)
+
+
 def _ext_toggle(window, ctl: Controller, eid: str, enable: bool) -> bool:
     """原生启用/停用扩展；停用的扩展启动时未加载，重新启用走 AddBrowserExtensionAsync。"""
     import webview.platforms.edgechromium as ec
@@ -534,6 +566,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "mhtml": lambda: _save_mhtml(window, ctl),
                 "clear_data": lambda: _clear_site_data(window, ctl),
                 "ext_toggle": lambda eid, enable: _ext_toggle(window, ctl, eid, enable),
+                "ext_reload": lambda: _ext_reload(window, ctl),
             }
             _install_download_hook(core, ctl, window)
             _install_nav_hook(core, ctl)

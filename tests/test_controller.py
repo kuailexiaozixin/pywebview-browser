@@ -495,3 +495,18 @@ def test_reorder_bookmark_persists(ctl, tmp_path):
     c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
     assert [b["url"] for b in c2.get_bookmarks()] == ["https://b.com", "https://a.com"]
     assert ctl.reorder_bookmark(0, 5) is False
+
+
+def test_reload_extensions_dispatches(ctl, tmp_path):
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Demo", "version": "1"}), encoding="utf-8")
+    calls = []
+    ctl._native_actions = {"ext_reload": lambda: calls.append(1) or True}
+    out = ctl.reload_extensions()
+    assert calls == [1]
+    assert len(out) == 1 and out[0]["id"] == "demo"
+    ctl._native_actions = {}
+    assert len(ctl.reload_extensions()) == 1  # 无原生动作时安全返回列表

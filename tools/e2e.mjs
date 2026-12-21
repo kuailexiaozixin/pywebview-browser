@@ -188,6 +188,14 @@ await fire(`document.querySelector('[data-act=bm]').click()`);
 await sleep(700);
 await shot('25-bookmarks-import-export.png');
 
+// 7.5c2) 书签面板搜索过滤
+await fire(`(function(){var f=document.getElementById('pwb-filter'); if(!f) return 0; f.value='zzz-none'; f.dispatchEvent(new Event('input',{bubbles:true})); return 1;})()`);
+await sleep(600);
+const bmFiltered = await evalJs(`document.querySelectorAll('#pwb-items .pwb-act[title="编辑书签"]').length`, false);
+check('bookmark-search-filter', bmFiltered === 0, `rows=${bmFiltered}`);
+await fire(`(function(){var f=document.getElementById('pwb-filter'); if(!f) return 0; f.value=''; f.dispatchEvent(new Event('input',{bubbles:true})); return 1;})()`);
+await sleep(600);
+
 // 7.5d) 书签内联编辑（标题重命名）
 await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act[title="编辑书签"]'); if(b){b.click(); return 1;} return 0;})()`);
 check('bookmark-edit-panel', await waitFor(`document.getElementById('pwb-title').textContent.includes('编辑书签')`, 3000));
@@ -275,6 +283,11 @@ await fire(`document.getElementById('pwb-x').click()`);
 await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'j',ctrlKey:true,bubbles:true}))`);
 check('shortcut-ctrl-j-downloads', await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理') && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
 await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.11e) 扩展热刷新（无需重启重新加载已启用扩展）
+let hotReloaded = null;
+try { hotReloaded = await apiCall('window.pywebview.api.reload_extensions()', 6000); } catch (_) {}
+check('extension-hot-reload', Array.isArray(hotReloaded) && hotReloaded.length >= 1, `count=${hotReloaded && hotReloaded.length}`);
 
 // 7.12) 隐私模式徽章（开/关）
 await fire(`document.querySelector('[data-act=priv]').click()`);

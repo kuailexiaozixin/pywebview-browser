@@ -269,6 +269,15 @@ class Controller:
             for e in scan_extensions(d)
         ]
 
+    def reload_extensions(self) -> list:
+        fn = self._native_actions.get("ext_reload")
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+        return self.get_extensions()
+
     def set_extension_enabled(self, eid: str, enabled: bool) -> list:
         from pwbrowser.extensions import extensions_dir, scan_extensions
 

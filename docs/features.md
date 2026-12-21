@@ -369,3 +369,12 @@
   面板行支持 `header` 类型）；搜索过滤结果同样分组。
 - 测试：`test_store.py::test_reorder_bookmark`、`test_controller.py::test_reorder_bookmark_persists`；
   e2e 新增 `history-group-header`、`bookmark-reorder`（共 69 项），既有 `history-single-delete` 改为按删除按钮计数。
+
+
+## 45. 扩展热刷新 + 书签搜索
+- **扩展热刷新**：扩展面板新增“🔄 重新加载扩展（热刷新）”→ `api.reload_extensions()` → UI 线程对当前
+  启用（未停用）的扩展重新调用 `Profile.AddBrowserExtensionAsync(dir)`（新增/修改扩展无需重启），
+  后台线程收集新的扩展对象到 `ctl._ext_objs`。
+- **书签搜索**：书签面板顶部输入框实时过滤（标题/URL 不区分大小写，`bmQuery` 闭包变量，输入时保持焦点）。
+- 测试：`test_controller.py::test_reload_extensions_dispatches`；e2e `extension-hot-reload`（count=1）、
+  `bookmark-search-filter`（无匹配时编辑按钮数为 0），共 71 项。

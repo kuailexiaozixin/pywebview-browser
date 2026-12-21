@@ -332,7 +332,7 @@ _JS = """
   }
   async function openExtPanel(){
     const l=await api.get_extensions()||[];
-    const rows=[{label:'📂 打开扩展目录', act:'openDir'}].concat(l.map(x=>({
+    const rows=[{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'}].concat(l.map(x=>({
       label:x.name,
       sub:'v'+x.version+' · MV'+x.manifest_version+' · '+(x.enabled?'启用中':'已停用')+' · 点击移除',
       act:'remove', value:x.id,
@@ -340,6 +340,7 @@ _JS = """
     })));
     openPanel('扩展管理（data/extensions）', rows, async r=>{
       if(r.act==='openDir'){ api.open_extensions_dir(); return; }
+      if(r.act==='reload'){ await api.reload_extensions(); openExtPanel(); return; }
       if(r.act==='remove'){ await api.remove_extension(r.value); openExtPanel(); }
     });
   }
@@ -372,12 +373,16 @@ _JS = """
       show();
     }, 1000);
   }
+  let bmQuery='';
   async function openBookmarksPanel(){
     await refreshBookmarks();
+    const q=bmQuery.trim().toLowerCase();
+    const shown=q?bookmarks.filter(x=>((x.title||'')+' '+(x.url||'')).toLowerCase().includes(q)):bookmarks;
     const rows=[
+      {input:'搜索书签（标题 / 网址）', value:bmQuery, onInput:(v)=>{ bmQuery=v; openBookmarksPanel(); setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0); }},
       {label:'📤 导出书签（Netscape HTML）', act:'export'},
       {label:'📥 导入书签（选择 HTML 文件）', file:true, onFile:async text=>{ await api.import_bookmarks(text); openBookmarksPanel(); }},
-    ].concat(bookmarks.map(x=>({label:x.title, sub:x.url, value:x.url,
+    ].concat(shown.map(x=>({label:x.title, sub:x.url, value:x.url,
       buttons:[
         {label:'✎', title:'编辑书签', fn:()=>openEditBookmark(x.url, x.title)},
         {label:'🗑', title:'删除书签', fn:async()=>{ await api.remove_bookmark(x.url); openBookmarksPanel(); }},

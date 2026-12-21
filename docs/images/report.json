@@ -111,6 +111,11 @@
       "detail": "count=1"
     },
     {
+      "name": "bookmark-search-filter",
+      "ok": true,
+      "detail": "rows=0"
+    },
+    {
       "name": "bookmark-edit-panel",
       "ok": true,
       "detail": ""
@@ -194,6 +199,11 @@
       "name": "shortcut-ctrl-j-downloads",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "extension-hot-reload",
+      "ok": true,
+      "detail": "count=1"
     },
     {
       "name": "privacy-badge",
