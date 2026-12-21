@@ -206,6 +206,7 @@ _JS = """
       const el=document.createElement('b'); el.textContent=b.title||b.url; el.title=b.url;
       el.draggable=true;
       el.onclick=()=>api.navigate(b.url);
+      el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.new_tab(b.url); } };
       el.ondragstart=(e)=>{ try{ e.dataTransfer.setData('text/plain', String(idx)); e.dataTransfer.effectAllowed='move'; }catch(_){} };
       el.ondragover=(e)=>{ e.preventDefault(); };
       el.ondrop=async (e)=>{
@@ -246,6 +247,7 @@ _JS = """
       };
       el.onmouseenter=(e)=>showHover(e,t);
       el.onmouseleave=hideHover;
+      el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.close_tab(i); } };
       el.draggable=true;
       el.ondragstart=(e)=>{ try{ e.dataTransfer.setData('text/plain','tab:'+i); e.dataTransfer.effectAllowed='move'; }catch(_){} };
       el.ondragover=(e)=>{ e.preventDefault(); };
@@ -257,6 +259,7 @@ _JS = """
     const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)'; plus.setAttribute('aria-label','新建标签页');
     plus.onclick=()=>api.new_tab();
     tabsEl.appendChild(plus);
+    tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab(); };
     if(document.activeElement!==addr) addr.value=state.url;
     addr.placeholder=(state.start&&state.url===state.start)?'搜索或输入网址':'';
     $('[data-act=back]').disabled=!state.can_back;

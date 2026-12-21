@@ -48,3 +48,18 @@ def test_css_has_focus_visible_and_contrast_vars():
     css = ui._CSS
     assert ":focus-visible" in css and "outline:2px solid var(--hi)" in css
     assert "#pwb.dark{" in css
+
+
+def test_tab_middle_click_close():
+    js = ui.chrome_js()
+    assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.close_tab(i); } };" in js
+
+
+def test_tabstrip_dblclick_new_tab():
+    js = ui.chrome_js()
+    assert "tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab(); };" in js
+
+
+def test_fav_bookmark_middle_click_opens_new_tab():
+    js = ui.chrome_js()
+    assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.new_tab(b.url); } };" in js
