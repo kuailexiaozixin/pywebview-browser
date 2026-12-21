@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vertical tabs mode (left sidebar, toggle in menu, persisted).
 - Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
   shortcuts overview panel; clear finished downloads.
-- 自建评测套件.*16/16 PASS)。
+- 自建评测套件.*17/17 PASS)。
 - 同 URL 导航先写历史再置态；NTP 书签跨端口迁移规范化（`_canon_newtab` 同时改写书签/历史/主页）。
 - 同 URL 切换优化（`Controller._show_url` 与 `CoreWebView2.Reload` 替代 `load_url`，避免桥接清空；见 `test_controller.py`）。
 - 无障碍标记（`aria-label`/`title`/`placeholder` + `focus-visible` 2px outline；见 `docs/features.md` §51）。
@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - e2e_real click-based checks retry once on timeout (btn-back/btn-fwd/link-real-click/tab-real-click-*).
 - `bookmarks.to_netscape_html` crash on non-dict entries; now skipped.
 - `settings.window` non-dict crashed `app.main()` at `.get('width')`; `load_data` now coerces it to `{}` (merged with defaults).
+- E17 native screenshot check (CapturePreviewAsync returns path).
+- e2e_real back/fwd clicks routed through `navClick` (settle + retry).
+- `remove_bookmark` filters malformed entries and writes back.
 - Initial page load was not recorded in history (now recorded once, deduplicated).
 - Same-URL navigation (new-tab button / Home on the local new-tab page) left the pywebview bridge
   cleared; now uses native `CoreWebView2.Reload()` so the bridge is rebuilt and toolbar stays.

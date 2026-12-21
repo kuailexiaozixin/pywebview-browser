@@ -143,6 +143,8 @@ def main() -> int:
               f"target_page={out.get('target_page')} err={out.get('target_err')}")
         check("E16-ntp-local-page", bool(out.get("ntp_ok")),
               f"ntp_ok={out.get('ntp_ok')} err={out.get('ntp_err')}")
+        check("E17-native-screenshot", bool(out.get("screenshot_ok")),
+              f"screenshot_ok={out.get('screenshot_ok')} err={out.get('screenshot_err')}")
         a11y = out.get("a11y") or {}
         check("E6-a11y-accessible-names", a11y.get("missing") == [],
               f"total={a11y.get('total')} missing={a11y.get('missing')}")

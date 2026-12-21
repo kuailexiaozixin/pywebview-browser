@@ -140,7 +140,14 @@ try {
   out.ntp_ok = await ev(`(function(){ return !!document.getElementById('q') && !!document.getElementById('f'); })()`, false);
 } catch (e) { out.ntp_ok = false; out.ntp_err = e.message; }
 
-// 6) js_api 往返延迟（注入桥响应性）
+// 6) 原生截图（CapturePreviewAsync 返回路径）
+await waitFor(READY, 15000);
+try {
+  const shot = await apiCall('window.pywebview.api.screenshot()');
+  out.screenshot_ok = !!(shot && String(shot).length > 0);
+} catch (e) { out.screenshot_ok = false; out.screenshot_err = e.message; }
+
+// 7) js_api 往返延迟（注入桥响应性）
 await waitFor(READY, 15000);
 try {
   const t0 = Date.now();

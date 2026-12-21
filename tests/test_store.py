@@ -13,6 +13,7 @@ from pwbrowser.store import (
     update_download,
     clear_finished_downloads,
     update_bookmark,
+    remove_bookmark,
     remove_history,
 )
 
@@ -285,3 +286,10 @@ def test_load_data_coerces_settings_window(tmp_path):
     p.write_text('{"settings": {"window": {"width": 800}}}', encoding="utf-8")
     assert load_data(p)["settings"]["window"]["width"] == 800
     assert load_data(p)["settings"]["window"]["height"] == 760  # 默认合并
+
+
+def test_remove_bookmark_filters_malformed(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["bookmarks"] = [{"url": "https://a.com"}, "garbage", {"url": "https://b.com"}]
+    assert remove_bookmark(data, "https://a.com") is True
+    assert data["bookmarks"] == [{"url": "https://b.com"}]

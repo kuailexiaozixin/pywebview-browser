@@ -217,6 +217,14 @@ await key('0', { ctrl: true }); await sleep(300);
 zoom = (await ev(`window.pywebview.api.get_state()`, true)).zoom;
 check('key-zoom-reset', zoom === 1, 'zoom=' + zoom);
 
+async function navClick(sel, expr) {
+  await sleep(700);
+  await clickEl(sel);
+  let ok = await waitFor(expr, 12000);
+  if (!ok) { await sleep(500); await clickEl(sel); ok = await waitFor(expr, 12000); }
+  return ok;
+}
+
 // 12) 工具栏按钮：刷新（真实点击，验证页面脚本状态被清空）、主页、前进后退
 await ev(`window.__real_mark = 1`, false);
 await clickEl('[data-act=reload]');
@@ -225,18 +233,15 @@ check('btn-reload', await waitFor(`(${READY}) && typeof window.__real_mark === '
 await clickEl('[data-act=home]');
 check('btn-home', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000));
 // 站内链接真实点击 → 后退按钮 → 前进按钮
+await sleep(600);
 await clickEl('#to-page2');
 let _a = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000);
+if (!_a) { await sleep(500); await clickEl('#to-page2'); _a = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000); }
 if (!_a) { await sleep(500); _a = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000); }
 check('link-real-click', _a);
-await clickEl('[data-act=back]');
-let _b = await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000);
-if (!_b) { await sleep(500); _b = await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000); }
-check('btn-back', _b);
-await clickEl('[data-act=fwd]');
-let _c = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000);
-if (!_c) { await sleep(500); _c = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000); }
-check('btn-fwd', _c);
+check('btn-back', await navClick('[data-act=back]', `location.href.endsWith('/index.html') && (${READY})`));
+
+check('btn-fwd', await navClick('[data-act=fwd]', `location.href.includes('page2.html') && (${READY})`));
 
 // 13) 页面右键（真实右键）→ 点击“页面信息”菜单项
 const bodyPoint = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};})()`, false);

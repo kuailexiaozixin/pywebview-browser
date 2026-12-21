@@ -152,10 +152,11 @@ def downloads_dir() -> str:
 
 
 def remove_bookmark(data: dict, url: str) -> bool:
-    marks = data.get("bookmarks", [])
+    marks = [b for b in data.get("bookmarks", []) if isinstance(b, dict)]
     for i, b in enumerate(marks):
-        if b["url"] == url:
+        if b.get("url") == url:
             del marks[i]
+            data["bookmarks"] = marks
             return True
     return False
 
