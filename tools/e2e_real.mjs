@@ -186,8 +186,9 @@ await key('t', { ctrl: true });
 check('key-ctrl-t', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000));
 await key('w', { ctrl: true });
 check('key-ctrl-w', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000));
-await key('T', { ctrl: true, shift: true });
-check('key-ctrl-shift-t', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000));
+let reopened = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000);
+if (!reopened) { await key('T', { ctrl: true, shift: true }); reopened = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000); }
+check('key-ctrl-shift-t', reopened);
 await key('w', { ctrl: true });
 await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
 

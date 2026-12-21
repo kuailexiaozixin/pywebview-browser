@@ -110,6 +110,9 @@ try {
   await sleep(400);
   const h1 = await apiCall('window.pywebview.api.get_history(500)');
   out.privacy_history_unchanged = h0.length === h1.length && !h1.some(x => (x.url || '').includes('page2.html'));
+  await sleep(700);
+  out.priv_dbg = await apiCall(`(async function(){ var st=await window.pywebview.api.get_state(); var el=document.getElementById('pwb-fav'); var cs=el?getComputedStyle(el):null; return {private:st.private, disp:cs?cs.display:null}; })()`);
+  out.private_fav_hidden = !!(out.priv_dbg && out.priv_dbg.private===true && out.priv_dbg.disp==='none');
   await apiCall(`window.pywebview.api.save_settings(${JSON.stringify({ ...s, private: false })})`);
   out.clear_data_ok = (await apiCall('window.pywebview.api.clear_browsing_data()')) === true;
 } catch (e) { out.privacy_history_unchanged = false; out.clear_data_ok = false; out.privacy_err = e.message; }

@@ -64,3 +64,8 @@ def test_tabstrip_dblclick_new_tab():
 def test_fav_bookmark_middle_click_opens_new_tab():
     js = ui.chrome_js()
     assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.new_tab(b.url); } };" in js
+
+
+def test_poll_rerenders_on_private_change():
+    js = ui.chrome_js()
+    assert "st.private!==state.private" in js

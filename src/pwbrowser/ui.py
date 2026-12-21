@@ -659,7 +659,7 @@ _JS = """
           if(st.tabs&&st.tabs[st.active]) st.tabs[st.active].title=dt;
           try{ api.set_title(dt); }catch(e){}
         }
-        if(urlChanged||titleChanged||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio){
+        if(urlChanged||titleChanged||st.private!==state.private||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio){
           state=Object.assign(state,st); render();
           if(urlChanged) refreshBookmarks();
         }

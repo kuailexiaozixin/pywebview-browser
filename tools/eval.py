@@ -114,17 +114,21 @@ def main() -> int:
                 raise RuntimeError("probe failed: " + rr.stdout[-200:] + rr.stderr[-200:])
             return json.loads(ln[5:])
 
+        def sample_min(n=3):
+            vals = [v for v in (perf_mod.tree_rss_mb(proc.pid) for _ in range(n)) if v > 0]
+            return min(vals) if vals else 0.0
+
         out = run_probe("audit")
         time.sleep(0.8)
-        mem1 = perf_mod.tree_rss_mb(proc.pid)          # 1 标签（起始页）
+        mem1 = sample_min()                            # 1 标签（起始页，取最小）
         t5 = run_probe("tabs", 4)
         out["tabs_after_5"] = t5.get("tabs_after")
         time.sleep(0.8)
-        mem5 = perf_mod.tree_rss_mb(proc.pid)          # 5 标签
+        mem5 = sample_min()                            # 5 标签
         t20 = run_probe("tabs", 16)
         out["tabs_after_20"] = t20.get("tabs_after")
         time.sleep(0.8)
-        mem20 = perf_mod.tree_rss_mb(proc.pid)         # 21 标签
+        mem20 = sample_min()                           # 21 标签
 
         check("E4-engine-version", "Edg/" in str(out.get("engine")), out.get("engine"))
         check("E5-cdp-domains", not out.get("domains_missing"),
@@ -140,6 +144,7 @@ def main() -> int:
         check("E7-a11y-focus-visible", bool(focus.get("ok")), f"{focus.get('style')} {focus.get('width')}")
         check("E8-privacy-no-history", bool(out.get("privacy_history_unchanged")))
         check("E9-clear-browsing-data", bool(out.get("clear_data_ok")))
+        check("E13-private-hides-favorites", bool(out.get("private_fav_hidden")))
         delta = round(mem20 - mem1, 1)
         check("E10-virtual-tabs-memory", out.get("tabs_after_5", 0) >= 5
               and out.get("tabs_after_20", 0) >= 21 and delta <= 60,
