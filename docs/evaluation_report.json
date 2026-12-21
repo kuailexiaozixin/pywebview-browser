@@ -1,0 +1,71 @@
+{
+  "date": "2026-12-21 23:44:20",
+  "mode": "exe",
+  "checks": [
+    {
+      "name": "E1-single-dependency",
+      "ok": true,
+      "detail": "deps=['pywebview']"
+    },
+    {
+      "name": "E2-bundle-size",
+      "ok": true,
+      "detail": "25.08 MB (<=40)"
+    },
+    {
+      "name": "E3-contrast-AA",
+      "ok": true,
+      "detail": "min=5.41:1 (dark.mut/bg)"
+    },
+    {
+      "name": "E4-engine-version",
+      "ok": true,
+      "detail": "Edg/159.0.4402.72"
+    },
+    {
+      "name": "E5-cdp-domains",
+      "ok": true,
+      "detail": "count=35 missing=[]"
+    },
+    {
+      "name": "E6-a11y-accessible-names",
+      "ok": true,
+      "detail": "total=33 missing=[]"
+    },
+    {
+      "name": "E7-a11y-focus-visible",
+      "ok": true,
+      "detail": "solid 2px"
+    },
+    {
+      "name": "E8-privacy-no-history",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "E9-clear-browsing-data",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "E10-virtual-tabs-memory",
+      "ok": true,
+      "detail": "tabs=21 delta=57.0MB (657.5->714.5)"
+    }
+  ],
+  "failed": 0,
+  "metrics": {
+    "contrast_min": 5.41,
+    "cdp_domains": 35,
+    "engine": "Edg/159.0.4402.72",
+    "mem_before_mb": 657.5,
+    "mem_after_mb": 714.5,
+    "mem_tabs_delta_mb": 57.0,
+    "tabs_after": 21,
+    "adblock": "not implemented (0% tracker blocking by design)"
+  },
+  "a11y": {
+    "total": 33,
+    "missing": []
+  }
+}

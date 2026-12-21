@@ -1,0 +1,110 @@
+// 评测探针（CDP）：引擎/域能力、注入 UI 无障碍、隐私行为、虚拟标签内存负载
+// 用法: node tools/eval.mjs <port> <pageUrl>
+const port = Number(process.argv[2]);
+const pageUrl = process.argv[3];
+const mode = process.argv[4] || 'audit';
+const base = pageUrl.replace(/\/index\.html$/, '');
+
+const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+const page = list.find(t => t.type === 'page');
+if (!page) { console.log('EVAL {"error":"no page target"}'); process.exit(1); }
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+let id = 0; const pend = new Map();
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+const send = (method, params = {}, ms = 10000) => new Promise((res, rej) => {
+  const i = ++id;
+  const timer = setTimeout(() => { pend.delete(i); rej(new Error('CDP timeout: ' + method)); }, ms);
+  pend.set(i, m => { clearTimeout(timer); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); });
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
+const ev = async (x, ap = false) => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: ap }); return r && r.result ? r.result.value : null; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const READY = `(function(){var a=window.pywebview&&window.pywebview.api;return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function'&&document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
+async function waitFor(expr, timeout = 15000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    try { if (await ev(expr, false) === true) return true; } catch (_) {}
+    await sleep(50);
+  }
+  return false;
+}
+async function apiCall(callExpr, timeout = 5000) {
+  await ev(`(function(){window.__ev_val=undefined;window.__ev_err=null;
+    try{Promise.resolve(${callExpr}).then(v=>{window.__ev_val=v}).catch(e=>{window.__ev_err=String(e)});}
+    catch(e){window.__ev_err=String(e)}return 1;})()`, false);
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    const raw = await ev(`(function(){return JSON.stringify({v:window.__ev_val===undefined?null:window.__ev_val,e:window.__ev_err})})()`, false);
+    const o = JSON.parse(raw);
+    if (o.e) throw new Error(o.e);
+    if (o.v !== null) return o.v;
+    await sleep(100);
+  }
+  throw new Error('apiCall timeout');
+}
+
+const out = {};
+await waitFor(READY, 20000);
+
+if (mode === 'tabs') {
+  for (let i = 0; i < 20; i++) {
+    await ev(`(function(){window.pywebview.api.new_tab();return 1;})()`);
+    await sleep(120);
+  }
+  await sleep(800);
+  out.tabs_after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+  await waitFor(READY, 8000);
+  console.log('EVAL ' + JSON.stringify(out));
+  ws.close();
+  process.exit(0);
+}
+
+// 1) 引擎版本 + CDP domain 能力
+try {
+  const ver = await send('Browser.getVersion');
+  out.engine = ver.product; out.js = ver.jsVersion;
+} catch (e) { out.engine = 'ERR ' + e.message; }
+try {
+  const doms = (await send('Schema.getDomains')).domains.map(d => d.name);
+  out.domains_count = doms.length;
+  const need = ['Runtime', 'Page', 'Network', 'Input', 'DOM', 'Memory', 'Accessibility', 'Emulation', 'Performance', 'Schema'];
+  out.domains_missing = need.filter(n => !doms.includes(n));
+  out.domains = doms.sort();
+} catch (e) { out.domains_count = 0; out.domains_missing = ['ERR ' + e.message]; }
+
+// 2) 注入 UI 无障碍：可交互元素可访问名称 + 焦点可见
+out.a11y = await ev(`(function(){
+  var sel='#pwb button, #pwb input, #pwb select, #pwb [role=tab], #pwb [role=button], #pwb [role=menuitem], #pwb a';
+  var els=[...document.querySelectorAll(sel)];
+  var missing=[];
+  els.forEach(function(el){
+    var name=(el.getAttribute('aria-label')||el.getAttribute('title')||el.getAttribute('placeholder')||(el.textContent||'').trim());
+    if(!name) missing.push((el.id||el.dataset.act||el.tagName)+':'+((el.textContent||'').trim().slice(0,10)));
+  });
+  return {total: els.length, missing: missing};
+})()`, false);
+out.focus = await ev(`(function(){
+  var b=document.querySelector('[data-act=back]'); if(!b) return {ok:false,why:'no back'};
+  b.focus();
+  var cs=getComputedStyle(b);
+  return {ok: cs.outlineStyle!=='none' && parseFloat(cs.outlineWidth)>0, style: cs.outlineStyle, width: cs.outlineWidth};
+})()`, false);
+
+// 3) 隐私模式：开启后导航不写入历史；原生 ClearBrowsingDataAsync 可用
+try {
+  const s = await apiCall('window.pywebview.api.get_settings()');
+  await apiCall(`window.pywebview.api.save_settings(${JSON.stringify({ ...s, private: true })})`);
+  const h0 = await apiCall('window.pywebview.api.get_history(500)');
+  await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/page2.html')});return 1;})()`);
+  await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000);
+  await sleep(400);
+  const h1 = await apiCall('window.pywebview.api.get_history(500)');
+  out.privacy_history_unchanged = h0.length === h1.length && !h1.some(x => (x.url || '').includes('page2.html'));
+  await apiCall(`window.pywebview.api.save_settings(${JSON.stringify({ ...s, private: false })})`);
+  out.clear_data_ok = (await apiCall('window.pywebview.api.clear_browsing_data()')) === true;
+} catch (e) { out.privacy_history_unchanged = false; out.clear_data_ok = false; out.privacy_err = e.message; }
+
+console.log('EVAL ' + JSON.stringify(out));
+ws.close();
+process.exit(0);

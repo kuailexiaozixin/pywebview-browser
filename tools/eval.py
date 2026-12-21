@@ -1,0 +1,163 @@
+"""自建评测套件（对应 docs/浏览器评价维度与开源测试集... 第 20 章建议）。
+
+用法: python tools/eval.py [--exe]
+产出: 终端 PASS/FAIL 表 + docs/evaluation_report.json
+维度: 依赖/体积、对比度(WCAG AA)、CDP 能力域、引擎版本、注入 UI a11y、隐私行为、虚拟标签内存增量。
+"""
+import argparse
+import functools
+import http.server
+import json
+import os
+import re
+import shutil
+import socketserver
+import subprocess
+import sys
+import threading
+import time
+import tomllib
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from colorutil import PALETTE, contrast_ratio  # noqa: E402
+import perf as perf_mod  # noqa: E402
+
+SITE = ROOT / "tools" / "site"
+DATA = ROOT / "_eval_data"
+CDP_PORT = 9485
+REPORT = ROOT / "docs" / "evaluation_report.json"
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+class QuietServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+    def handle_error(self, request, client_address):
+        pass
+
+
+def start_site():
+    handler = functools.partial(Quiet, directory=str(SITE))
+    srv = QuietServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, srv.server_address[1]
+
+
+def wait_cdp(timeout=30.0) -> bool:
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/list", timeout=1) as r:
+                if any(t.get("type") == "page" for t in json.loads(r.read())):
+                    return True
+        except Exception:
+            pass
+        time.sleep(0.1)
+    return False
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--exe", action="store_true")
+    args = ap.parse_args()
+    checks = []
+
+    def check(name, ok, detail=""):
+        checks.append({"name": name, "ok": bool(ok), "detail": str(detail)})
+        print(f"{'PASS' if ok else 'FAIL'} {name} {detail}")
+
+    # --- 静态维度 ---
+    deps = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8")).get("project", {}).get("dependencies", [])
+    check("E1-single-dependency", deps == ["pywebview"], f"deps={deps}")
+
+    dist = ROOT / "dist" / "PyWebView Browser"
+    if dist.is_dir():
+        size_mb = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file()) / 1048576
+        check("E2-bundle-size", size_mb <= 40, f"{size_mb:.2f} MB (<=40)")
+
+    text_pairs = [("light", "fg", "bg"), ("light", "fg", "chrome"), ("light", "mut", "bg"), ("light", "mut", "chrome"),
+                  ("dark", "fg", "bg"), ("dark", "fg", "chrome"), ("dark", "mut", "bg"), ("dark", "mut", "chrome")]
+    worst = min((contrast_ratio(PALETTE[t][a], PALETTE[t][b]), f"{t}.{a}/{b}") for t, a, b in text_pairs)
+    check("E3-contrast-AA", worst[0] >= 4.5, f"min={worst[0]:.2f}:1 ({worst[1]})")
+
+    # --- 运行时维度 ---
+    shutil.rmtree(DATA, ignore_errors=True)
+    DATA.mkdir()
+    srv, port = start_site()
+    page_url = f"http://localhost:{port}/index.html"
+    (DATA / "data.json").write_text(json.dumps({"settings": {"home": page_url}}), encoding="utf-8")
+    env = dict(os.environ, PWB_DATA_DIR=str(DATA), PWB_CDP_PORT=str(CDP_PORT))
+    cmd = [str(ROOT / "dist" / "PyWebView Browser" / "PyWebView Browser.exe")] if args.exe else [sys.executable, str(ROOT / "main.py")]
+    proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        if not wait_cdp():
+            print("[eval] CDP not ready")
+            return 2
+        time.sleep(1.5)
+        node = shutil.which("node") or "node"
+
+        def run_probe(mode):
+            rr = subprocess.run([node, str(ROOT / "tools" / "eval.mjs"), str(CDP_PORT), page_url, mode],
+                                capture_output=True, text=True, timeout=120)
+            ln = next((l for l in rr.stdout.splitlines() if l.startswith("EVAL ")), "")
+            if not ln:
+                raise RuntimeError("probe failed: " + rr.stdout[-200:] + rr.stderr[-200:])
+            return json.loads(ln[5:])
+
+        out = run_probe("audit")
+        time.sleep(0.8)
+        mem0 = perf_mod.tree_rss_mb(proc.pid)
+        tabs_out = run_probe("tabs")
+        out["tabs_after"] = tabs_out.get("tabs_after")
+        time.sleep(0.8)
+        mem1 = perf_mod.tree_rss_mb(proc.pid)
+
+        check("E4-engine-version", "Edg/" in str(out.get("engine")), out.get("engine"))
+        check("E5-cdp-domains", not out.get("domains_missing"),
+              f"count={out.get('domains_count')} missing={out.get('domains_missing')}")
+        a11y = out.get("a11y") or {}
+        check("E6-a11y-accessible-names", a11y.get("missing") == [],
+              f"total={a11y.get('total')} missing={a11y.get('missing')}")
+        focus = out.get("focus") or {}
+        check("E7-a11y-focus-visible", bool(focus.get("ok")), f"{focus.get('style')} {focus.get('width')}")
+        check("E8-privacy-no-history", bool(out.get("privacy_history_unchanged")))
+        check("E9-clear-browsing-data", bool(out.get("clear_data_ok")))
+        delta = round(mem1 - mem0, 1)
+        check("E10-virtual-tabs-memory", out.get("tabs_after", 0) >= 21 and delta <= 60,
+              f"tabs={out.get('tabs_after')} delta={delta}MB ({mem0}->{mem1})")
+
+        report = {
+            "date": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "mode": "exe" if args.exe else "dev",
+            "checks": checks,
+            "failed": sum(1 for c in checks if not c["ok"]),
+            "metrics": {
+                "contrast_min": round(worst[0], 2),
+                "cdp_domains": out.get("domains_count"),
+                "engine": out.get("engine"),
+                "mem_before_mb": mem0, "mem_after_mb": mem1, "mem_tabs_delta_mb": delta,
+                "tabs_after": out.get("tabs_after"),
+                "adblock": "not implemented (0% tracker blocking by design)",
+            },
+            "a11y": a11y,
+        }
+        REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+        failed = report["failed"]
+        print(f"SUMMARY pass={len(checks) - failed} fail={failed} -> {REPORT.relative_to(ROOT)}")
+        return 0 if failed == 0 else 1
+    finally:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        time.sleep(1.0)
+        shutil.rmtree(DATA, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
