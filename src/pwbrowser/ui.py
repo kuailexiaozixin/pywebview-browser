@@ -542,9 +542,11 @@ _JS = """
   function renderSugg(q){
     q=(q||'').trim().toLowerCase();
     if(!q){ sugg.style.display='none'; return; }
+    const seen=new Set();
     const pool=[...bookmarks.map(b=>({url:b.url,t:b.title||b.url,bm:1})),
                 ...hist.map(h=>({url:h.url,t:h.title||h.url,bm:0}))]
-      .filter(x=>x.url&&(x.t.toLowerCase().includes(q)||x.url.toLowerCase().includes(q)))
+      .filter(x=>{ if(!x.url||seen.has(x.url)) return false; seen.add(x.url);
+        return x.t.toLowerCase().includes(q)||x.url.toLowerCase().includes(q); })
       .slice(0,8);
     sugg.innerHTML='';
     pool.forEach(x=>{ const d=document.createElement('div'); d.setAttribute('role','option'); d.innerHTML='<span>'+escHtml(x.t)+'</span><small>'+(x.bm?'★ ':'')+escHtml(x.url)+'</small>'; d.onmousedown=(ev)=>{ev.preventDefault(); addr.value=x.url; sugg.style.display='none'; api.navigate(x.url); }; sugg.appendChild(d); });

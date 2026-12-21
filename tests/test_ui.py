@@ -76,3 +76,8 @@ def test_addr_autocomplete_suggestions():
     assert "renderSugg" in js and "#pwb-sugg" in js
     assert "api.get_history(80)" in js
     assert "role='option'" in js or 'role="option"' in js or "setAttribute('role','option')" in js
+
+def test_addr_autocomplete_dedupes_by_url():
+    js = ui.chrome_js()
+    assert "const seen=new Set()" in js
+    assert "if(!x.url||seen.has(x.url)) return false; seen.add(x.url);" in js
