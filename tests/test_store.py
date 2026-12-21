@@ -74,6 +74,14 @@ def test_record_history_tolerates_malformed_last_entry(tmp_path):
     assert data["history"][-1]["url"] == "https://a.com"
 
 
+def test_record_history_recovers_non_list_history(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["history"] = {"oops": True}
+    record_history(data, "https://a.com", "A")
+    assert isinstance(data["history"], list)
+    assert data["history"][-1]["url"] == "https://a.com"
+
+
 def test_record_history_caps(tmp_path):
     data = load_data(tmp_path / "data.json")
     for i in range(HISTORY_CAP + 5):

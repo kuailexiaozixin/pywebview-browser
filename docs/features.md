@@ -428,4 +428,4 @@
 - **同 URL 切换优化**：`Controller._show_url()` 在目标 URL 与当前显示（`nav_state`/`_loaded_url`）相同时仅持久化状态、跳过 pywebview `load_url`，避免清空 `_pywebviewready` 桥接事件（修复“新建标签/主页无反应、丢工具栏”）；同 URL 导航改用原生 `CoreWebView2.Reload()`（真实导航，会重建桥接）；标签页拖拽/重开等也走 `_show_url`。见 `test_controller.py`（`test_same_url_navigation_uses_native_reload`、`test_new_tab_same_as_current_skips_navigation`、`test_activate_same_url_tab_skips_navigation`、`test_same_url_without_native_falls_back_to_load_url`）。
 - **无障碍标记**：全部 toolbar/button/select/input/tab/role=menuitem/a 均有 `title`/`aria-label`/`placeholder`/文本名；`focus-visible` 2px outline（验证 `data-act=back`）；聚焦卡环绕标签；NTP 与面板键盘导航（`tabIndex` + `role="menuitem"`）。eval E6/E7 均 PASS（开发模式与冻结 EXE 各 10/10；EXE 退出码 2 仅为 CDP 端点就绪时序，非产品缺陷）。
 - **注意**：`tools/e2e.py` 不支持 `--exe`（只支持开发模式；用户脚本冻结包里不包含，且 e2e 需启动 `main.py`）；仅 `tools/eval.py` 支持 `--exe` 测冻结包。
-- 测试：10/10 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 166 通过，`e2e.py` 74/74，`e2e_real.py` 53/53。
+- 测试：10/10 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 167 通过，`e2e.py` 74/74，`e2e_real.py` 53/53。

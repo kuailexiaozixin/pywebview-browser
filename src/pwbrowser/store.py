@@ -74,7 +74,9 @@ def save_data(path: str | os.PathLike, data: dict) -> None:
 
 
 def record_history(data: dict, url: str, title: str) -> None:
-    hist = data["history"]
+    hist = data.get("history")
+    if not isinstance(hist, list):
+        hist = data["history"] = []
     if hist and (hist[-1].get("url") or "") == url:
         return
     hist.append({"url": url, "title": title or url, "ts": time.time()})
