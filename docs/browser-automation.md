@@ -48,8 +48,8 @@ detect 不识别已开 CDP 端口、概念表述不严谨、安全边界缺 js_a
   右键菜单用 `button: 'right'` 触发。
 - 键盘：`Input.dispatchKeyEvent`（`keyDown`/`keyUp` + `modifiers` 位掩码 Ctrl=2/Shift=8/Alt=1；回车带 `text=CR` 以触发隐式表单提交）；
   文本输入用 `Input.insertText`。
-- 覆盖 **49 项**：菜单按钮 + 全部菜单项（书签/历史/下载/扩展/快捷键/关于/清除数据/截图/PDF/MHTML/分屏/隐私/深色/收藏夹栏/垂直标签）、
-  面板 ✕ 关闭、星标收藏、＋新建标签、NTP 搜索框输入回车、Ctrl+L 地址栏输入回车、Ctrl+F 查找与 Esc、Ctrl+D 收藏、
+- 覆盖 **53 项**：菜单按钮 + 全部菜单项（书签/历史/下载/扩展/快捷键/关于/清除数据/截图/PDF/MHTML/分屏/隐私/深色/收藏夹栏/垂直标签）、
+  面板 ✕ 关闭、低内存开关、面板 ↑↓/Enter 键盘导航、星标收藏、＋新建标签、NTP 搜索框输入回车、Ctrl+L 地址栏输入回车、Ctrl+F 查找与 Esc、Ctrl+D 收藏、
   Ctrl+T/W/Shift+T、Ctrl+H/J、Ctrl+=/0 缩放、刷新/主页/后退/前进按钮、站内链接点击、右键→页面信息、标签真实点击切换与 × 关闭。
 - 实测踩坑（可回填技能）：
   1. 菜单/面板滚动容器内目标按钮可能滚出视口 → 真实坐标点击前须 `scrollIntoView`（JS `.click()` 不会暴露此问题）。

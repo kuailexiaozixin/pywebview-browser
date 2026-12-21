@@ -510,3 +510,10 @@ def test_reload_extensions_dispatches(ctl, tmp_path):
     assert len(out) == 1 and out[0]["id"] == "demo"
     ctl._native_actions = {}
     assert len(ctl.reload_extensions()) == 1  # 无原生动作时安全返回列表
+
+
+def test_low_mem_setting_persists(ctl, tmp_path):
+    assert ctl.get_settings()["low_mem"] is False
+    ctl.save_settings({"low_mem": True})
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.get_settings()["low_mem"] is True

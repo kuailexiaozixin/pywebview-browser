@@ -8,7 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Real-input e2e suite (`tools/e2e_real.py`, 49 checks): real CDP mouse/keyboard/right-click covering every button.
+- Panel keyboard navigation (↑/↓/Enter); low-memory mode toggle in menu (persisted, restart-required).
+- Real-input e2e suite (`tools/e2e_real.py`, 53 checks): real CDP mouse/keyboard/right-click covering every button.
 - Memory optimizations: default Low memory target, suspend on minimize (`TrySuspendAsync`),
   `PWB_MEM_LOW=1` low-memory mode (`--disable-gpu` + V8 heap cap), `PWB_BROWSER_ARGS` passthrough,
   download-op release, tab history stack cap (200); perf harness reports process-tree memory.

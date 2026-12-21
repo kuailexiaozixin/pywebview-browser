@@ -117,6 +117,15 @@ check('menu-vtabs-off', await waitFor(`!document.getElementById('pwb').classList
 await clickEl('#pwb-menu #pwb-favtoggle');
 check('menu-favtoggle', (await ev(`document.getElementById('pwb-favtoggle').checked`, false)) === false);
 await clickEl('#pwb-menu #pwb-favtoggle');
+// 低内存模式开关（真实点击复选框 → 持久化 settings.low_mem）
+await clickEl('#pwb-menu #pwb-lowmemtoggle');
+let lmOn = false;
+for (let i = 0; i < 10 && !lmOn; i++) { await sleep(150); const st = await ev(`window.pywebview.api.get_settings()`, true); if (st && st.low_mem === true) lmOn = true; }
+check('menu-lowmem-on', lmOn);
+await clickEl('#pwb-menu #pwb-lowmemtoggle');
+let lmOff = false;
+for (let i = 0; i < 10 && !lmOff; i++) { await sleep(150); const st = await ev(`window.pywebview.api.get_settings()`, true); if (st && st.low_mem === false) lmOff = true; }
+check('menu-lowmem-off', lmOff);
 // 菜单内隐私模式切换
 await clickEl('#pwb-menu [data-act=priv]');
 check('menu-priv-on', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display!=='none'`, 3000));
@@ -184,7 +193,11 @@ await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]')
 // 10) Ctrl+H / Ctrl+J 面板快捷键
 await key('h', { ctrl: true });
 check('key-ctrl-h', (await panelOpen()) && (await panelTitle()).includes('历史记录'));
-await clickEl('#pwb-x'); await panelClosed();
+// 面板键盘导航：↓ 选择第一行（历史条目）→ Enter 打开
+await key('ArrowDown');
+check('panel-key-select', await waitFor(`document.querySelectorAll('#pwb-items .pwb-item.sel').length===1`, 2000));
+await key('Enter');
+check('panel-key-enter', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none' && (${READY})`, 10000));
 await key('j', { ctrl: true });
 check('key-ctrl-j', (await panelOpen()) && (await panelTitle()).includes('下载管理'));
 await clickEl('#pwb-x'); await panelClosed();

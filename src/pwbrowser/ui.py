@@ -73,6 +73,7 @@ font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-hover small{color:var(--mut);word-break:break-all}
 #pwb-addr::placeholder,#pwb-findq::placeholder{color:var(--mut)}
 #pwb mark{background:#ffd54a;color:#1b1b1b;padding:0 1px;border-radius:2px}
+.pwb-item.sel{background:var(--tabhover);outline:1px solid var(--hi);outline-offset:-1px}
 #pwb-main{position:relative}
 #pwb.vtabs #pwb-tabs{position:fixed;left:0;top:0;bottom:0;width:196px;padding:8px 6px;flex-direction:column;
 align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--chrome);border-right:1px solid var(--line);z-index:2147483646}
@@ -124,6 +125,7 @@ _HTML = """
     <label><input type="checkbox" data-act="dark"> 深色模式</label>
     <label><input type="checkbox" id="pwb-favtoggle"> 显示收藏夹栏 (Ctrl+Shift+B)</label>
     <label><input type="checkbox" id="pwb-vtabstoggle"> 垂直标签页</label>
+    <label><input type="checkbox" id="pwb-lowmemtoggle"> 低内存模式（重启生效）</label>
     <label>主页 <input type="text" id="pwb-home" style="width:70%"></label>
     <label>搜索 <select id="pwb-engine"></select></label>
   </div>
@@ -261,8 +263,17 @@ _JS = """
   }
   window.__pwb_sync=s=>{Object.assign(state,s);render();};
 
+  let panelSel=-1;
+  function movePanelSel(delta){
+    const rows=[...panelItems.querySelectorAll('.pwb-row')];
+    if(!rows.length) return;
+    panelSel = panelSel < 0 ? (delta > 0 ? 0 : rows.length - 1) : (panelSel + delta + rows.length) % rows.length;
+    rows.forEach((el,i)=>el.classList.toggle('sel', i===panelSel));
+    try{ rows[panelSel].scrollIntoView({block:'nearest'}); }catch(e){}
+  }
   function openPanel(title, rows, onPick){
     $('#pwb-title').textContent=title;
+    panelSel=-1;
     panelItems.innerHTML='';
     if(!rows.length){ const d=document.createElement('div'); d.className='pwb-item'; d.textContent='（空）'; panelItems.appendChild(d); }
     rows.forEach(r=>{
@@ -301,6 +312,7 @@ _JS = """
         d.appendChild(btn);
       });
       d.title=r.value||'';
+      d.classList.add('pwb-row');
       d.onclick=()=>{ closePanel(); onPick && onPick(r); };
       panelItems.appendChild(d);
     });
@@ -582,9 +594,20 @@ _JS = """
   const home=$('#pwb-home'); if(home){home.value=s0.home||''; home.onchange=()=>api.save_settings({home:home.value});}
   const eng=$('#pwb-engine'); if(eng){eng.innerHTML=''; ['bing','google','baidu','duckduckgo','brave'].forEach(n=>{const o=document.createElement('option');o.value=o.textContent=n;if(n===s0.engine)o.selected=true;eng.appendChild(o);}); eng.onchange=()=>api.save_settings({engine:eng.value});}
   if(s0.dark)root.classList.add('dark');
+  const lmt=$('#pwb-lowmemtoggle'); if(lmt){ lmt.checked=!!s0.low_mem; lmt.onchange=()=>api.save_settings({low_mem:lmt.checked}); }
 
   document.addEventListener('keydown',e=>{
     const k=e.key.toLowerCase();
+    if(panel.style.display==='block'){
+      const tag=((e.target&&e.target.tagName)||'').toUpperCase();
+      const typing=(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT');
+      if(!typing&&e.key==='ArrowDown'){e.preventDefault();movePanelSel(1);return;}
+      if(!typing&&e.key==='ArrowUp'){e.preventDefault();movePanelSel(-1);return;}
+      if(!typing&&e.key==='Enter'){
+        const rows=[...panelItems.querySelectorAll('.pwb-row')];
+        if(panelSel>=0&&rows[panelSel]){e.preventDefault();rows[panelSel].click();return;}
+      }
+    }
     if(e.ctrlKey&&e.shiftKey&&k==='b'){e.preventDefault();toggleFav();return;}
     if(e.ctrlKey&&k==='l'){e.preventDefault();addr.focus();addr.select();return;}
     if(e.ctrlKey&&k==='f'){e.preventDefault();openFind();return;}

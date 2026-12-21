@@ -1,4 +1,6 @@
 """app 层纯函数测试（不实际建窗）。"""
+import json
+
 import pytest
 from pathlib import Path
 
@@ -525,3 +527,12 @@ def test_make_ext_webview_cls_appends_extra_args():
     w.CreationProperties = Props()
     w.EnsureCoreWebView2Async(None)
     assert seen["args"] == "--base --disable-gpu --foo"
+
+
+def test_low_mem_enabled_env_and_settings(tmp_path, monkeypatch):
+    monkeypatch.delenv("PWB_MEM_LOW", raising=False)
+    assert app_mod.low_mem_enabled(tmp_path) is False
+    (tmp_path / "data.json").write_text(json.dumps({"settings": {"low_mem": True}}), encoding="utf-8")
+    assert app_mod.low_mem_enabled(tmp_path) is True
+    monkeypatch.setenv("PWB_MEM_LOW", "1")
+    assert app_mod.low_mem_enabled(tmp_path) is True

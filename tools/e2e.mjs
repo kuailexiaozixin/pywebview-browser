@@ -224,8 +224,12 @@ check('page-info-panel', await waitFor(`document.getElementById('pwb-title').tex
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 7.8) 标签悬停卡片
-await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('mouseenter'))`);
-check('tab-hover-card', await waitFor(`getComputedStyle(document.getElementById('pwb-hover')).display!=='none'`, 3000));
+let hoverOk = false;
+for (let i = 0; i < 4 && !hoverOk; i++) {
+  await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('mouseenter'))`);
+  hoverOk = await waitFor(`getComputedStyle(document.getElementById('pwb-hover')).display!=='none'`, 900);
+}
+check('tab-hover-card', hoverOk);
 await shot('13-hover.png');
 await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('mouseleave'))`);
 

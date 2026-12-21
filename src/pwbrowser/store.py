@@ -19,6 +19,7 @@ DEFAULTS = {
         "private": False,
         "user_agent": "",
         "dark": False,
+        "low_mem": False,
         "window": {"width": 1100, "height": 760},
     },
     "bookmarks": [],

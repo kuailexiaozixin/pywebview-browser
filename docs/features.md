@@ -402,3 +402,13 @@
   Ctrl+L/F/D/T/W/Shift+T/H/J/+=/0 快捷键、刷新/主页/后退/前进、站内链接、右键→页面信息、标签真实点击与关闭。
 - 修复测试自身暴露的两个真实输入要点：滚动菜单先 `scrollIntoView` 再取坐标；回车用 `keyDown`+`text` 触发隐式提交。
 - 结果：49/49 通过（开发模式；`--exe` 可测冻结包）。详见 `docs/browser-automation.md` 真实输入自动化节。
+
+
+## 49. 面板键盘导航 + 低内存模式可视化开关
+- **面板键盘导航**：面板打开时可用 `↑/↓` 在可点击行间移动高亮（`.pwb-item.sel` + 自动 `scrollIntoView`），
+  `Enter` 执行当前行主操作；焦点在输入框/下拉时（查找框、搜索过滤框）不拦截方向键与回车。
+- **低内存模式开关**：菜单新增“低内存模式（重启生效）”复选框，持久化到 `settings.low_mem`；
+  启动时 `app.low_mem_enabled()` 读取（仍可用 `PWB_MEM_LOW=1` 强制覆盖），生效时自动追加
+  `--disable-gpu --js-flags=--max-old-space-size=256`。
+- 测试：`test_controller.py::test_low_mem_setting_persists`、`test_app.py::test_low_mem_enabled_env_and_settings`；
+  真实输入 e2e 新增 `menu-lowmem-on/off`、`panel-key-select`、`panel-key-enter`（共 53 项）。

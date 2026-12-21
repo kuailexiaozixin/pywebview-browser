@@ -8,6 +8,7 @@ AreBrowserExtensionsEnabled=True 的环境选项创建 WebView2 环境，再经 
 data/extensions/ 下未打包扩展（需 private_mode=False 的持久 Profile）。
 """
 import base64
+import json
 import os
 import sys
 import threading
@@ -36,6 +37,17 @@ def start_local_server() -> str:
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), startpage.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return f"http://127.0.0.1:{srv.server_address[1]}/newtab"
+
+
+def low_mem_enabled(d=None) -> bool:
+    """低内存模式：环境变量 PWB_MEM_LOW=1 或 settings.low_mem（重启生效）。"""
+    if os.environ.get("PWB_MEM_LOW") == "1":
+        return True
+    try:
+        data = json.loads((Path(d or data_dir()) / "data.json").read_text(encoding="utf-8"))
+        return bool(data.get("settings", {}).get("low_mem", False))
+    except Exception:
+        return False
 
 
 def initial_url(ctl: Controller) -> str:
@@ -712,7 +724,7 @@ def main() -> None:
     # 无扩展且无额外浏览器参数时不动 WebView2 环境创建（pywebview 默认异步建环境，启动更快）；
     # 有扩展（扩展开关）或 PWB_BROWSER_ARGS（如 --disable-gpu 低内存）时才走同步环境补丁。
     extra_args = os.environ.get("PWB_BROWSER_ARGS", "").strip()
-    if os.environ.get("PWB_MEM_LOW") == "1" and "--disable-gpu" not in extra_args:
+    if low_mem_enabled() and "--disable-gpu" not in extra_args:
         # 低内存模式：关闭 GPU 进程 + 限制渲染器 V8 堆（实测正常态 -12%、最小化后 -25%）
         extra_args = ("--disable-gpu --js-flags=--max-old-space-size=256 " + extra_args).strip()
     if scan_extensions(extensions_dir(data_dir())) or extra_args:
