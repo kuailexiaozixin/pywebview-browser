@@ -1,0 +1,57 @@
+# 性能基准与优化（需求 11）
+
+## 测量方法
+```bash
+python tools/perf.py          # 开发模式 (python main.py)
+python tools/perf.py --exe    # 冻结产物 dist/.../PyWebView Browser.exe
+python tools/perf.py --json out.json
+```
+每次都在**全新隔离数据目录**（`_perf_data`，默认 `pwb://newtab` 主页）+ 本机回环测试站点上运行，
+经 CDP 计时（Node 零依赖探针 `tools/perf.mjs`）：
+
+| 指标 | 含义 |
+|---|---|
+| `cdp_ms` | 进程启动 → CDP `/json/list` 出现 page target（PyInstaller + Python 导入 + WebView2 环境初始化） |
+| `ready_ms` | 进程启动 → 注入外壳就绪（`#pwb` 存在且 `api.get_state` 可用） |
+| `page_load_ms` | `api.navigate(本地测试页)` → 新页工具栏就绪 |
+| `back_ms` | 点击后退按钮 → 上一页工具栏就绪 |
+| `new_tab_ms` | 点击 `＋` 按钮 → 新标签页工具栏就绪且标签数 +1 |
+| `menu_ms` / `panel_ms` | 点击菜单 / 书签面板 → 变为可见 |
+| `api_ms` | `get_state()` 往返平均耗时（5 次） |
+
+## 优化前后对比（冻结 EXE，各 2 次：冷/热）
+| 指标 | 优化前 (ms) | 优化后 (ms) | 变化 |
+|---|---|---|---|
+| `page_load_ms` | 193 / 181 | **120 / 120** | **-38%** |
+| `new_tab_ms` | 155 / 153 | **95 / 95** | **-39%** |
+| `back_ms` | 167 / 157 | 114 / 154 | 平均 -17% |
+| `menu_ms` | 0 / 30 | 0 / 0 | 无回归 |
+| `panel_ms` | 16 / 15 | 19 / 16 | 无回归 |
+| `api_ms` | 3 / 2 | 2 / 2 | 稳定 ~2ms |
+| `cdp_ms` | 2150 / 1594 | 2376 / 1590 | 持平（波动±10%，见下） |
+| `ready_ms` | 2243 / 1665 | 2446 / 1688 | 持平（= cdp + ~70–100ms） |
+
+> 启动阶段（`cdp_ms`）主要是 PyInstaller onedir 引导 + Python 导入 `webview`/`pythonnet`/WinForms 程序集
+> + `msedgewebview2.exe` 进程/用户数据目录初始化，属外部固定下限；窗口/页面目标出现后，注入外壳就绪
+> 仅约 **70–100ms**。开发模式测得同类数据：`cdp 1580–1593 / ready 1646–1675 / page_load 107–130 /
+> new_tab 92–95 / back 97–124`。
+
+## 本轮优化项
+1. **初始导航改原生 `core.Navigate(url)`**（`app._goto_initial`）：不再经 pywebview `Window.load_url`
+   （它会清空 `_pywebviewready/loaded/before_load` 并需等待起始页桥接），省一次等待/事件抖动；
+   无扩展时同步执行，有扩展时等扩展任务完成后经 UI 线程投递。
+2. **无扩展时不改写 WebView2 环境创建**：`main()` 仅当 `data/extensions` 存在有效扩展时才打
+   `enable_browser_extensions` 补丁（该补丁在 UI 线程同步 `CreateAsync().GetResult()`）；常规启动走
+   pywebview 默认异步环境创建。
+3. **去掉全文档 MutationObserver**：原 `observe(document.documentElement,{subtree:true,childList,characterData})`
+   在 DOM 频繁变化的页面（如百度/SPA）每次变更都会触发回调。改为把标题同步并入既有 900ms 状态轮询
+   （对比 `document.title` 与 `state.title`，变化才 `set_title` + 重绘）。
+4. **注入外壳更早就绪**：文档起始脚本先等 `body` 出现立即插入 HTML/CSS 与占位 padding（不再等桥接），
+   随后 50ms 轮询（原 100ms）等待 `api.get_state` 就绪并渲染 → 降低页面加载/后退/新建标签的可见延迟。
+5. **减少冗余持久化**：`set_title` 标题未变化时直接返回；`on_nav` 仅在 URL / 前进后退态 / 标签 URL /
+   历史写入确有事发生时 `_persist()`（原先 `SourceChanged`+`HistoryChanged` 都会无条件写 `data.json`）。
+
+## 复测结论
+- 页面加载 -38%、新建标签 -39%、后退更快；菜单/面板/api 往返无回归；全量 64 项 e2e 与 125 项单测通过。
+- 后续可继续方向：冻结包首启预热（减少 pythonnet 程序集加载）、`data.json` 历史拆分/压缩降低写放大、
+  分屏第二 WebView2 懒加载资源。

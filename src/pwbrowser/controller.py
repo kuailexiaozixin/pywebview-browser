@@ -141,12 +141,13 @@ class Controller:
 
     def set_title(self, title: str) -> None:
         t = self.tabs.active()
-        if t:
+        if t and t.title != title:
             t.title = title
             if title:
                 for h in reversed(self.data["history"]):
                     if h["url"] == t.url:
-                        h["title"] = title
+                        if h["title"] != title:
+                            h["title"] = title
                         break
             self._persist()
 

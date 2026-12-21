@@ -233,3 +233,12 @@
     原生 `CoreWebView2.Reload()`（真实导航，仍触发 NavigationCompleted → 桥接重建）。
 39. 回归陷阱：e2e 的隔离数据把 `settings.home` 覆盖为本地测试页，断言「主页」时不能假设会回到 `/newtab`；
     同 URL 回归应显式重复 `navigate('pwb://newtab')`（映射为当前 start_url）。
+
+
+## 十八、性能审查记录（需求 11）
+40. pywebview `Window.load_url` 会清空事件并需等待起始页桥接就绪；初始导航直接用原生 `CoreWebView2.Navigate`
+    可省去等待与事件清理（与同 URL 必须用 `Reload()` 的结论配套）。
+41. 注入脚本中的 `MutationObserver(subtree=true, childList+characterData)` 在 DOM 高频页面每批变更都触发回调；
+    把 `document.title` 同步并入已有的低频状态轮询可去掉该常驻开销。
+42. 性能基准应固化工具（`tools/perf.py --exe`）并每轮复测：本轮页面加载 -38%、新建标签 -39%；同时记录
+    `cdp_ms` 等外部下限指标，避免把 PyInstaller/WebView2 启动底噪误判为代码回归。

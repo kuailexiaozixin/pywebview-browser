@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Performance harness (`tools/perf.py`, CDP timings) and `docs/performance.md`.
 - History panel search filter + single-entry delete; local new-tab "recent" section;
   accessible action buttons (`title`/`aria-label`).
 - Bookmark import/export in Netscape Bookmark HTML (Edge/Chrome compatible).
@@ -16,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vertical tabs mode (left sidebar, toggle in menu, persisted).
 - Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
   shortcuts overview panel; clear finished downloads.
+
+### Performance
+- Initial navigation via native `CoreWebView2.Navigate`; skip env interception when no extensions;
+  removed document-wide MutationObserver (title sync folded into 900ms poll); early toolbar mount +
+  50ms bridge poll; dedupe persistence on title/navigation events. Frozen EXE: page load -38%, new tab -39%.
 
 ### Fixed
 - Initial page load was not recorded in history (now recorded once, deduplicated).

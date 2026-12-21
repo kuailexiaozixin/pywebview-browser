@@ -151,21 +151,19 @@ def _wait_tasks(tasks, timeout: float = 3.0) -> None:
         time.sleep(0.05)
 
 
-def _wait_bridge(window, timeout: float = 5.0) -> None:
-    """等起始页的 pywebview 桥接注入完成（_pywebviewready），避免 load_url 清空事件引发竞态。"""
+def _goto_initial(core, window, ctl: Controller) -> None:
+    """初始导航：原生 core.Navigate（不经 pywebview load_url：免清空事件、免等 _pywebviewready）。"""
+    url = initial_url(ctl)
+    if not url:
+        return
+    ctl._loaded_url = url
     try:
-        ev = getattr(window.events, "_pywebviewready", None)
-        if ev is not None:
-            ev.wait(timeout)
+        core.Navigate(url)
+        return
     except Exception:
         pass
-
-
-def _load_after_ready(window, ctl: Controller, tasks: list) -> None:
-    _wait_tasks(tasks)
-    _wait_bridge(window)
     try:
-        window.load_url(initial_url(ctl))
+        window.load_url(url)
     except Exception:
         pass
 
@@ -403,24 +401,26 @@ def _install_nav_hook(core, ctl: Controller) -> None:
     def on_nav(sender, args) -> None:
         try:
             url = str(sender.Source)
-            ctl.nav_state = {
-                "url": url,
-                "can_back": bool(sender.CanGoBack),
-                "can_forward": bool(sender.CanGoForward),
-            }
+            cb, cf = bool(sender.CanGoBack), bool(sender.CanGoForward)
+            prev = ctl.nav_state or {}
+            changed = prev.get("url") != url or prev.get("can_back") != cb or prev.get("can_forward") != cf
+            ctl.nav_state = {"url": url, "can_back": cb, "can_forward": cf}
             ctl._loaded_url = url
             tab = ctl.tabs.active()
             if tab and url and url != tab.url:
                 tab.url = url
                 ctl.favicon = ""
                 ctl.audio = False
+                changed = True
             # 首次加载与每次真实跳转都记历史（连续重复由 record_history 去重；起始页/隐私模式跳过）
             if (tab and url and ctl.start_url and url != ctl.start_url
                     and not ctl.data["settings"].get("private")
                     and url != getattr(ctl, "_last_hist_url", None)):
                 store.record_history(ctl.data, url, tab.title or "")
                 ctl._last_hist_url = url
-            ctl._persist()
+                changed = True
+            if changed:
+                ctl._persist()
         except Exception:
             pass
 
@@ -535,7 +535,17 @@ def _add_doc_start(window, ctl: Controller) -> None:
                    if os.path.basename(e["dir"]) not in disabled]
             if tasks:
                 threading.Thread(target=_collect_ext_objs, args=(window, ctl, tasks, ids), daemon=True).start()
-            threading.Thread(target=_load_after_ready, args=(window, ctl, tasks), daemon=True).start()
+
+                def _later() -> None:
+                    _wait_tasks(tasks)
+                    try:
+                        _ui_invoke(window, lambda: _goto_initial(core, window, ctl))
+                    except Exception:
+                        pass
+
+                threading.Thread(target=_later, daemon=True).start()
+            else:
+                _goto_initial(core, window, ctl)
         except Exception:
             return
 
@@ -595,7 +605,10 @@ def main() -> None:
     cdp_port = os.environ.get("PWB_CDP_PORT")
     if cdp_port:
         webview.settings["REMOTE_DEBUGGING_PORT"] = int(cdp_port)
-    enable_browser_extensions()
+    # 无扩展时不改写 WebView2 环境创建（pywebview 默认异步建环境，启动更快）；
+    # 仅 data/extensions 下有有效扩展时才开启扩展开关（同步 CreateAsync）。
+    if scan_extensions(extensions_dir(data_dir())):
+        enable_browser_extensions()
     app = create_app()
     opts = {"private_mode": False, "storage_path": str(app["data_dir"])}
     if app["ctl"].data["settings"].get("user_agent"):

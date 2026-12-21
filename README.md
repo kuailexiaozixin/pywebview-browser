@@ -92,6 +92,16 @@ python -m pytest        # 125 用例（含同 URL 导航重载修复、书签编
 python tools/e2e.py     # 64 项 CDP 端到端检查 + 30 张界面截图 → docs/images/
 ```
 
+## 性能与基准
+
+```bash
+python tools/perf.py        # 开发模式
+python tools/perf.py --exe  # 冻结 EXE（全新数据目录 + CDP 计时）
+```
+
+实测（冻结 EXE）：页面加载 **120ms**、新建标签 **95ms**、后退 ~114–154ms、菜单/面板 <20ms、
+`get_state` 往返 ~2ms；窗口出现后工具栏就绪 70–100ms。详见 [docs/performance.md](docs/performance.md)。
+
 ## 打包
 
 ```bash

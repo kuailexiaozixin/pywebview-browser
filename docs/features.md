@@ -322,3 +322,12 @@
   e2e `home-nav-keeps-toolbar` / `goto-newtab-ready` / `same-url-nav-keeps-bridge` / `same-url-state-responsive` /
   `new-tab-button-works` / `new-tab-toolbar-alive` / `ntp-search-navigate-toolbar` + `30-same-url-nav-fixed.png`；
   冻结 EXE 实测点击 `＋` → `tabs:2, ready:true`。
+
+
+## 40. 性能优化（需求 11）
+- 新工具：`tools/perf.py` + `tools/perf.mjs`（CDP 计时基准：启动/工具栏就绪/页面加载/后退/新建标签/菜单/面板/api 往返）。
+- 优化：初始导航改原生 `core.Navigate`（省 `_wait_bridge` 等待）；无扩展跳过同步环境拦截补丁；
+  移除全文档 `MutationObserver`（标题同步并入 900ms 轮询）；外壳在 `body` 出现即插入 + 50ms 轮询桥接就绪；
+  `set_title`/`on_nav` 仅确有变化才写盘。
+- 结果（冻结 EXE）：`page_load` 193→**120ms（-38%）**、`new_tab` 155→**95ms（-39%）**、`back` 平均 -17%；
+  菜单/面板/api 无回归；e2e 64/64、单测 125/125 通过。详见 `docs/performance.md`。

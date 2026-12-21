@@ -138,17 +138,20 @@ _HTML = """
 _JS = """
 (async function(){
   if(window.__pwb_injected) return; window.__pwb_injected=true;
-  // 文档起始时桥接尚未就绪：等到 api.get_state 已挂上（finish.js 完成后）且 body 存在
-  let api=null, body=null;
-  for(let i=0;i<150 && !(api&&body);i++){
-    const p=window.pywebview&&window.pywebview.api;
-    if(p&&typeof p.get_state==='function') api=p;
-    body=document.body;
-    if(!(api&&body)) await new Promise(r=>setTimeout(r,100));
-  }
-  if(!api||!body) return;
+  // 先等 body 出现即插入外壳（不等桥接，尽早显示工具栏）；再以 50ms 轮询等待 api 就绪
+  let body=null;
+  for(let i=0;i<300 && !body;i++){ body=document.body; if(!body) await new Promise(r=>setTimeout(r,50)); }
+  if(!body) return;
   document.head.insertAdjacentHTML('afterbegin', `__CSS__`);
   document.body.insertAdjacentHTML('afterbegin', `__HTML__`);
+  body.style.paddingTop=Math.ceil(document.getElementById('pwb').getBoundingClientRect().height+4)+'px';
+  let api=null;
+  for(let i=0;i<300 && !api;i++){
+    const p=window.pywebview&&window.pywebview.api;
+    if(p&&typeof p.get_state==='function') api=p;
+    if(!api) await new Promise(r=>setTimeout(r,50));
+  }
+  if(!api) return;
   const $=s=>document.querySelector(s);
   const root=document.getElementById('pwb');
   const tabsEl=$('#pwb-tabs'), addr=$('#pwb-addr'), menu=$('#pwb-menu'), fav=$('#pwb-fav');
@@ -534,17 +537,21 @@ _JS = """
       const st=await api.get_state();
       if(st){
         const urlChanged=st.url!==state.url;
-        if(urlChanged||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio){
+        const dt=document.title||'';
+        let titleChanged=false;
+        if(dt && dt!==st.title){
+          st.title=dt; titleChanged=true;
+          if(st.tabs&&st.tabs[st.active]) st.tabs[st.active].title=dt;
+          try{ api.set_title(dt); }catch(e){}
+        }
+        if(urlChanged||titleChanged||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio){
           state=Object.assign(state,st); render();
           if(urlChanged) refreshBookmarks();
         }
       }
     }catch(e){}
-  },800);
+  },900);
 
-  let to=null;
-  new MutationObserver(()=>{if(to)return;to=setTimeout(()=>{to=null;api.set_title(document.title);},800);})
-    .observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:false});
 })();
 """
 
