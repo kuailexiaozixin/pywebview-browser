@@ -96,8 +96,12 @@ def toggle_bookmark(data: dict, url: str, title: str) -> bool:
 def record_download(data: dict, uri: str, path: str, state: str = "in_progress",
                     received: int = 0, total: int = 0) -> None:
     ds = data.setdefault("downloads", [])
+    if not isinstance(ds, list):
+        ds = data["downloads"] = []
     for d in ds:
-        if d["path"] == path:
+        if not isinstance(d, dict):
+            continue
+        if d.get("path") == path:
             d["uri"] = uri
             d["state"] = state
             d["received"] = received
@@ -163,11 +167,13 @@ def remove_history(data: dict, url: str, ts=None) -> bool:
 
 
 def merge_bookmarks(data: dict, items: list) -> int:
-    """把 [{url,title}] 合并进书签（按 url 去重），返回新增数量。"""
+    """把 [{url,title}] 合并进书签（按 url 去重），返回新增数量。坏条目跳过。"""
     marks = data.setdefault("bookmarks", [])
     known = {b.get("url") for b in marks}
     added = 0
     for it in items or []:
+        if not isinstance(it, dict):
+            continue
         url = str(it.get("url") or "").strip()
         if not url or url in known:
             continue

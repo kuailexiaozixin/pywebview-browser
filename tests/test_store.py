@@ -8,6 +8,8 @@ from pwbrowser.store import (
     record_history,
     save_data,
     toggle_bookmark,
+    merge_bookmarks,
+    record_download,
 )
 
 
@@ -219,3 +221,18 @@ def test_reorder_bookmark(tmp_path):
     assert reorder_bookmark(data, 0, 0) is False
     assert reorder_bookmark(data, -1, 0) is False
     assert reorder_bookmark(data, 0, 9) is False
+
+
+def test_merge_bookmarks_skips_malformed_items(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    n = merge_bookmarks(data, [{"url": "https://a.com"}, "garbage", None, {"url": ""}])
+    assert n == 1
+    assert [b["url"] for b in data["bookmarks"]] == ["https://a.com"]
+
+
+def test_record_download_recovers_non_list_downloads(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["downloads"] = {"oops": True}
+    record_download(data, "https://e/x.zip", "C:/x.zip")
+    assert isinstance(data["downloads"], list)
+    assert data["downloads"][0]["path"] == "C:/x.zip"
