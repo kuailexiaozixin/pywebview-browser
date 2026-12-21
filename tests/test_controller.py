@@ -566,3 +566,8 @@ def test_reorder_tab_persists(ctl, tmp_path):
     assert st["active"] == 0 and st["url"] == "https://b.com"
     c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
     assert [t["url"] for t in c2.get_state()["tabs"]] == ["https://b.com", "pwb://newtab"]
+
+
+def test_get_history_skips_malformed_entries(ctl):
+    ctl.data["history"] = [{"url": "https://a.com", "ts": 1}, "garbage", {"url": "https://b.com", "ts": 2}]
+    assert [h["url"] for h in ctl.get_history()] == ["https://b.com", "https://a.com"]

@@ -217,7 +217,7 @@ class Controller:
         return self.data["bookmarks"]
 
     def get_history(self, limit: int = 100, query: str = "") -> list:
-        items = self.data["history"]
+        items = [h for h in self.data.get("history", []) if isinstance(h, dict)]
         q = (query or "").strip().lower()
         if q:
             items = [h for h in items if q in (h.get("title") or "").lower() or q in (h.get("url") or "").lower()]
