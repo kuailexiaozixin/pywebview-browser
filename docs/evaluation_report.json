@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-21 23:58:03",
+  "date": "2026-12-22 00:06:39",
   "mode": "exe",
   "checks": [
     {
@@ -28,6 +28,11 @@
       "detail": "count=35 missing=[]"
     },
     {
+      "name": "E11-cdp-protocol-endpoint",
+      "ok": true,
+      "detail": "protocol_ok=True domains=['Accessibility', 'Ads', 'Animation', 'Audits', 'Autofill', 'BackgroundService', 'BluetoothEmulation', 'Browser', 'CSS', 'CacheStorage', 'Cast', 'Console', 'CrashReportContext', 'DOM', 'DOMDebugger', 'DOMSnapshot', 'DOMStorage', 'Debugger', 'DeviceAccess', 'DeviceOrientation', 'DigitalCredentials', 'EdgeDOMMemory', 'EdgeDevToolsSnapshot', 'EdgeTesting', 'Emulation', 'EventBreakpoints', 'Extensions', 'FedCm', 'Fetch', 'FileSystem', 'FindInPage', 'HeadlessExperimental', 'HeapProfiler', 'IO', 'IndexedDB', 'Input', 'Inspector', 'LayerTree', 'Log', 'Media', 'Memory', 'Network', 'Overlay', 'PWA', 'Page', 'Performance', 'PerformanceTimeline', 'Preload', 'Profiler', 'Runtime', 'Schema', 'Security', 'ServiceWorker', 'SmartCardEmulation', 'Storage', 'SystemInfo', 'Target', 'Tethering', 'Tracing', 'WebAudio', 'WebAuthn', 'WebMCP']"
+    },
+    {
       "name": "E6-a11y-accessible-names",
       "ok": true,
       "detail": "total=33 missing=[]"
@@ -50,7 +55,7 @@
     {
       "name": "E10-virtual-tabs-memory",
       "ok": true,
-      "detail": "tabs=21 delta=31.2MB (656.6->687.8)"
+      "detail": "tabs=21 delta=39.9MB (637.2->677.1)"
     }
   ],
   "failed": 0,
@@ -58,9 +63,9 @@
     "contrast_min": 5.41,
     "cdp_domains": 35,
     "engine": "Edg/159.0.4402.72",
-    "mem_before_mb": 656.6,
-    "mem_after_mb": 687.8,
-    "mem_tabs_delta_mb": 31.2,
+    "mem_before_mb": 637.2,
+    "mem_after_mb": 677.1,
+    "mem_tabs_delta_mb": 39.9,
     "tabs_after": 21,
     "adblock": "not implemented (0% tracker blocking by design)"
   },

@@ -72,6 +72,14 @@ try {
   out.domains_missing = need.filter(n => !doms.includes(n));
   out.domains = doms.sort();
 } catch (e) { out.domains_count = 0; out.domains_missing = ['ERR ' + e.message]; }
+try {
+  const prot = await fetch(`http://127.0.0.1:${port}/json/protocol`);
+  if (prot.ok) {
+    const j = await prot.json();
+    out.protocol_ok = Array.isArray(j.domains) && j.domains.length >= 10;
+    out.protocol_domains = j.domains.map(d => d.domain).sort();
+  } else { out.protocol_ok = false; }
+} catch (e) { out.protocol_ok = false; }
 
 // 2) 注入 UI 无障碍：可交互元素可访问名称 + 焦点可见
 out.a11y = await ev(`(function(){

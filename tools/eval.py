@@ -123,6 +123,8 @@ def main() -> int:
         check("E4-engine-version", "Edg/" in str(out.get("engine")), out.get("engine"))
         check("E5-cdp-domains", not out.get("domains_missing"),
               f"count={out.get('domains_count')} missing={out.get('domains_missing')}")
+        check("E11-cdp-protocol-endpoint", bool(out.get("protocol_ok")),
+              f"protocol_ok={out.get('protocol_ok')} domains={out.get('protocol_domains')}")
         a11y = out.get("a11y") or {}
         check("E6-a11y-accessible-names", a11y.get("missing") == [],
               f"total={a11y.get('total')} missing={a11y.get('missing')}")

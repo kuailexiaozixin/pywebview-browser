@@ -40,9 +40,21 @@ def _merge(base: dict, override: dict) -> dict:
 
 
 def load_data(path: str | os.PathLike) -> dict:
+    """载入数据；文件损坏/根节点非 dict/顶层集合损坏时回退默认值（幂等，不崩启动）。"""
     try:
         with open(path, encoding="utf-8") as f:
-            return _merge(copy.deepcopy(DEFAULTS), json.load(f))
+            raw = json.load(f)
+        if not isinstance(raw, dict):
+            return copy.deepcopy(DEFAULTS)
+        out = _merge(copy.deepcopy(DEFAULTS), raw)
+        if not isinstance(out.get("settings"), dict):
+            out["settings"] = copy.deepcopy(DEFAULTS["settings"])
+        if not isinstance(out.get("session"), dict):
+            out["session"] = copy.deepcopy(DEFAULTS["session"])
+        for k in ("bookmarks", "history", "downloads"):
+            if not isinstance(out.get(k), list):
+                out[k] = []
+        return out
     except (OSError, ValueError):
         return copy.deepcopy(DEFAULTS)
 

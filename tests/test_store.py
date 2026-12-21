@@ -39,6 +39,24 @@ def test_load_corrupt_file_falls_back_to_defaults(tmp_path):
     assert load_data(p) == DEFAULTS
 
 
+def test_load_non_dict_root_falls_back_to_defaults(tmp_path):
+    p = tmp_path / "data.json"
+    for bad in ("[1,2]", "null", "\"just a string\"", "42"):
+        p.write_text(bad, encoding="utf-8")
+        assert load_data(p) == DEFAULTS
+
+
+def test_load_malformed_coerced_to_defaults(tmp_path):
+    p = tmp_path / "data.json"
+    p.write_text(
+        '{"settings": "not a dict", "session": [1,2], "bookmarks": null,'
+        '"history": {"x": 1}, "downloads": 123}', encoding="utf-8")
+    data = load_data(p)
+    assert data["settings"] == DEFAULTS["settings"]
+    assert data["session"] == DEFAULTS["session"]
+    assert data["bookmarks"] == data["history"] == data["downloads"] == []
+
+
 def test_record_history_dedupes_consecutive(tmp_path):
     data = load_data(tmp_path / "data.json")
     record_history(data, "https://a.com", "A")
