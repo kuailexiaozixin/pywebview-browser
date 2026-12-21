@@ -206,11 +206,21 @@ _JS = """
     panelItems.innerHTML='';
     if(!rows.length){ const d=document.createElement('div'); d.className='pwb-item'; d.textContent='（空）'; panelItems.appendChild(d); }
     rows.forEach(r=>{
+      if(r.input){
+        const inp=document.createElement('input');
+        inp.id='pwb-filter'; inp.placeholder=r.input; inp.value=r.value||'';
+        inp.style.cssText='width:100%;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin-bottom:5px';
+        inp.oninput=()=>{ r.onInput && r.onInput(inp.value); };
+        inp.onclick=(ev)=>ev.stopPropagation();
+        panelItems.appendChild(inp);
+        return;
+      }
       const d=document.createElement('div'); d.className='pwb-item';
       d.textContent=r.label;
       if(r.sub){ const s=document.createElement('small'); s.textContent=r.sub; d.appendChild(s); }
       (r.buttons||[]).forEach(b=>{
         const btn=document.createElement('button'); btn.className='pwb-act'; btn.textContent=b.label;
+        const label=b.title||b.label; btn.title=label; btn.setAttribute('aria-label', label);
         btn.onclick=(ev)=>{ ev.stopPropagation(); b.fn && b.fn(); };
         d.appendChild(btn);
       });
@@ -258,9 +268,9 @@ _JS = """
       const pct=(x.total>0)?(' '+Math.floor(100*x.received/x.total)+'%'):'';
       const buttons=[];
       if(x.state==='in_progress'){
-        buttons.push({label:'⏸', fn:()=>api.download_action(x.path,'pause')});
-        buttons.push({label:'▶', fn:()=>api.download_action(x.path,'resume')});
-        buttons.push({label:'✕', fn:async()=>{ await api.download_action(x.path,'cancel'); openDownloadsPanel(); }});
+        buttons.push({label:'⏸', title:'暂停下载', fn:()=>api.download_action(x.path,'pause')});
+        buttons.push({label:'▶', title:'继续下载', fn:()=>api.download_action(x.path,'resume')});
+        buttons.push({label:'✕', title:'取消下载', fn:async()=>{ await api.download_action(x.path,'cancel'); openDownloadsPanel(); }});
       }
       return {label:baseName(x.path||x.uri), sub:(x.state||'')+pct+' · '+(x.uri||''), act:'open', value:x.path, buttons};
     }));
@@ -278,13 +288,18 @@ _JS = """
   async function openBookmarksPanel(){
     await refreshBookmarks();
     const rows=bookmarks.map(x=>({label:x.title, sub:x.url, value:x.url,
-      buttons:[{label:'🗑', fn:async()=>{ await api.remove_bookmark(x.url); openBookmarksPanel(); }}]}));
+      buttons:[{label:'🗑', title:'删除书签', fn:async()=>{ await api.remove_bookmark(x.url); openBookmarksPanel(); }}]}));
     openPanel('书签', rows, r=>api.navigate(r.value));
   }
+  let histQuery='';
   async function openHistoryPanel(){
-    const l=await api.get_history()||[];
-    const rows=[{label:'🗑 清除全部历史', act:'clear'}].concat(l.map(x=>({label:x.title, sub:x.url, value:x.url})));
-    openPanel('历史记录', rows, r=>{ if(r.act==='clear'){ api.clear_history(); openHistoryPanel(); } else api.navigate(r.value); });
+    const l=await api.get_history(100, histQuery)||[];
+    const rows=[
+      {input:'搜索历史（按标题 / 网址筛选）', value:histQuery, onInput:(q)=>{ histQuery=q; openHistoryPanel(); setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0); }},
+      {label:'🗑 清除全部历史', act:'clear'},
+    ].concat(l.map(x=>({label:x.title, sub:x.url, value:x.url, ts:x.ts,
+      buttons:[{label:'🗑', title:'删除此条历史', fn:async()=>{ await api.remove_history(x.url, x.ts); openHistoryPanel(); }}]})));
+    openPanel('历史记录', rows, r=>{ if(r.act==='clear'){ api.clear_history(); histQuery=''; openHistoryPanel(); } else api.navigate(r.value); });
   }
 
   function setZoom(z){

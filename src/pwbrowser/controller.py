@@ -23,6 +23,7 @@ class Controller:
         self.audio = False
         self.zoom = 1.0
         self._ext_objs: dict = {}
+        self._last_hist_url = None
         self.tabs = TabManager.from_state(self.data.get("session") or {"tabs": [], "index": 0})
         self._closed: list = []
         self._canon_newtab()
@@ -168,8 +169,18 @@ class Controller:
     def get_bookmarks(self) -> list:
         return self.data["bookmarks"]
 
-    def get_history(self, limit: int = 100) -> list:
-        return list(reversed(self.data["history"][-limit:]))
+    def get_history(self, limit: int = 100, query: str = "") -> list:
+        items = self.data["history"]
+        q = (query or "").strip().lower()
+        if q:
+            items = [h for h in items if q in (h.get("title") or "").lower() or q in (h.get("url") or "").lower()]
+        return list(reversed(items[-limit:]))
+
+    def remove_history(self, url: str, ts=None) -> bool:
+        removed = store.remove_history(self.data, url, ts)
+        if removed:
+            self._persist()
+        return removed
 
     def clear_history(self) -> None:
         self.data["history"] = []

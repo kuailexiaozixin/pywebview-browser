@@ -358,3 +358,35 @@ def test_ext_toggle_enable_disable_native(tmp_path, monkeypatch):
     assert app_mod._ext_toggle(win, ctl, "demo", True) is True
     assert added and added[0].endswith("demo")
     assert app_mod._ext_toggle(win, ctl, "missing", True) is False
+
+
+def test_install_nav_hook_records_initial_page_once(tmp_path):
+    class Ev:
+        def __init__(self):
+            self.handlers = []
+
+        def __iadd__(self, f):
+            self.handlers.append(f)
+            return self
+
+    class Core:
+        def __init__(self):
+            self.HistoryChanged = Ev()
+            self.SourceChanged = Ev()
+            self.Source = "https://home.example/"
+            self.CanGoBack = False
+            self.CanGoForward = False
+
+    win = FakeWindow()
+    ctl = Controller(win, tmp_path / "data.json")
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl.tabs.active().url = "https://home.example/"  # 初始页与标签 URL 相同
+    core = Core()
+    app_mod._install_nav_hook(core, ctl)
+    core.SourceChanged.handlers[0](core, None)
+    assert [h["url"] for h in ctl.data["history"]] == ["https://home.example/"]
+    core.SourceChanged.handlers[0](core, None)  # 重复事件不重复记录
+    assert len(ctl.data["history"]) == 1
+    core.Source = "https://home.example/next"
+    core.SourceChanged.handlers[0](core, None)
+    assert [h["url"] for h in ctl.data["history"]] == ["https://home.example/", "https://home.example/next"]

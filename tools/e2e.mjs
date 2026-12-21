@@ -108,6 +108,23 @@ await fire(`document.getElementById('pwb-x').click()`);
 await fire(`document.querySelector('[data-act=hist]').click()`);
 check('history-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
 await shot('04-history-panel.png');
+
+// 4b) 历史搜索过滤 + 单条删除
+const setFilter = async q => {
+  await fire(`(function(){var f=document.getElementById('pwb-filter'); if(!f) return 0; f.value=${JSON.stringify(q)}; f.dispatchEvent(new Event('input',{bubbles:true})); return 1;})()`);
+  await sleep(700);
+};
+await setFilter('zzz-no-such');
+const emptyRows = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
+check('history-search-empty', emptyRows === 1, `rows=${emptyRows}`);
+await setFilter('localhost');
+const allRows = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
+check('history-search-match', allRows >= 2, `rows=${allRows}`);
+await shot('24-history-search.png');
+await fire(`(function(){var b=document.querySelectorAll('#pwb-items .pwb-item .pwb-act'); if(b.length){b[0].click(); return 1;} return 0;})()`);
+await sleep(700);
+const afterDel = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
+check('history-single-delete', afterDel === allRows - 1, `rows=${allRows}->${afterDel}`);
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 5) 扩展面板
@@ -287,6 +304,12 @@ check('window-open-tab-added', stW.tabs.length === before2 + 1, `tabs=${before2}
 // 13) 本地新标签页（pwb://newtab → 127.0.0.1 本地服务）
 await fire(`window.pywebview.api.navigate('pwb://newtab')`);
 check('newtab-page', await waitFor(`location.href.includes('/newtab') && !!document.getElementById('q') && (${READY})`, 15000));
+let recentOk = false;
+for (let i = 0; i < 20 && !recentOk; i++) {
+  try { if (await evalJs(`document.querySelectorAll('#recent a').length>=1`, false)) recentOk = true; } catch (_) {}
+  if (!recentOk) await sleep(300);
+}
+check('ntp-recent-history', recentOk);
 await sleep(600);
 await shot('19-new-tab.png');
 

@@ -192,3 +192,9 @@
 27. 扩展对象（`Task.Result` 的 `CoreWebView2BrowserExtension`）须在 **UI 线程**读取并缓存；
     `EnableAsync(bool)` 为异步任务（发起即可），停用状态需自持久化（下次启动跳过加载），
     重新启用走 `Profile.AddBrowserExtensionAsync(dir)`。
+
+
+## 十三、持续审查记录（历史记录与 NTP）
+28. `SourceChanged/HistoryChanged` 钩子记录历史时不能只判 `url != tab.url`（首次加载 URL 与标签初始值相同会漏记）；
+    应以“首次或 URL 变化 + 连续去重”为准（用 `_last_hist_url` 去重），起始页与隐私模式跳过。
+29. NTP 最近访问用 `api.get_history(8)` 并过滤 `/newtab` 自身，避免把本地起始页写入最近列表。

@@ -23,12 +23,16 @@ HTML = """<!doctype html>
   #links a{background:#fff;border:1px solid #e3e9f0;border-radius:10px;padding:8px 14px;color:#1c2430;
            text-decoration:none;font-size:13px;box-shadow:0 2px 8px rgba(30,50,80,.06)}
   #links a:hover{border-color:#2f6fd0;color:#2f6fd0}
+  #recent{display:flex;flex-wrap:wrap;gap:8px;max-width:min(680px,86vw);justify-content:center}
+  #recent a{color:#3a4a5c;text-decoration:none;font-size:12px;background:#eef2f7;border-radius:8px;padding:4px 10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #recent a:hover{color:#2f6fd0}
   small{color:#5a6b7f}
 </style>
 <body>
   <h1>PyWebView Browser</h1>
   <form id="f"><input id="q" placeholder="搜索网页或输入网址" autocomplete="off"><button>搜索</button></form>
   <div id="links"></div>
+  <div id="recent"></div>
   <small>本地新标签页 · 离线可用</small>
 <script>
 (function(){
@@ -52,6 +56,15 @@ HTML = """<!doctype html>
         el.href = '#';
         el.onclick = function(ev){ ev.preventDefault(); a.navigate(b.url); };
         box.appendChild(el);
+      });
+    }).catch(function(){});
+    a.get_history(8).then(function(list){
+      var rec = document.getElementById('recent'); rec.innerHTML = '';
+      (list || []).forEach(function(h){
+        if(!h || !h.url || h.url.indexOf('/newtab') >= 0) return;
+        var el = document.createElement('a'); el.textContent = h.title || h.url; el.title = h.url; el.href = '#';
+        el.onclick = function(ev){ ev.preventDefault(); a.navigate(h.url); };
+        rec.appendChild(el);
       });
     }).catch(function(){});
     if(!window.__ntp_focus){ window.__ntp_focus = true; try{ document.getElementById('q').focus(); }catch(e){} }

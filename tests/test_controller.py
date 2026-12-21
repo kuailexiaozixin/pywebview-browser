@@ -386,3 +386,25 @@ def test_set_extension_enabled_persists_and_dispatches(ctl, tmp_path):
     ctl.set_extension_enabled("../demo", False)
     ctl.set_extension_enabled("nope", False)
     assert got == [("demo", False), ("demo", True)]
+
+
+def test_get_history_query_filter(ctl):
+    ctl.navigate("https://alpha.example")
+    ctl.navigate("https://beta.example")
+    ctl.set_title("Beta 页面")
+    assert [h["url"] for h in ctl.get_history()] == ["https://beta.example", "https://alpha.example"]
+    assert [h["url"] for h in ctl.get_history(query="BETA")] == ["https://beta.example"]
+    assert [h["url"] for h in ctl.get_history(query="alpha")] == ["https://alpha.example"]
+    assert [h["url"] for h in ctl.get_history(1)] == ["https://beta.example"]
+    assert ctl.get_history(query="zzz") == []
+
+
+def test_remove_history_persists(ctl, tmp_path):
+    ctl.navigate("https://a.com")
+    assert len(ctl.data["history"]) == 1
+    ts = ctl.data["history"][0]["ts"]
+    assert ctl.remove_history("https://a.com", ts) is True
+    assert ctl.data["history"] == []
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.data["history"] == []
+    assert ctl.remove_history("https://a.com", ts) is False

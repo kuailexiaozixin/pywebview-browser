@@ -236,3 +236,18 @@
 - 测试：`test_controller.py`（remove_bookmark、set_extension_enabled 持久化/分派/非法 id）、
   `test_app.py`（start_extensions 跳过停用项、_ext_toggle 原生 EnableAsync 与重启用路径）；
   e2e `bookmark-removed` / `extension-disabled` / `extension-reenabled` + `23-extension-toggle.png`。
+
+
+## 32. 历史搜索/单删 + 新标签页最近访问 + 首次加载入历史
+- **历史面板搜索**：面板顶部输入框实时过滤（`api.get_history(limit, query)`，按标题/URL 不区分大小写）；
+  输入时保持焦点与光标。
+- **单条删除**：每条历史 🗑 按钮 → `api.remove_history(url, ts)`（`store.remove_history` 按 (url,ts) 精确删除，
+  持久化）；“清除全部历史”保留。
+- **首次加载记历史**：修复初始页（URL 与标签初始 URL 相同）不写历史的问题 — 导航钩子改为
+  “首次或 URL 变化即记录、连续重复去重、起始页/隐私模式跳过”。
+- **NTP 最近访问**：本地新标签页增加 `#recent` 区（`api.get_history(8)` 过滤掉 NTP 自身，点击导航）。
+- **可访问性**：面板行内按钮（下载暂停/继续/取消、删除书签/历史、扩展启停）统一带 `title` 与 `aria-label`。
+- 测试：`test_store.py::test_remove_history_single_and_by_url`、`test_controller.py::test_get_history_query_filter`/
+  `test_remove_history_persists`、`test_startpage.py::test_html_has_recent_history_section`、
+  `test_app.py::test_install_nav_hook_records_initial_page_once`；
+  e2e `history-search-empty`/`history-search-match`/`history-single-delete`/`ntp-recent-history` + `24-history-search.png`。

@@ -41,6 +41,21 @@
       "detail": ""
     },
     {
+      "name": "history-search-empty",
+      "ok": true,
+      "detail": "rows=1"
+    },
+    {
+      "name": "history-search-match",
+      "ok": true,
+      "detail": "rows=2"
+    },
+    {
+      "name": "history-single-delete",
+      "ok": true,
+      "detail": "rows=2->1"
+    },
+    {
       "name": "extensions-panel",
       "ok": true,
       "detail": ""
@@ -202,6 +217,11 @@
     },
     {
       "name": "newtab-page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ntp-recent-history",
       "ok": true,
       "detail": ""
     }

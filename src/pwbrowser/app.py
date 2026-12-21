@@ -386,8 +386,12 @@ def _install_nav_hook(core, ctl: Controller) -> None:
                 tab.url = url
                 ctl.favicon = ""
                 ctl.audio = False
-                if not ctl.data["settings"].get("private") and ctl.start_url and url != ctl.start_url:
-                    store.record_history(ctl.data, url, tab.title or "")
+            # 首次加载与每次真实跳转都记历史（连续重复由 record_history 去重；起始页/隐私模式跳过）
+            if (tab and url and ctl.start_url and url != ctl.start_url
+                    and not ctl.data["settings"].get("private")
+                    and url != getattr(ctl, "_last_hist_url", None)):
+                store.record_history(ctl.data, url, tab.title or "")
+                ctl._last_hist_url = url
             ctl._persist()
         except Exception:
             pass

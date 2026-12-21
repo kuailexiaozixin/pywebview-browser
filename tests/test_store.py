@@ -98,3 +98,18 @@ def test_download_progress_fields(tmp_path):
     assert update_download_progress(data, "C:/dl/b.zip", 55, 100) is True
     assert data["downloads"][0]["received"] == 55
     assert update_download_progress(data, "C:/dl/none.zip", 1, 2) is False
+
+
+def test_remove_history_single_and_by_url(tmp_path):
+    from pwbrowser.store import record_history, remove_history
+
+    data = load_data(tmp_path / "data.json")
+    record_history(data, "https://a.com", "A")
+    record_history(data, "https://b.com", "B")
+    record_history(data, "https://a.com", "A")
+    a_ts = [h["ts"] for h in data["history"] if h["url"] == "https://a.com"]
+    assert remove_history(data, "https://a.com", a_ts[0]) is True
+    assert len([h for h in data["history"] if h["url"] == "https://a.com"]) == 1
+    assert remove_history(data, "https://a.com") is True
+    assert [h["url"] for h in data["history"]] == ["https://b.com"]
+    assert remove_history(data, "https://none.com") is False

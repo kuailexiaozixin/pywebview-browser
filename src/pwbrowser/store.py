@@ -133,3 +133,14 @@ def remove_bookmark(data: dict, url: str) -> bool:
             del marks[i]
             return True
     return False
+
+
+def remove_history(data: dict, url: str, ts=None) -> bool:
+    """按 (url, ts) 删除单条历史；ts 为 None 时删除该 url 的全部记录。"""
+    hist = data.get("history", [])
+    before = len(hist)
+    if ts is None:
+        hist[:] = [h for h in hist if h.get("url") != url]
+    else:
+        hist[:] = [h for h in hist if not (h.get("url") == url and h.get("ts") == ts)]
+    return len(hist) != before
