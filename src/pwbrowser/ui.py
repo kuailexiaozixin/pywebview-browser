@@ -6,53 +6,72 @@ pywebview 无原生标签条（见技能审计），故 UI 完全由注入 JS �
 """
 _CSS = """
 <style>
-#pwb{position:fixed;top:0;left:0;right:0;z-index:2147483646;font:13px/1.4 system-ui,sans-serif;
---bg:#fff;--fg:#222;--mut:#888;--line:#ddd;--hi:#4a90d9;background:var(--bg);color:var(--fg);
-box-shadow:0 1px 4px rgba(0,0,0,.15)}
-#pwb.dark{--bg:#1e1e1e;--fg:#eaeaea;--mut:#999;--line:#444;--hi:#7bb4e0}
-#pwb-tabs{display:flex;align-items:center;gap:2px;padding:4px 6px 0;overflow-x:auto}
-#pwb-tab{display:inline-flex;align-items:center;gap:6px;max-width:200px;padding:5px 10px;
-border:1px solid transparent;border-bottom:none;border-radius:8px 8px 0 0;cursor:default;white-space:nowrap}
-#pwb-tab.on{background:var(--fg);color:var(--bg);border-color:var(--line)}
+#pwb{position:fixed;top:0;left:0;right:0;z-index:2147483646;font:13px/1.4 "Segoe UI",system-ui,sans-serif;
+--chrome:#f3f3f3;--surface:#ffffff;--fg:#1b1b1b;--mut:#616161;--line:#e0e0e0;--hi:#0f6cbd;--tabhover:#e8e8e8;
+background:var(--chrome);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+#pwb.dark{--chrome:#202020;--surface:#2b2b2b;--fg:#f3f3f3;--mut:#a0a0a0;--line:#3d3d3d;--hi:#4da3ff;--tabhover:#333333}
+#pwb-tabs{display:flex;align-items:center;gap:2px;padding:6px 8px 0;overflow-x:auto}
+#pwb-tab{display:inline-flex;align-items:center;gap:6px;max-width:200px;padding:6px 10px;border-radius:8px 8px 0 0;
+cursor:default;white-space:nowrap;flex:none}
+#pwb-tab:hover{background:var(--tabhover)}
+#pwb-tab.on{background:var(--surface);box-shadow:0 -1px 2px rgba(0,0,0,.07);color:var(--fg)}
 #pwb-tab span{overflow:hidden;text-overflow:ellipsis}
-#pwb-tab b{cursor:pointer;font-weight:400}
+#pwb-tab b{cursor:pointer;font-weight:400;opacity:.7;padding:0 2px;border-radius:4px}
+#pwb-tab b:hover{background:rgba(0,0,0,.1);opacity:1}
 #pwb-tab img{width:14px;height:14px;border-radius:2px;flex:none}
-.pwb-g{font-style:normal;font-size:11px;padding:0 5px;border-radius:8px;color:#fff;margin-right:4px}
-#pwb-new{border:none;background:none;color:var(--mut);cursor:pointer;font-size:15px;padding:0 6px}
-#pwb-bar{display:flex;align-items:center;gap:4px;padding:6px}
-#pwb-bar button{border:none;background:none;color:var(--fg);cursor:pointer;font-size:15px;padding:3px 7px;border-radius:4px}
-#pwb-bar button:disabled{color:var(--mut);cursor:default}
-#pwb-addr{flex:1;border:1px solid var(--line);border-radius:14px;padding:5px 12px;font-size:13px;background:var(--bg);color:var(--fg)}
-#pwb-priv{display:none;font-size:11px;padding:1px 6px;border-radius:8px;background:#5c2d91;color:#fff}
-#pwb-fav{display:none;gap:6px;padding:3px 8px;border-top:1px solid var(--line);overflow-x:auto;white-space:nowrap}
-#pwb-fav b{font-weight:500;cursor:pointer;padding:2px 9px;border-radius:10px;background:var(--line);font-size:12px}
-#pwb-fav b:hover{background:var(--hi);color:#fff}
-#pwb-find{display:none;align-items:center;gap:6px;padding:4px 10px;border-top:1px solid var(--line)}
+.pwb-g{font-style:normal;font-size:10px;padding:1px 5px;border-radius:8px;color:#fff;margin-right:2px}
+#pwb-new{width:28px;height:28px;border:none;background:none;color:var(--fg);cursor:pointer;font-size:16px;border-radius:6px;flex:none}
+#pwb-new:hover{background:var(--tabhover)}
+#pwb-bar{display:flex;align-items:center;gap:2px;padding:6px 8px}
+#pwb-bar>button{width:32px;height:32px;border:none;background:none;color:var(--fg);cursor:pointer;border-radius:6px;
+display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}
+#pwb-bar>button:hover:not(:disabled){background:var(--tabhover)}
+#pwb-bar>button:disabled{opacity:.35;cursor:default}
+#pwb-omni{flex:1;display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);
+border-radius:999px;padding:3px 8px 3px 12px;min-height:32px;box-sizing:border-box;min-width:0}
+#pwb-omni:focus-within{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
+#pwb-omni-ic{display:inline-flex;color:var(--mut);align-items:center}
+#pwb-addr{flex:1;border:none;outline:none;background:transparent;color:var(--fg);font-size:13px;padding:3px 0;min-width:0}
+#pwb-star{border:none;background:none;cursor:pointer;display:inline-flex;align-items:center;color:var(--mut);padding:3px;border-radius:50%;flex:none}
+#pwb-star:hover{background:var(--tabhover);color:var(--fg)}
+#pwb-star.on{color:var(--hi)}
+#pwb-star.on svg{fill:currentColor}
+#pwb-priv{display:none;font-size:11px;padding:1px 6px;border-radius:8px;background:#5c2d91;color:#fff;flex:none}
+#pwb-fav{display:none;gap:4px;padding:3px 8px;border-top:1px solid var(--line);overflow-x:auto;white-space:nowrap;background:var(--surface)}
+#pwb-fav b{font-weight:400;cursor:pointer;padding:3px 9px;border-radius:6px;font-size:12px;flex:none}
+#pwb-fav b:hover{background:var(--tabhover)}
+#pwb-find{position:absolute;right:12px;top:100%;margin-top:6px;display:none;align-items:center;gap:6px;background:var(--surface);
+border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px 8px;z-index:7}
 #pwb-find.on{display:flex}
-#pwb-findq{flex:1;max-width:280px;border:1px solid var(--line);border-radius:10px;padding:3px 9px;font-size:13px;background:var(--bg);color:var(--fg)}
-#pwb-menu{position:absolute;top:100%;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);
-padding:8px;display:none;max-height:70vh;overflow:auto}
+#pwb-findq{width:240px;border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px;background:var(--surface);color:var(--fg);outline:none}
+#pwb-findq:focus{border-color:var(--hi)}
+#pwb-menu{position:absolute;top:100%;right:8px;margin-top:4px;width:296px;background:var(--surface);border:1px solid var(--line);
+border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;display:none;max-height:78vh;overflow:auto;z-index:8}
 #pwb-menu.on{display:block}
-#pwb-menu a,#pwb-menu label{display:block;padding:4px 8px;color:var(--fg);cursor:pointer}
-#pwb-menu a:hover{background:var(--line)}
-#pwb-menu hr{border:none;border-top:1px solid var(--line);margin:6px 0}
-#pwb-panel{position:absolute;top:100%;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);
-padding:8px;max-height:70vh;overflow:auto;display:none}
-.pwb-item{padding:5px 8px;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pwb-item:hover{background:var(--line)}
+#pwb-menu a,#pwb-menu label{display:block;padding:7px 10px;color:var(--fg);cursor:pointer;border-radius:6px;font-size:13px}
+#pwb-menu a:hover{background:var(--tabhover)}
+#pwb-menu label input{accent-color:var(--hi)}
+#pwb-menu hr{border:none;border-top:1px solid var(--line);margin:5px 0}
+#pwb-panel{position:absolute;top:100%;left:8px;right:8px;margin-top:4px;background:var(--surface);border:1px solid var(--line);
+border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:10px;max-height:72vh;overflow:auto;display:none;z-index:8}
+.pwb-item{padding:6px 8px;border-radius:6px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pwb-item:hover{background:var(--tabhover)}
 .pwb-item small{color:var(--mut);margin-left:8px}
-.pwb-act{margin-left:6px;border:1px solid var(--line);background:none;color:var(--fg);border-radius:6px;cursor:pointer;font-size:12px;padding:0 6px}
-#pwb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-weight:600}
-#pwb-x{cursor:pointer;padding:0 6px;font-weight:400}
-#pwb-ctx{position:fixed;z-index:2147483647;background:var(--bg);color:var(--fg);border:1px solid var(--line);
-border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);padding:4px;display:none;min-width:180px}
-#pwb-ctx div{padding:5px 10px;border-radius:5px;cursor:pointer;white-space:nowrap}
-#pwb-ctx div:hover{background:var(--line)}
-#pwb-hover{position:fixed;z-index:2147483647;background:var(--bg);color:var(--fg);border:1px solid var(--line);
-border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.25);padding:7px 10px;display:none;max-width:420px;
-font:12px system-ui;pointer-events:none}
+.pwb-act{margin-left:6px;border:1px solid var(--line);background:none;color:var(--fg);border-radius:6px;cursor:pointer;font-size:12px;padding:1px 6px}
+.pwb-act:hover{border-color:var(--hi);color:var(--hi)}
+#pwb-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600;padding:0 4px}
+#pwb-x{cursor:pointer;padding:0 6px;font-weight:400;border-radius:4px}
+#pwb-x:hover{background:var(--tabhover)}
+#pwb-ctx{position:fixed;z-index:2147483647;background:var(--surface);color:var(--fg);border:1px solid var(--line);
+border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:4px;display:none;min-width:184px}
+#pwb-ctx div{padding:6px 10px;border-radius:5px;cursor:pointer;white-space:nowrap;font-size:13px}
+#pwb-ctx div:hover{background:var(--tabhover)}
+#pwb-hover{position:fixed;z-index:2147483647;background:var(--surface);color:var(--fg);border:1px solid var(--line);
+border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.22);padding:8px 10px;display:none;max-width:420px;
+font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-hover b{display:block;margin-bottom:2px}
 #pwb-hover small{color:var(--mut);word-break:break-all}
+#pwb-addr::placeholder,#pwb-findq::placeholder{color:var(--mut)}
 </style>
 """
 
@@ -60,16 +79,20 @@ _HTML = """
 <div id="pwb">
   <div id="pwb-tabs"></div>
   <div id="pwb-bar">
-    <button data-act="back" title="后退 (Alt+←)">←</button>
-    <button data-act="fwd" title="前进 (Alt+→)">→</button>
-    <button data-act="reload" title="刷新 (F5)">⟳</button>
-    <button data-act="home" title="主页">⌂</button>
+    <button data-act="back" title="后退 (Alt+←)" aria-label="后退"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button data-act="fwd" title="前进 (Alt+→)" aria-label="前进"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
+    <button data-act="reload" title="刷新 (F5)" aria-label="刷新"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+    <button data-act="home" title="主页" aria-label="主页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></button>
     <span id="pwb-priv" title="隐私模式：不记录历史">🕶 隐私</span>
-    <input id="pwb-addr" data-act="addr" spellcheck="false">
-    <button data-act="menu" title="菜单">☰</button>
+    <div id="pwb-omni">
+      <span id="pwb-omni-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+      <input id="pwb-addr" data-act="addr" spellcheck="false" placeholder="搜索或输入网址">
+      <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
+    </div>
+    <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   </div>
   <div id="pwb-fav"></div>
-  <div id="pwb-find"><input id="pwb-findq" placeholder="页内查找（Enter 下一个 / Shift+Enter 上一个 / Esc 关闭）"></div>
+  <div id="pwb-find"><input id="pwb-findq" placeholder="在页面中查找（Enter 下一个 / Shift+Enter 上一个 / Esc 关闭）"></div>
   <div id="pwb-menu">
     <a data-act="bm">☆ 书签</a>
     <a data-act="hist">⏱ 历史</a>
@@ -90,7 +113,7 @@ _HTML = """
     <hr>
     <label><input type="checkbox" data-act="dark"> 深色模式</label>
     <label><input type="checkbox" id="pwb-favtoggle"> 显示收藏夹栏 (Ctrl+Shift+B)</label>
-    <label>主页 <input type="text" id="pwb-home" style="width:130%"></label>
+    <label>主页 <input type="text" id="pwb-home" style="width:70%"></label>
     <label>搜索 <select id="pwb-engine"></select></label>
   </div>
   <div id="pwb-panel">
@@ -197,6 +220,8 @@ _JS = """
     $('[data-act=back]').disabled=!state.can_back;
     $('[data-act=fwd]').disabled=!state.can_forward;
     $('#pwb-priv').style.display=state.private?'inline-block':'none';
+    const star=$('#pwb-star');
+    if(star){ const on=bookmarks.some(b=>b.url===state.url); star.classList.toggle('on',on); star.title=on?'取消收藏 (Ctrl+D)':'收藏此页 (Ctrl+D)'; }
     const ft=$('#pwb-favtoggle'); if(ft) ft.checked=favOn();
     renderFav();
     syncPad();
@@ -229,6 +254,7 @@ _JS = """
       const d=document.createElement('div'); d.className='pwb-item';
       d.textContent=r.label;
       if(r.sub){ const s=document.createElement('small'); s.textContent=r.sub; d.appendChild(s); }
+      if(r.bar!=null){ const pr=document.createElement('progress'); pr.max=1; pr.value=r.bar; pr.style.cssText='width:90px;margin-left:8px;vertical-align:middle'; d.appendChild(pr); }
       (r.buttons||[]).forEach(b=>{
         const btn=document.createElement('button'); btn.className='pwb-act'; btn.textContent=b.label;
         const label=b.title||b.label; btn.title=label; btn.setAttribute('aria-label', label);
@@ -292,7 +318,7 @@ _JS = """
         buttons.push({label:'▶', title:'继续下载', fn:()=>api.download_action(x.path,'resume')});
         buttons.push({label:'✕', title:'取消下载', fn:async()=>{ await api.download_action(x.path,'cancel'); openDownloadsPanel(); }});
       }
-      return {label:baseName(x.path||x.uri), sub:(x.state||'')+pct+' · '+(x.uri||''), act:'open', value:x.path, buttons};
+      return {label:baseName(x.path||x.uri), sub:(x.state||'')+pct+' · '+(x.uri||''), act:'open', value:x.path, buttons, bar:(x.total>0)?Math.min(1,(x.received||0)/x.total):null};
     }));
   }
   async function openDownloadsPanel(){
@@ -371,6 +397,7 @@ _JS = """
     const b=e.target.closest('[data-act]'); if(!b) return;
     const a=b.dataset.act;
     if(a==='addr'){b.focus();b.select();return;}
+    if(a==='star'){await api.toggle_bookmark(); await refreshBookmarks(); render(); return;}
     if(a==='back')return api.go_back();
     if(a==='fwd')return api.go_forward();
     if(a==='reload')return api.reload();
@@ -484,8 +511,12 @@ _JS = """
     try{
       if(!api||document.hidden) return;
       const st=await api.get_state();
-      if(st&&(st.url!==state.url||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio)){
-        state=Object.assign(state,st); render();
+      if(st){
+        const urlChanged=st.url!==state.url;
+        if(urlChanged||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio){
+          state=Object.assign(state,st); render();
+          if(urlChanged) refreshBookmarks();
+        }
       }
     }catch(e){}
   },800);

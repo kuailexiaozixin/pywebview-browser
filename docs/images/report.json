@@ -148,7 +148,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=16691"
+      "detail": "size=21075"
     },
     {
       "name": "extensions-manager",
@@ -264,6 +264,16 @@
       "name": "ntp-recent-history",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "star-bookmark-toggle",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
+      "name": "star-bookmark-untoggle",
+      "ok": true,
+      "detail": "count=1"
     }
   ],
   "failed": 0

@@ -286,3 +286,14 @@
   查找栏 Enter/Shift+Enter）。e2e `shortcuts-panel` + `27-shortcuts.png`。
 - 下载面板：存在已结束条目时显示“🧹 清除已结束记录” → `api.clear_finished_downloads()`
   （`store.clear_finished_downloads` 仅保留 in_progress）；测试 `test_store.py::test_clear_finished_downloads`。
+
+
+## 37. Edge 风格界面改版 + 地址栏星标收藏
+- 视觉：浅/深两套 Edge Fluent 配色（`--chrome/#f3f3f3`、`--hi/#0f6cbd`）；工具栏 SVG 图标
+  （后退/前进/刷新/主页）；胶囊形地址栏内置锁图标与 ☆ 星标；“⋯”三点菜单；圆角活动标签；
+  查找栏改为右上浮动卡片；菜单/面板/右键/悬停统一浮层卡片；新标签页搜索胶囊 + 快捷磁贴。
+- 星标：`[data-act=star]` 点击 → `api.toggle_bookmark()` + 刷新书签；已收藏时高亮（`.on`）并
+  同步收藏夹栏；URL 变化时自动刷新书签状态。下载面板进行中条目显示原生 `<progress>` 进度条。
+- 测试：52+ 项既有 e2e 在改版后全部通过；新增 `star-bookmark-toggle`（count=2 且星标高亮）/
+  `star-bookmark-untoggle`（count=1） + `28-star-bookmarked.png`。
+- 参考：`docs/edge-parity.md`（edge-developer 研读结论 + 功能对齐矩阵）。

@@ -354,4 +354,16 @@ check('ntp-recent-history', recentOk);
 await sleep(600);
 await shot('19-new-tab.png');
 
+// 13.1) 地址栏星标收藏切换（Edge 风格）
+await fire(`document.querySelector('[data-act=star]').click()`);
+await sleep(800);
+let bst = await apiCall('window.pywebview.api.get_bookmarks()');
+const starOn = await evalJs(`document.querySelector('[data-act=star]').classList.contains('on')`, false);
+check('star-bookmark-toggle', bst.some(b => b.url.includes('/newtab')) && starOn, `count=${bst.length}`);
+await shot('28-star-bookmarked.png');
+await fire(`document.querySelector('[data-act=star]').click()`);
+await sleep(800);
+bst = await apiCall('window.pywebview.api.get_bookmarks()');
+check('star-bookmark-untoggle', !bst.some(b => b.url.includes('/newtab')), `count=${bst.length}`);
+
 finish();

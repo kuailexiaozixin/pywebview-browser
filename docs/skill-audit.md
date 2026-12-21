@@ -214,3 +214,12 @@
     其余用 class，避免历史搜索与编辑表单冲突。
 34. e2e 选择器避免“第一个按钮”式脆弱定位（新增 ✎ 后第一个 `.pwb-act` 变了）；按 `title`/`aria-label`
     精确选择，功能按钮的可访问性属性同时服务于自动化。
+
+
+## 十六、edge-developer 研读要点（需求 10）
+35. `concepts/browser-features.md`：WebView2 只含引擎，Edge 外壳（地址栏/标签/收藏夹/历史/下载/扩展商店/
+    翻译/账户等）均需宿主自建；`edge://` 内部 URL 在 WebView2 中被屏蔽 → 内部页须自建（本项目本地 NTP + 面板）。
+36. `how-to/context-menus.md`：原生 `ContextMenuRequested` 可改默认菜单或完全自建；本项目在注入层用
+    `contextmenu` 捕获实现自绘菜单，原生 API 可作为后续“混合菜单”备选。
+37. `concepts/performance.md`：Evergreen 运行时、初始 UI 不经重型 WebView 页面、合理 UDF、避免多余
+    WebView2 实例、共享环境 —— 本项目起始内联 HTML → 本地 NTP、UDF=data/EBWebView、分屏才按需建第二实例。

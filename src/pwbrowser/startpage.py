@@ -11,18 +11,20 @@ HTML = """<!doctype html>
 <style>
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;font:15px/1.6 system-ui,"Segoe UI",sans-serif;color:#1c2430;
-       background:linear-gradient(135deg,#eef4ff 0%,#f7fbff 45%,#fff6ec 100%);
+       background:linear-gradient(160deg,#eef3fb 0%,#f7f9fc 50%,#f3f2f1 100%);
        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
-  h1{font-size:30px;margin:0;font-weight:600;letter-spacing:.5px}
+  h1{font-size:24px;margin:0;font-weight:600;letter-spacing:.3px;color:#1b1b1b}
   form{display:flex;gap:8px;width:min(560px,86vw)}
-  input{flex:1;padding:12px 18px;border-radius:22px;border:1px solid #d7e0ea;font-size:15px;
-        outline:none;box-shadow:0 4px 14px rgba(30,50,80,.08)}
-  input:focus{border-color:#2f6fd0}
-  button{padding:0 22px;border-radius:22px;border:none;background:#2f6fd0;color:#fff;font-size:14px;cursor:pointer}
-  #links{display:flex;flex-wrap:wrap;gap:10px;max-width:min(680px,86vw);justify-content:center}
-  #links a{background:#fff;border:1px solid #e3e9f0;border-radius:10px;padding:8px 14px;color:#1c2430;
-           text-decoration:none;font-size:13px;box-shadow:0 2px 8px rgba(30,50,80,.06)}
-  #links a:hover{border-color:#2f6fd0;color:#2f6fd0}
+  input{flex:1;padding:12px 20px;border-radius:999px;border:1px solid #d5dde6;font-size:15px;
+        outline:none;box-shadow:0 4px 16px rgba(30,50,80,.09);background:#fff}
+  input:focus{border-color:#0f6cbd;box-shadow:0 4px 16px rgba(15,108,189,.16)}
+  button{padding:0 22px;border-radius:999px;border:none;background:#0f6cbd;color:#fff;font-size:14px;cursor:pointer}
+  button:hover{background:#0c5da4}
+  #links{display:flex;flex-wrap:wrap;gap:12px;max-width:min(660px,86vw);justify-content:center}
+  #links a{background:#fff;border:1px solid #e3e9f0;border-radius:12px;padding:12px 16px;color:#1c2430;
+           text-decoration:none;font-size:12px;box-shadow:0 2px 10px rgba(30,50,80,.07);min-width:104px;
+           text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #links a:hover{border-color:#0f6cbd;color:#0f6cbd;box-shadow:0 4px 14px rgba(15,108,189,.15)}
   #recent{display:flex;flex-wrap:wrap;gap:8px;max-width:min(680px,86vw);justify-content:center}
   #recent a{color:#3a4a5c;text-decoration:none;font-size:12px;background:#eef2f7;border-radius:8px;padding:4px 10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #recent a:hover{color:#2f6fd0}

@@ -33,7 +33,7 @@ python main.py
 | 标签图标/静音标记 | `GetFaviconAsync` 显示 favicon；`IsDocumentPlayingAudio` 显示 🔊 | — |
 | 新标签打开链接 | `target=_blank`、Ctrl+点击、`window.open` 在应用内新标签打开（不逃逸系统浏览器） | Ctrl+点击 |
 | 重开关闭的标签页 | 关闭标签记入 LIFO 栈（上限 20），一键恢复 URL 与标题 | `Ctrl+Shift+T` / 菜单 |
-| 地址栏 + 搜索回退 | 非 URL 走默认引擎；拒绝 `javascript:`/`data:`/`vbscript:` | `Ctrl+L` |
+| 地址栏 + 搜索回退 + 星标 | Edge 风格胶囊地址栏（锁图标 + 内联 ☆ 星标收藏）；非 URL 走默认引擎；拒绝 `javascript:`/`data:`/`vbscript:` | `Ctrl+L` |
 | 页内查找 | 注入查找栏，`window.find` 上/下一个 | `Ctrl+F` |
 | 缩放 | 原生 `WebView2.ZoomFactor`（50%–300%，本地记忆） | `Ctrl+ + / - / 0` |
 | 书签 / 历史 / 扩展 / 下载 面板 | 菜单 ☰ 面板：书签可编辑/删除/导入/导出(Netscape HTML)、历史可搜索/单删/清空、扩展可启用/停用/移除、下载可暂停/继续/取消/清除已结束 | 书签 `Ctrl+D` |
@@ -89,7 +89,7 @@ tools/          自动化验证：e2e.py（编排）+ e2e.mjs（CDP）+ site/ + 
 
 ```bash
 python -m pytest        # 122 用例（含书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航）
-python tools/e2e.py     # 53 项 CDP 端到端检查 + 27 张界面截图 → docs/images/
+python tools/e2e.py     # 55 项 CDP 端到端检查 + 28 张界面截图 → docs/images/
 ```
 
 ## 打包
@@ -110,6 +110,7 @@ build.cmd               # 等价于: python -m PyInstaller --clean --noconfirm b
 ## 参与贡献 / Contributing
 - 开发与提交规范见 [CONTRIBUTING.md](CONTRIBUTING.md)；变更历史见 [CHANGELOG.md](CHANGELOG.md)；
   安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+- Edge 对标矩阵与界面视觉对齐见 [docs/edge-parity.md](docs/edge-parity.md)；
 - 架构要点与踩坑记录见 [docs/architecture.md](docs/architecture.md)、
   [docs/skill-audit.md](docs/skill-audit.md)（pywebview / pyinstaller / browser-automation 三技能审计）。
 

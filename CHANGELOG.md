@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - History panel search filter + single-entry delete; local new-tab "recent" section;
   accessible action buttons (`title`/`aria-label`).
 - Bookmark import/export in Netscape Bookmark HTML (Edge/Chrome compatible).
+- Edge-style UI refresh (Fluent palette, SVG toolbar icons, pill address bar with lock/star,
+  three-dot menu, floating find bar, NTP tiles) and address-bar bookmark star.
 - Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
   shortcuts overview panel; clear finished downloads.
 
