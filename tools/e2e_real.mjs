@@ -1,0 +1,232 @@
+// 真实输入端到端：用 CDP Input.dispatchMouseEvent / dispatchKeyEvent / insertText
+// 对每个功能按钮做真实坐标点击、对每个手动操作做真实键盘模拟。
+// 用法: node tools/e2e_real.mjs <port> <pageUrl>
+const port = Number(process.argv[2]);
+const pageUrl = process.argv[3];
+const base = pageUrl.replace(/\/index\.html$/, "");
+
+const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+const page = list.find(t => t.type === 'page');
+if (!page) { console.log('no page'); process.exit(2); }
+const ws = new WebSocket(page.webSocketDebuggerUrl);
+await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+let id = 0; const pend = new Map();
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+const send = (method, params = {}, ms = 10000) => new Promise((res, rej) => {
+  const i = ++id;
+  const timer = setTimeout(() => { pend.delete(i); rej(new Error('CDP timeout: ' + method)); }, ms);
+  pend.set(i, m => { clearTimeout(timer); m.error ? rej(new Error(JSON.stringify(m.error))) : res(m.result); });
+  ws.send(JSON.stringify({ id: i, method, params }));
+});
+const ev = async (x, ap = false) => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: ap }); return r && r.result ? r.result.value : null; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const READY = `(function(){var a=window.pywebview&&window.pywebview.api;return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function'&&document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
+async function waitFor(expr, timeout = 8000, step = 30) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    try { if (await ev(expr, false) === true) return true; } catch (_) {}
+    await sleep(step);
+  }
+  return false;
+}
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
+const finish = () => {
+  const failed = results.filter(r => !r.ok).length;
+  console.log(`SUMMARY pass=${results.length - failed} fail=${failed}`);
+  try { ws.close(); } catch (_) {}
+  process.exit(failed ? 1 : 0);
+};
+setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 180000);
+
+// ---------- 真实输入原语 ----------
+async function rectOf(expr) {
+  return await ev(`(function(){var el=${expr}; if(!el) return null;
+    try{ el.scrollIntoView({block:'center', inline:'center'}); }catch(e){}
+    var r=el.getBoundingClientRect();
+    if(!r.width||!r.height) return null; return {x:r.left+r.width/2, y:r.top+r.height/2};})()`);
+}
+async function clickAt(p, button = 'left') {
+  const base = { x: p.x, y: p.y, button, clickCount: 1 };
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...base });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...base });
+}
+async function clickEl(sel, nth = 0) {
+  const p = await rectOf(`document.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
+  if (!p) throw new Error('element not found: ' + sel + ' #' + nth);
+  await clickAt(p);
+}
+async function clickText(baseSel, text) {
+  const p = await rectOf(`[...document.querySelectorAll(${JSON.stringify(baseSel)})].find(e=>e.textContent.includes(${JSON.stringify(text)}))`);
+  if (!p) throw new Error('text not found: ' + text);
+  await clickAt(p);
+}
+const VK = { Enter: 13, Escape: 27, Tab: 9, F5: 116, Backspace: 8 };
+function vkOf(k) { if (VK[k]) return VK[k]; if (/^[a-zA-Z]$/.test(k)) return k.toUpperCase().charCodeAt(0); if (/^[0-9]$/.test(k)) return k.charCodeAt(0); return 0; }
+function codeOf(k) { if (VK[k]) return k; if (/^[a-zA-Z]$/.test(k)) return 'Key' + k.toUpperCase(); if (/^[0-9]$/.test(k)) return 'Digit' + k; if (k === '=' || k === '+') return 'Equal'; if (k === '-') return 'Minus'; return k; }
+async function key(k, opt = {}) {
+  const modifiers = (opt.ctrl ? 2 : 0) | (opt.shift ? 8 : 0) | (opt.alt ? 1 : 0);
+  const base = { key: k, code: codeOf(k), windowsVirtualKeyCode: vkOf(k), nativeVirtualKeyCode: vkOf(k), modifiers };
+  const payload = { ...base };
+  if (k === 'Enter') { payload.text = String.fromCharCode(13); payload.unmodifiedText = String.fromCharCode(13); }
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', ...payload });
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
+}
+const typeText = async text => { await send('Input.insertText', { text }); };
+const panelTitle = async () => String(await ev(`document.getElementById('pwb-title').textContent`, false));
+const panelOpen = async () => await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000);
+const panelClosed = async () => await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none'`, 3000);
+const menuOpen = async () => await waitFor(`document.getElementById('pwb-menu').classList.contains('on')`, 3000);
+const clickMenu = async act => { await clickEl('#pwb-menu [data-act=' + act + ']'); };
+
+// ---------- 等待初始就绪 ----------
+check('ready', await waitFor(READY, 20000));
+
+// 1) 菜单按钮真实点击 + 菜单项逐一点击
+await clickEl('[data-act=menu]');
+check('btn-menu', await menuOpen());
+await clickMenu('bm');
+check('menu-bookmarks', (await panelOpen()) && (await panelTitle()) === '书签');
+await clickEl('#pwb-x');
+check('panel-close-x', await panelClosed());
+
+const panelCases = [
+  ['hist', '历史记录'], ['dl', '下载管理'], ['ext', '扩展管理'], ['keys', '快捷键一览'],
+  ['about', '关于'], ['cleardata', '清除浏览数据'], ['shot', '网页截图'], ['pdf', '另存为 PDF'], ['mhtml', '另存为 MHTML'],
+];
+for (const [act, title] of panelCases) {
+  await clickEl('[data-act=menu]');
+  await menuOpen();
+  await clickMenu(act);
+  const ok = (await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 8000)) && (await panelTitle()).includes(title);
+  check('menu-' + act, ok, await panelTitle());
+  await clickEl('#pwb-x');
+  await panelClosed();
+}
+
+// 2) 复选框项：深色 / 收藏夹栏 / 垂直标签
+await clickEl('[data-act=menu]'); await menuOpen();
+await clickEl('#pwb-menu [data-act=dark]');
+check('menu-dark-on', await waitFor(`document.getElementById('pwb').classList.contains('dark')`, 3000));
+await clickEl('#pwb-menu [data-act=dark]');
+check('menu-dark-off', await waitFor(`!document.getElementById('pwb').classList.contains('dark')`, 3000));
+await clickEl('#pwb-menu #pwb-vtabstoggle');
+check('menu-vtabs-on', await waitFor(`document.getElementById('pwb').classList.contains('vtabs')`, 3000));
+await clickEl('#pwb-menu #pwb-vtabstoggle');
+check('menu-vtabs-off', await waitFor(`!document.getElementById('pwb').classList.contains('vtabs')`, 3000));
+await clickEl('#pwb-menu #pwb-favtoggle');
+check('menu-favtoggle', (await ev(`document.getElementById('pwb-favtoggle').checked`, false)) === false);
+await clickEl('#pwb-menu #pwb-favtoggle');
+// 菜单内隐私模式切换
+await clickEl('#pwb-menu [data-act=priv]');
+check('menu-priv-on', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display!=='none'`, 3000));
+await clickEl('#pwb-menu [data-act=priv]');
+check('menu-priv-off', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display==='none'`, 3000));
+// 关闭菜单（再次点击菜单按钮）
+await clickEl('[data-act=menu]');
+check('menu-toggle-close', await waitFor(`!document.getElementById('pwb-menu').classList.contains('on')`, 3000));
+
+// 3) 分屏开关（真实点击两次）
+await clickEl('[data-act=menu]'); await menuOpen(); await clickMenu('split');
+let splitOn = false;
+for (let i = 0; i < 15 && !splitOn; i++) { await sleep(300); const s = await ev(`window.pywebview.api.get_state()`, true); if (s && s.split === true) splitOn = true; }
+check('menu-split-on', splitOn);
+await clickEl('[data-act=menu]'); await menuOpen(); await clickMenu('split');
+let splitOff = false;
+for (let i = 0; i < 15 && !splitOff; i++) { await sleep(300); const s = await ev(`window.pywebview.api.get_state()`, true); if (s && s.split === false) splitOff = true; }
+check('menu-split-off', splitOff);
+
+// 4) 地址栏星标（真实点击）
+await clickEl('#pwb-star');
+check('btn-star-on', await waitFor(`document.querySelector('[data-act=star]').classList.contains('on')`, 4000));
+await clickEl('#pwb-star');
+check('btn-star-off', await waitFor(`!document.querySelector('[data-act=star]').classList.contains('on')`, 4000));
+
+// 5) 新建标签按钮（＋）真实点击 → 本地 NTP；再 NTP 搜索框真实输入回车跳转
+await clickEl('#pwb-new');
+check('btn-newtab-ntp', await waitFor(`location.href.includes('/newtab') && (${READY})`, 15000));
+await clickEl('#q');
+await typeText(base + '/page2.html');
+await key('Enter');
+check('ntp-search-enter', await waitFor(`location.href.includes('page2.html') && (${READY})`, 15000));
+
+// 6) Ctrl+L 聚焦地址栏 → 输入 → 回车
+await key('l', { ctrl: true });
+check('key-ctrl-l-focus', (await ev(`document.activeElement && document.activeElement.id`, false)) === 'pwb-addr');
+await typeText(base + '/index.html');
+await key('Enter');
+check('addr-enter-navigate', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 15000));
+
+// 7) 查找栏 Ctrl+F → 输入 → Esc
+await key('f', { ctrl: true });
+check('key-ctrl-f-open', await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000));
+await typeText('PyWebView');
+await key('Escape');
+check('find-esc-close', await waitFor(`!document.getElementById('pwb-find').classList.contains('on')`, 3000));
+
+// 8) 收藏 Ctrl+D（真实按键）→ 收藏夹栏出现 → 再按取消
+await key('d', { ctrl: true });
+check('key-ctrl-d-bookmark', await waitFor(`getComputedStyle(document.getElementById('pwb-fav')).display!=='none' && document.querySelectorAll('#pwb-fav b').length>=1`, 4000));
+await key('d', { ctrl: true });
+check('key-ctrl-d-unbookmark', await waitFor(`document.querySelectorAll('#pwb-fav b').length===0`, 4000));
+
+// 9) 标签快捷键：Ctrl+T / Ctrl+W / Ctrl+Shift+T
+const tabs0 = (await ev(`window.pywebview.api.get_state()`, true)).tabs.length;
+await key('t', { ctrl: true });
+check('key-ctrl-t', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000));
+await key('w', { ctrl: true });
+check('key-ctrl-w', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000));
+await key('T', { ctrl: true, shift: true });
+check('key-ctrl-shift-t', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000));
+await key('w', { ctrl: true });
+await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
+
+// 10) Ctrl+H / Ctrl+J 面板快捷键
+await key('h', { ctrl: true });
+check('key-ctrl-h', (await panelOpen()) && (await panelTitle()).includes('历史记录'));
+await clickEl('#pwb-x'); await panelClosed();
+await key('j', { ctrl: true });
+check('key-ctrl-j', (await panelOpen()) && (await panelTitle()).includes('下载管理'));
+await clickEl('#pwb-x'); await panelClosed();
+
+// 11) 缩放按键 Ctrl+= 两次 → Ctrl+0
+await key('=', { ctrl: true }); await key('=', { ctrl: true }); await sleep(300);
+let zoom = (await ev(`window.pywebview.api.get_state()`, true)).zoom;
+check('key-zoom-in', Math.abs(zoom - 1.2) < 0.001, 'zoom=' + zoom);
+await key('0', { ctrl: true }); await sleep(300);
+zoom = (await ev(`window.pywebview.api.get_state()`, true)).zoom;
+check('key-zoom-reset', zoom === 1, 'zoom=' + zoom);
+
+// 12) 工具栏按钮：刷新（真实点击，验证页面脚本状态被清空）、主页、前进后退
+await ev(`window.__real_mark = 1`, false);
+await clickEl('[data-act=reload]');
+await sleep(300);
+check('btn-reload', await waitFor(`(${READY}) && typeof window.__real_mark === 'undefined'`, 12000));
+await clickEl('[data-act=home]');
+check('btn-home', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000));
+// 站内链接真实点击 → 后退按钮 → 前进按钮
+await clickEl('#to-page2');
+check('link-real-click', await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000));
+await clickEl('[data-act=back]');
+check('btn-back', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000));
+await clickEl('[data-act=fwd]');
+check('btn-fwd', await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000));
+
+// 13) 页面右键（真实右键）→ 点击“页面信息”菜单项
+const bodyPoint = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};})()`, false);
+await clickAt(bodyPoint, 'right');
+check('right-click-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && document.querySelectorAll('#pwb-ctx div').length>=5`, 3000));
+await clickText('#pwb-ctx div', '页面信息');
+check('ctx-page-info', (await panelOpen()) && (await panelTitle()) === '页面信息');
+await clickEl('#pwb-x'); await panelClosed();
+
+// 14) 标签真实点击切换 + 真实点击关闭按钮
+await clickEl('#pwb-new');
+await waitFor(`location.href.includes('/newtab') && (${READY})`, 15000);
+const nTabs = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+await clickEl('#pwb-tabs [id=pwb-tab]', 0);
+check('tab-real-click-activate', await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000));
+await clickEl('#pwb-tabs [id=pwb-tab] b', nTabs - 1);
+check('tab-real-click-close', await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000));
+
+finish();

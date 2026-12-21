@@ -90,7 +90,8 @@ tools/          自动化验证：e2e.py（编排）+ e2e.mjs（CDP）+ site/ + 
 
 ```bash
 python -m pytest        # 137 用例（含同 URL 导航重载修复、书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航）
-python tools/e2e.py     # 73 项 CDP 端到端检查 + 30 张界面截图 → docs/images/
+python tools/e2e.py     # 73 项 CDP 断言型端到端检查 + 30 张界面截图 → docs/images/
+python tools/e2e_real.py # 49 项真实输入（CDP Input 鼠标/键盘/右键）端到端 → 覆盖每个按钮与手动操作
 ```
 
 ## 性能与基准

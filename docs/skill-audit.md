@@ -266,3 +266,13 @@
     （正常 -29%、最小化 -36%），代价是软件渲染 —— 应以 `PWB_MEM_LOW=1` 可选模式提供而非默认。
 49. 长会话内存卫生：完成/中断的下载操作对象需从缓存字典移除（COM 引用）；标签前后退栈应封顶（200），
     否则内存与会话 JSON 随导航次数线性增长。
+
+
+## 二十二、browser-automation 技能补充审计（真实输入 / 桌面 WebView2）
+50. 技能对 WebView2 自动化的示例多为 Playwright/JS 级操作；**真实输入**（`Input.dispatchMouseEvent`/`dispatchKeyEvent`/
+    `insertText`）在桌面壳验证中的要点未覆盖：目标需在视口内（滚动容器先 `scrollIntoView`）、
+    右键用 `button:'right'`、回车隐式提交需 `keyDown`+`text=CR`（`rawKeyDown` 不触发默认行为）。
+51. 建议技能补“JS `.click()` vs 真实 Input”的判别矩阵：前者绕过命中测试/遮挡/disabled/滚动，易假绿；
+    每个可见按钮的验收集应默认用真实坐标点击。
+52. 真实输入套件应与截图流水线（`tools/e2e.py`）分离：本项目的 `e2e.py` 断言 73 项 + 截图，`e2e_real.py` 49 项真实输入，
+    两者共用隔离数据目录与 CDP 端口约定。

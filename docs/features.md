@@ -394,3 +394,11 @@
 - 下载结束释放 `CoreWebView2DownloadOperation` 引用；`Tab.back` 历史栈上限 200。
 - 测试：`test_app.py`（`_suspend_webview/_resume_webview`、`make_ext_webview_cls` 追加参数）、`test_tabs.py::test_back_stack_is_capped`；
   perf 实测：默认正常 733–743MB、最小化挂起 531–536MB（-28%）、低内存模式 515–530MB（最小化 473–489MB，-36%）。
+
+
+## 48. 真实输入端到端（每个按钮真实点击 / 每个手动操作真实模拟）
+- 新增 `tools/e2e_real.py` + `tools/e2e_real.mjs`：经 CDP `Input.dispatchMouseEvent` / `dispatchKeyEvent` / `insertText`
+  注入真实鼠标、键盘输入，覆盖 49 项：工具栏与菜单全部按钮、复选框、面板关闭、星标、＋新建标签、NTP 搜索、
+  Ctrl+L/F/D/T/W/Shift+T/H/J/+=/0 快捷键、刷新/主页/后退/前进、站内链接、右键→页面信息、标签真实点击与关闭。
+- 修复测试自身暴露的两个真实输入要点：滚动菜单先 `scrollIntoView` 再取坐标；回车用 `keyDown`+`text` 触发隐式提交。
+- 结果：49/49 通过（开发模式；`--exe` 可测冻结包）。详见 `docs/browser-automation.md` 真实输入自动化节。
