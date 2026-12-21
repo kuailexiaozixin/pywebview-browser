@@ -54,6 +54,9 @@ def load_data(path: str | os.PathLike) -> dict:
         for k in ("bookmarks", "history", "downloads"):
             if not isinstance(out.get(k), list):
                 out[k] = []
+        w = out.get("settings", {}).get("window")
+        if not isinstance(w, dict):
+            out["settings"]["window"] = {}
         return out
     except (OSError, ValueError):
         return copy.deepcopy(DEFAULTS)

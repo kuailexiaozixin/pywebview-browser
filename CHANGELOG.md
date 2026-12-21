@@ -57,6 +57,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - E16 local new-tab page check (pwb://newtab → local server with search box).
 - e2e_real click-based checks retry once on timeout (btn-back/btn-fwd/link-real-click/tab-real-click-*).
 - `bookmarks.to_netscape_html` crash on non-dict entries; now skipped.
+- `settings.window` non-dict crashed `app.main()` at `.get('width')`; `load_data` now coerces it to `{}` (merged with defaults).
 - Initial page load was not recorded in history (now recorded once, deduplicated).
 - Same-URL navigation (new-tab button / Home on the local new-tab page) left the pywebview bridge
   cleared; now uses native `CoreWebView2.Reload()` so the bridge is rebuilt and toolbar stays.

@@ -276,3 +276,12 @@ def test_toggle_bookmark_recovers_non_list(tmp_path):
     data["bookmarks"] = "notalist"
     assert toggle_bookmark(data, "https://a.com", "A") is True
     assert data["bookmarks"] == [{"url": "https://a.com", "title": "A", "ts": data["bookmarks"][0]["ts"]}]
+
+
+def test_load_data_coerces_settings_window(tmp_path):
+    p = tmp_path / "data.json"
+    p.write_text('{"settings": {"window": "bad"}}', encoding="utf-8")
+    assert load_data(p)["settings"]["window"] == {}
+    p.write_text('{"settings": {"window": {"width": 800}}}', encoding="utf-8")
+    assert load_data(p)["settings"]["window"]["width"] == 800
+    assert load_data(p)["settings"]["window"]["height"] == 760  # 默认合并
