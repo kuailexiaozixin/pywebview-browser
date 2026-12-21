@@ -72,12 +72,20 @@ font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-hover b{display:block;margin-bottom:2px}
 #pwb-hover small{color:var(--mut);word-break:break-all}
 #pwb-addr::placeholder,#pwb-findq::placeholder{color:var(--mut)}
+#pwb-main{position:relative}
+#pwb.vtabs #pwb-tabs{position:fixed;left:0;top:0;bottom:0;width:196px;padding:8px 6px;flex-direction:column;
+align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--chrome);border-right:1px solid var(--line);z-index:2147483646}
+#pwb.vtabs #pwb-main{margin-left:196px}
+#pwb.vtabs #pwb-tab{max-width:none;width:100%;border-radius:6px;padding:7px 9px}
+#pwb.vtabs #pwb-tab.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+#pwb.vtabs #pwb-new{width:100%;height:32px;text-align:left;padding:0 9px;border-radius:6px;border:1px dashed var(--line);margin-top:4px;flex:none}
 </style>
 """
 
 _HTML = """
 <div id="pwb">
   <div id="pwb-tabs"></div>
+  <div id="pwb-main">
   <div id="pwb-bar">
     <button data-act="back" title="后退 (Alt+←)" aria-label="后退"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
     <button data-act="fwd" title="前进 (Alt+→)" aria-label="前进"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></button>
@@ -113,6 +121,7 @@ _HTML = """
     <hr>
     <label><input type="checkbox" data-act="dark"> 深色模式</label>
     <label><input type="checkbox" id="pwb-favtoggle"> 显示收藏夹栏 (Ctrl+Shift+B)</label>
+    <label><input type="checkbox" id="pwb-vtabstoggle"> 垂直标签页</label>
     <label>主页 <input type="text" id="pwb-home" style="width:70%"></label>
     <label>搜索 <select id="pwb-engine"></select></label>
   </div>
@@ -122,6 +131,7 @@ _HTML = """
   </div>
   <div id="pwb-ctx"></div>
   <div id="pwb-hover"></div>
+  </div>
 </div>
 """
 
@@ -148,7 +158,13 @@ _JS = """
   let bookmarks=[];
   const GCOLORS=['#d13438','#ff8c00','#107c10','#0078d4','#5c2d91','#e3008c','#00b7c3','#8764b8'];
   function favOn(){ try{ return localStorage.getItem('pwb_favbar')!=='0'; }catch(e){ return true; } }
-  function syncPad(){ document.body.style.paddingTop=Math.ceil(root.getBoundingClientRect().height+4)+'px'; }
+  function syncPad(){
+    const vt=root.classList.contains('vtabs');
+    const main=document.getElementById('pwb-main');
+    const h=(vt&&main)?main.getBoundingClientRect().height:root.getBoundingClientRect().height;
+    document.body.style.paddingTop=Math.ceil(h+4)+'px';
+    document.body.style.paddingLeft=vt?'200px':'';
+  }
 
   function showHover(e, t){
     hover.innerHTML='<b></b><small></small>';
@@ -388,6 +404,9 @@ _JS = """
   }
   function getZoom(){ try{ return parseFloat(localStorage.getItem('pwb_zoom'))||1; }catch(e){ return 1; } }
   function toggleFav(){ try{ localStorage.setItem('pwb_favbar', favOn()?'0':'1'); }catch(e){} renderFav(); syncPad(); const ft=$('#pwb-favtoggle'); if(ft) ft.checked=favOn(); }
+  function vtOn(){ try{ return localStorage.getItem('pwb_vtabs')==='1'; }catch(e){ return false; } }
+  function applyVtabs(){ root.classList.toggle('vtabs', vtOn()); const t=$('#pwb-vtabstoggle'); if(t) t.checked=vtOn(); render(); }
+  function toggleVtabs(){ try{ localStorage.setItem('pwb_vtabs', vtOn()?'0':'1'); }catch(e){} applyVtabs(); }
   function copy(t){
     const fb=()=>{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} ta.remove(); };
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(fb); else fb();
@@ -434,6 +453,8 @@ _JS = """
     if(a==='about')openPanel('关于', [{label:'PyWebView Browser v0.2.0',sub:'pywebview + Edge WebView2'}], null);
   });
   $('#pwb-favtoggle').onchange=toggleFav;
+  const vtb=$('#pwb-vtabstoggle'); if(vtb){ vtb.checked=vtOn(); vtb.onchange=toggleVtabs; }
+  if(vtOn()) root.classList.add('vtabs');
 
   addr.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addr.blur();api.navigate(addr.value);e.stopPropagation();}});
 

@@ -148,6 +148,16 @@ await shot('07-dark.png');
 await apiCall(`(async()=>{const s=await window.pywebview.api.get_settings();s.dark=false;await window.pywebview.api.save_settings(s);return 1;})()`);
 await fire(`document.getElementById('pwb').classList.remove('dark')`);
 
+// 7.4b) 垂直标签页模式（Edge 风格侧栏）
+await fire(`document.getElementById('pwb-vtabstoggle').click()`);
+await sleep(600);
+const vtOn1 = await evalJs(`document.getElementById('pwb').classList.contains('vtabs') && document.querySelector('#pwb-tabs [id=pwb-tab]').getBoundingClientRect().width > 120`, false);
+check('vertical-tabs-on', vtOn1);
+await shot('29-vertical-tabs.png');
+await fire(`document.getElementById('pwb-vtabstoggle').click()`);
+await sleep(500);
+check('vertical-tabs-off', (await evalJs(`!document.getElementById('pwb').classList.contains('vtabs') && document.querySelector('#pwb-tabs [id=pwb-tab]').getBoundingClientRect().width < 260`, false)) === true);
+
 // 7.5) 收藏夹栏：Ctrl+D 收藏当前页 → 收藏夹栏出现
 await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'d',ctrlKey:true,bubbles:true}))`);
 check('favorites-bar', await waitFor(`document.querySelectorAll('#pwb-fav b').length>=1 && getComputedStyle(document.getElementById('pwb-fav')).display!=='none'`, 4000));

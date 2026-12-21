@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bookmark import/export in Netscape Bookmark HTML (Edge/Chrome compatible).
 - Edge-style UI refresh (Fluent palette, SVG toolbar icons, pill address bar with lock/star,
   three-dot menu, floating find bar, NTP tiles) and address-bar bookmark star.
+- Vertical tabs mode (left sidebar, toggle in menu, persisted).
 - Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
   shortcuts overview panel; clear finished downloads.
 

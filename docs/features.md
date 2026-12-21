@@ -297,3 +297,13 @@
 - 测试：52+ 项既有 e2e 在改版后全部通过；新增 `star-bookmark-toggle`（count=2 且星标高亮）/
   `star-bookmark-untoggle`（count=1） + `28-star-bookmarked.png`。
 - 参考：`docs/edge-parity.md`（edge-developer 研读结论 + 功能对齐矩阵）。
+
+
+## 38. 垂直标签页模式（对标 Edge 垂直标签）
+- 用：菜单“垂直标签页”勾选 → 标签条变为左侧固定垂直侧栏（含新建按钮），页面内容右移让位；
+  取消勾选恢复水平标签条；状态存 `localStorage.pwb_vtabs` 持久化。
+- 实现：`ui.py` 将主工具区包入 `#pwb-main`（`position:relative`，菜单/面板/查找以它为定位基准）；
+  `#pwb.vtabs` 下 `#pwb-tabs` 固定为左侧 196px 栏、`#pwb-main` 左移 196px；
+  `syncPad()` 按模式计算 `body` 上/左内边距。`applyVtabs()/toggleVtabs()` 管理状态并触发重绘。
+- 测试：e2e `vertical-tabs-on`（`vtabs` 类生效 + 标签宽度>120）与 `vertical-tabs-off`（恢复水平）+
+  `29-vertical-tabs.png`。
