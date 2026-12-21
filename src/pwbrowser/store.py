@@ -159,3 +159,28 @@ def merge_bookmarks(data: dict, items: list) -> int:
         known.add(url)
         added += 1
     return added
+
+
+def update_bookmark(data: dict, old_url: str, new_url: str, title: str = "") -> bool:
+    """编辑书签（改标题/URL）；新 URL 为空或与其他书签重复时拒绝。"""
+    new_url = str(new_url or "").strip()
+    if not new_url:
+        return False
+    marks = data.get("bookmarks", [])
+    idx = next((i for i, b in enumerate(marks) if b["url"] == old_url), -1)
+    if idx < 0:
+        return False
+    if new_url != old_url and any(b["url"] == new_url for b in marks):
+        return False
+    marks[idx]["url"] = new_url
+    marks[idx]["title"] = str(title or "").strip() or new_url
+    return True
+
+
+def clear_finished_downloads(data: dict) -> int:
+    ds = data.get("downloads", [])
+    kept = [d for d in ds if d.get("state") == "in_progress"]
+    removed = len(ds) - len(kept)
+    if removed:
+        data["downloads"] = kept
+    return removed

@@ -156,7 +156,7 @@ await shot('10-favorites-bar.png');
 // 7.5b) 书签面板删除
 await fire(`document.querySelector('[data-act=bm]').click()`);
 await waitFor(`document.getElementById('pwb-title').textContent.includes('书签') && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000);
-await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act'); if(b){b.click(); return 1;} return 0;})()`);
+await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act[title="删除书签"]'); if(b){b.click(); return 1;} return 0;})()`);
 await sleep(600);
 const bms = await apiCall('window.pywebview.api.get_bookmarks()');
 check('bookmark-removed', bms.length === 0, `count=${bms.length}`);
@@ -174,6 +174,15 @@ check('bookmark-imported-listed', bms2.length === 1 && bms2[0].url.endsWith('pag
 await fire(`document.querySelector('[data-act=bm]').click()`);
 await sleep(700);
 await shot('25-bookmarks-import-export.png');
+
+// 7.5d) 书签内联编辑（标题重命名）
+await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act[title="编辑书签"]'); if(b){b.click(); return 1;} return 0;})()`);
+check('bookmark-edit-panel', await waitFor(`document.getElementById('pwb-title').textContent.includes('编辑书签')`, 3000));
+await fire(`(function(){var i=document.getElementById('pwb-filter'); if(!i) return 0; i.value='Renamed P2'; i.dispatchEvent(new Event('input',{bubbles:true})); return 1;})()`);
+await fire(`(function(){var rows=[...document.querySelectorAll('#pwb-items .pwb-item')]; var s=rows.find(r=>r.textContent.includes('保存修改')); if(s) s.click(); return !!s;})()`);
+await sleep(700);
+const bms3 = await apiCall('window.pywebview.api.get_bookmarks()');
+check('bookmark-edited', bms3.length === 1 && bms3[0].title === 'Renamed P2', JSON.stringify(bms3[0] && bms3[0].title));
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 7.6) 选项卡组：右键第一个标签 → 加入新分组
@@ -213,6 +222,17 @@ check('save-pdf', await waitFor(`document.getElementById('pwb-title').textConten
 await shot('21-save-pdf.png');
 await fire(`document.getElementById('pwb-x').click()`);
 
+// 7.10c) 另存为 MHTML（原生 CDP Page.captureSnapshot）
+await fire(`document.querySelector('[data-act=mhtml]').click()`);
+check('save-mhtml-panel', await waitFor(`document.getElementById('pwb-title').textContent.includes('另存为 MHTML') && !!document.querySelector('#pwb-items .pwb-item') && document.querySelector('#pwb-items .pwb-item').textContent.includes('已保存')`, 20000));
+const mtext = await evalJs(`document.querySelector('#pwb-items .pwb-item').childNodes[0].textContent`, false);
+const mpath = String(mtext || '').split('已保存：')[1];
+let mok = false;
+try { mok = !!mpath && fs.existsSync(mpath.trim()) && fs.statSync(mpath.trim()).size > 100; } catch (_) {}
+check('save-mhtml', mok, `size=${mok ? fs.statSync(mpath.trim()).size : 0}`);
+await shot('26-save-mhtml.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
 // 7.11) 扩展管理面板
 await fire(`document.querySelector('[data-act=ext]').click()`);
 check('extensions-manager', await waitFor(`document.getElementById('pwb-title').textContent.includes('扩展管理')`, 3000));
@@ -227,6 +247,12 @@ await sleep(700);
 exts = await apiCall('window.pywebview.api.get_extensions()');
 check('extension-reenabled', exts.length >= 1 && exts[0].enabled === true);
 await shot('23-extension-toggle.png');
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.11c) 快捷键一览面板
+await fire(`document.querySelector('[data-act=keys]').click()`);
+check('shortcuts-panel', await waitFor(`document.getElementById('pwb-title').textContent.includes('快捷键一览') && document.querySelectorAll('#pwb-items .pwb-item').length>=8`, 3000));
+await shot('27-shortcuts.png');
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 7.12) 隐私模式徽章（开/关）

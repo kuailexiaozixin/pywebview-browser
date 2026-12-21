@@ -128,3 +128,34 @@ def test_merge_bookmarks_dedupe_and_count(tmp_path):
     assert added == 1
     assert [b["url"] for b in data["bookmarks"]] == ["https://a.com", "https://b.com"]
     assert data["bookmarks"][0]["title"] == "A"
+
+
+def test_update_bookmark_cases(tmp_path):
+    from pwbrowser.store import toggle_bookmark, update_bookmark
+
+    data = load_data(tmp_path / "data.json")
+    toggle_bookmark(data, "https://a.com", "A")
+    toggle_bookmark(data, "https://b.com", "B")
+    assert update_bookmark(data, "https://a.com", "https://a.com", "A2") is True
+    assert data["bookmarks"][0]["title"] == "A2"
+    assert update_bookmark(data, "https://a.com", "https://c.com", "C") is True
+    assert data["bookmarks"][0]["url"] == "https://c.com"
+    assert update_bookmark(data, "https://c.com", "https://b.com", "dup") is False
+    assert update_bookmark(data, "https://c.com", "   ", "x") is False
+    assert update_bookmark(data, "https://missing.com", "https://d.com", "D") is False
+    assert update_bookmark(data, "https://c.com", "https://e.com", "") is True
+    assert data["bookmarks"][0]["title"] == "https://e.com"
+
+
+def test_clear_finished_downloads(tmp_path):
+    from pwbrowser.store import clear_finished_downloads, record_download, update_download
+
+    data = load_data(tmp_path / "data.json")
+    record_download(data, "https://a/1.zip", "C:/dl/1.zip", "in_progress")
+    record_download(data, "https://a/2.zip", "C:/dl/2.zip", "in_progress")
+    record_download(data, "https://a/3.zip", "C:/dl/3.zip", "in_progress")
+    update_download(data, "C:/dl/2.zip", "completed")
+    update_download(data, "C:/dl/3.zip", "interrupted")
+    assert clear_finished_downloads(data) == 2
+    assert [d["path"] for d in data["downloads"]] == ["C:/dl/1.zip"]
+    assert clear_finished_downloads(data) == 0

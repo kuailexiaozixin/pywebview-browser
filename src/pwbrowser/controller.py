@@ -152,6 +152,18 @@ class Controller:
     def report_injection(self, payload: dict) -> None:
         self.last_injection = payload
 
+    def update_bookmark(self, old_url: str, new_url: str, title: str = "") -> bool:
+        ok = store.update_bookmark(self.data, old_url, new_url, title)
+        if ok:
+            self._persist()
+        return ok
+
+    def clear_finished_downloads(self) -> int:
+        n = store.clear_finished_downloads(self.data)
+        if n:
+            self._persist()
+        return n
+
     def remove_bookmark(self, url: str) -> bool:
         removed = store.remove_bookmark(self.data, url)
         if removed:
@@ -306,6 +318,9 @@ class Controller:
 
     def save_pdf(self):
         return self._native("pdf")
+
+    def save_mhtml(self):
+        return self._native("mhtml")
 
     def clear_browsing_data(self) -> bool:
         return bool(self._native("clear_data"))

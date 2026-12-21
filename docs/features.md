@@ -263,3 +263,26 @@
 - 测试：`tests/test_bookmarks.py`（往返、Chrome 嵌套导出、非法 scheme 跳过、坏输入、空 URL）、
   `test_store.py::test_merge_bookmarks_dedupe_and_count`、`test_controller.py::test_export_and_import_bookmarks`；
   e2e `bookmark-export`（文件真实写入）、`bookmark-import`、`bookmark-imported-listed` + `25-bookmarks-import-export.png`。
+
+
+## 34. 书签内联编辑
+- 用：书签面板每条 ✎ 按钮 → “编辑书签”子面板（标题/网址两个输入框）→ 💾 保存修改；
+  成功后返回书签列表；新网址为空/与他项重复/未找到时提示失败。
+- 实现：`store.update_bookmark(data, old_url, new_url, title)`（纯函数校验）、
+  `controller.update_bookmark`、`ui.py::openEditBookmark`；面板支持多个输入行（首行 `id=pwb-filter`，
+  其余 `class=pwb-filter` 避免重复 id）。
+- 测试：`test_store.py::test_update_bookmark_cases`、`test_controller.py::test_update_bookmark_and_clear_downloads_persist`；
+  e2e `bookmark-edit-panel` / `bookmark-edited`。
+
+## 35. 另存为 MHTML（原生 CDP `Page.captureSnapshot`）
+- 用：菜单“💾 另存为 MHTML” → `data/mhtml/pwb-<ts>.mhtml`（单文件网页），面板显示路径。
+- 实现：`app._save_mhtml`（UI 线程 `CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureSnapshot",
+  '{"format":"mhtml"}')` → 工作线程 `Task.Wait(15000)` → 解析 JSON `data` 写入文件）；
+  `controller.save_mhtml()`。测试：`test_app.py::test_save_mhtml_writes_file`；
+  e2e `save-mhtml-panel` / `save-mhtml`（实测文件 16KB） + `26-save-mhtml.png`。
+
+## 36. 快捷键一览 + 下载“清除已结束记录”
+- 快捷键面板：菜单“⌨ 快捷键一览”列出全部快捷键（Ctrl+T/W/Shift+T/L/F/D/=/-/0/Shift+B、F5、Alt+←/→、
+  查找栏 Enter/Shift+Enter）。e2e `shortcuts-panel` + `27-shortcuts.png`。
+- 下载面板：存在已结束条目时显示“🧹 清除已结束记录” → `api.clear_finished_downloads()`
+  （`store.clear_finished_downloads` 仅保留 in_progress）；测试 `test_store.py::test_clear_finished_downloads`。

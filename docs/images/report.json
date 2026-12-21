@@ -96,6 +96,16 @@
       "detail": "count=1"
     },
     {
+      "name": "bookmark-edit-panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bookmark-edited",
+      "ok": true,
+      "detail": "\"Renamed P2\""
+    },
+    {
       "name": "tab-ctx-menu",
       "ok": true,
       "detail": ""
@@ -131,6 +141,16 @@
       "detail": ""
     },
     {
+      "name": "save-mhtml-panel",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "save-mhtml",
+      "ok": true,
+      "detail": "size=16691"
+    },
+    {
       "name": "extensions-manager",
       "ok": true,
       "detail": ""
@@ -142,6 +162,11 @@
     },
     {
       "name": "extension-reenabled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "shortcuts-panel",
       "ok": true,
       "detail": ""
     },

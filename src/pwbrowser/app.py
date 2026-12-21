@@ -296,6 +296,33 @@ def _save_pdf(window, ctl: Controller):
         return None
 
 
+def _save_mhtml(window, ctl: Controller):
+    """原生 CDP Page.captureSnapshot 另存当前页为 MHTML（单文件网页）。"""
+    d = Path(ctl.data_path).parent / "mhtml"
+    d.mkdir(parents=True, exist_ok=True)
+    out = d / f"pwb-{int(time.time())}.mhtml"
+    holder = {}
+
+    def ui() -> None:
+        core = window.native.browser.webview.CoreWebView2
+        holder["task"] = core.CallDevToolsProtocolMethodAsync("Page.captureSnapshot", '{"format":"mhtml"}')
+
+    try:
+        _ui_invoke(window, ui)
+        task = holder["task"]
+        if not task.Wait(15000) or task.IsFaulted:
+            return None
+        import json as _json
+
+        data = _json.loads(str(task.Result)).get("data", "")
+        if not data:
+            return None
+        out.write_text(data, encoding="utf-8")
+        return str(out)
+    except Exception:
+        return None
+
+
 def _browsing_kinds():
     from System import Enum
     from Microsoft.Web.WebView2.Core import CoreWebView2BrowsingDataKinds as K
@@ -493,6 +520,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "reload": lambda: _native_nav(core, window, "reload"),
                 "zoom": lambda z: _set_zoom(window, z),
                 "pdf": lambda: _save_pdf(window, ctl),
+                "mhtml": lambda: _save_mhtml(window, ctl),
                 "clear_data": lambda: _clear_site_data(window, ctl),
                 "ext_toggle": lambda eid, enable: _ext_toggle(window, ctl, eid, enable),
             }

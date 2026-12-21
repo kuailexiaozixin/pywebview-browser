@@ -1,5 +1,6 @@
 """app 层纯函数测试（不实际建窗）。"""
 import pytest
+from pathlib import Path
 
 import pwbrowser.app as app_mod
 from pwbrowser.app import _add_doc_start, initial_url, inject_js
@@ -390,3 +391,35 @@ def test_install_nav_hook_records_initial_page_once(tmp_path):
     core.Source = "https://home.example/next"
     core.SourceChanged.handlers[0](core, None)
     assert [h["url"] for h in ctl.data["history"]] == ["https://home.example/", "https://home.example/next"]
+
+
+def test_save_mhtml_writes_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    class Task:
+        IsFaulted = False
+        Result = '{"data": "<html>MHTML-CONTENT</html>"}'
+
+        def Wait(self, ms):
+            return True
+
+    class Core:
+        def CallDevToolsProtocolMethodAsync(self, method, params):
+            assert method == "Page.captureSnapshot" and "mhtml" in params
+            return Task()
+
+    class WV:
+        CoreWebView2 = Core()
+
+    class Browser:
+        webview = WV()
+
+    class Native:
+        browser = Browser()
+
+    win = FakeWindow()
+    win.native = Native()
+    ctl = Controller(win, tmp_path / "data.json")
+    out = app_mod._save_mhtml(win, ctl)
+    assert out and Path(out).is_file()
+    assert "MHTML-CONTENT" in Path(out).read_text(encoding="utf-8")

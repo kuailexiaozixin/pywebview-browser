@@ -205,3 +205,12 @@
     实体、无标题项），导入合并按 URL 去重；导出落盘到数据目录可由 `open_in_folder` 打开（受允许根约束）。
 31. 端到端脚本总超时需留足余量（步骤多、偶发慢启动/重试累加）；e2e 全局超时设为 180s 并在 PASS 行打印耗时，
     便于定位慢步骤，避免把偶发慢跑误判为挂死。
+
+
+## 十五、持续审查记录（MHTML / 面板输入 / e2e 选择器）
+32. `CoreWebView2.CallDevToolsProtocolMethodAsync("Page.captureSnapshot", '{"format":"mhtml"}')` 返回 JSON
+    字符串 `{"data": "...mhtml..."}`，UI 线程发起、工作线程 `Task.Wait`，可原生生成单文件网页（MHTML）。
+33. 注入面板多个输入行不能共用同一 `id`（`document.getElementById` 只取首个）；首行保留 `#pwb-filter`、
+    其余用 class，避免历史搜索与编辑表单冲突。
+34. e2e 选择器避免“第一个按钮”式脆弱定位（新增 ✎ 后第一个 `.pwb-act` 变了）；按 `title`/`aria-label`
+    精确选择，功能按钮的可访问性属性同时服务于自动化。

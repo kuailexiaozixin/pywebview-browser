@@ -36,13 +36,13 @@ python main.py
 | 地址栏 + 搜索回退 | 非 URL 走默认引擎；拒绝 `javascript:`/`data:`/`vbscript:` | `Ctrl+L` |
 | 页内查找 | 注入查找栏，`window.find` 上/下一个 | `Ctrl+F` |
 | 缩放 | 原生 `WebView2.ZoomFactor`（50%–300%，本地记忆） | `Ctrl+ + / - / 0` |
-| 书签 / 历史 / 扩展 / 下载 面板 | 菜单 ☰ 面板：书签可删/导入/导出(Netscape HTML)、历史可搜索/单删/清空、扩展可启用/停用/移除、下载可暂停/继续/取消 | 书签 `Ctrl+D` |
+| 书签 / 历史 / 扩展 / 下载 面板 | 菜单 ☰ 面板：书签可编辑/删除/导入/导出(Netscape HTML)、历史可搜索/单删/清空、扩展可启用/停用/移除、下载可暂停/继续/取消/清除已结束 | 书签 `Ctrl+D` |
 | 收藏夹栏 | 书签以胶囊条展示于地址栏下方，可点击导航 | `Ctrl+Shift+B` 开关 |
 | 选项卡组 | 右键标签 → 加入新分组（彩色组标）/ 移出分组，随会话持久化 | 右键标签 |
 | 右键菜单 / 悬停卡片 | 页面右键：在新标签打开链接/复制链接/搜索所选/后退前进/查找/翻译/截图/打印；悬停标签显示标题+URL | 右键、悬停 |
 | 翻译此页 | Bing 网页翻译代理打开整页译文（新标签） | 菜单 / 右键 |
 | 网页截图 | 原生 `CapturePreviewAsync` 存 `data/screenshots/*.png` | 菜单 / 右键 |
-| 打印 / 另存为 PDF | 原生 `ShowPrintUI`、`PrintToPdfAsync` 存 `data/pdf/*.pdf` | 菜单 / 右键 |
+| 打印 / 另存为 PDF / MHTML | 原生 `ShowPrintUI`、`PrintToPdfAsync` 存 `data/pdf/*.pdf`、CDP `Page.captureSnapshot` 存 `data/mhtml/*.mhtml` | 菜单 / 右键 |
 | 分屏 | 同窗体右侧停靠第二个 WebView2 显示当前页；再点关闭 | 菜单 ◫ |
 | 隐私模式 | 不记录历史 + 徽章 + 隐藏收藏夹栏；开启/退出时原生 `ClearBrowsingDataAsync` 清 Cookie/缓存/站点存储 | 菜单 |
 | 浏览器扩展（原生） | `data/extensions/<name>/manifest.json`（MV3/MV2）→ WebView2 `AddBrowserExtensionAsync` | 菜单 🧩 |
@@ -88,8 +88,8 @@ tools/          自动化验证：e2e.py（编排）+ e2e.mjs（CDP）+ site/ + 
 ## 测试与验证
 
 ```bash
-python -m pytest        # 117 用例（含书签导入导出、历史搜索/单删、扩展启停、书签删除、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航）
-python tools/e2e.py     # 48 项 CDP 端到端检查 + 25 张界面截图 → docs/images/
+python -m pytest        # 122 用例（含书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航）
+python tools/e2e.py     # 53 项 CDP 端到端检查 + 27 张界面截图 → docs/images/
 ```
 
 ## 打包

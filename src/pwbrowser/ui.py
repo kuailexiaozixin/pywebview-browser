@@ -79,11 +79,13 @@ _HTML = """
     <a data-act="shot">📷 网页截图</a>
     <a data-act="print">🖨 打印</a>
     <a data-act="pdf">📄 另存为 PDF</a>
+    <a data-act="mhtml">💾 另存为 MHTML</a>
     <a data-act="split">◫ 分屏</a>
     <a data-act="priv">🕶 隐私模式</a>
     <a data-act="clear">清除历史</a>
     <a data-act="cleardata">🧹 清除 Cookie 与缓存</a>
     <a data-act="reopen">↩ 重新打开关闭的标签页</a>
+    <a data-act="keys">⌨ 快捷键一览</a>
     <a data-act="about">关于 PyWebView Browser</a>
     <hr>
     <label><input type="checkbox" data-act="dark"> 深色模式</label>
@@ -216,7 +218,8 @@ _JS = """
       }
       if(r.input){
         const inp=document.createElement('input');
-        inp.id='pwb-filter'; inp.placeholder=r.input; inp.value=r.value||'';
+        inp.className='pwb-filter'; if(!document.getElementById('pwb-filter')) inp.id='pwb-filter';
+        inp.placeholder=r.input; inp.value=r.value||'';
         inp.style.cssText='width:100%;padding:5px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin-bottom:5px';
         inp.oninput=()=>{ r.onInput && r.onInput(inp.value); };
         inp.onclick=(ev)=>ev.stopPropagation();
@@ -257,6 +260,13 @@ _JS = """
       else panelNote('另存为 PDF', '保存失败（原生接口不可用）');
     }catch(e){ panelNote('另存为 PDF', '保存失败：'+e); }
   }
+  async function doMhtml(){
+    try{
+      const p=await api.save_mhtml();
+      if(p) openPanel('另存为 MHTML', [{label:'已保存：'+p, sub:'点击打开所在文件夹', value:p}], r=>api.open_in_folder(r.value));
+      else panelNote('另存为 MHTML', '保存失败（原生接口不可用）');
+    }catch(e){ panelNote('另存为 MHTML', '保存失败：'+e); }
+  }
   async function openExtPanel(){
     const l=await api.get_extensions()||[];
     const rows=[{label:'📂 打开扩展目录', act:'openDir'}].concat(l.map(x=>({
@@ -272,7 +282,9 @@ _JS = """
   }
   function baseName(p){ p=String(p||''); const i=Math.max(p.lastIndexOf('/'),p.lastIndexOf(String.fromCharCode(92))); return i>=0?p.slice(i+1):p; }
   function dlRows(l){
-    return [{label:'📂 打开下载目录', act:'openDir'}].concat(l.map(x=>{
+    const head=[{label:'📂 打开下载目录', act:'openDir'}];
+    if(l.some(x=>x.state!=='in_progress')) head.push({label:'🧹 清除已结束记录', act:'clearFinished'});
+    return head.concat(l.map(x=>{
       const pct=(x.total>0)?(' '+Math.floor(100*x.received/x.total)+'%'):'';
       const buttons=[];
       if(x.state==='in_progress'){
@@ -285,7 +297,11 @@ _JS = """
   }
   async function openDownloadsPanel(){
     clearInterval(window.__pwb_dl_timer);
-    const pick=r=>{ if(r.act==='openDir') api.open_downloads(); else api.open_in_folder(r.value); };
+    const pick=async r=>{
+      if(r.act==='openDir'){ api.open_downloads(); return; }
+      if(r.act==='clearFinished'){ await api.clear_finished_downloads(); openDownloadsPanel(); return; }
+      api.open_in_folder(r.value);
+    };
     const show=async()=>{ const l=await api.get_downloads()||[]; openPanel('下载管理', dlRows(l), pick); };
     await show();
     window.__pwb_dl_timer=setInterval(()=>{
@@ -299,7 +315,10 @@ _JS = """
       {label:'📤 导出书签（Netscape HTML）', act:'export'},
       {label:'📥 导入书签（选择 HTML 文件）', file:true, onFile:async text=>{ await api.import_bookmarks(text); openBookmarksPanel(); }},
     ].concat(bookmarks.map(x=>({label:x.title, sub:x.url, value:x.url,
-      buttons:[{label:'🗑', title:'删除书签', fn:async()=>{ await api.remove_bookmark(x.url); openBookmarksPanel(); }}]})));
+      buttons:[
+        {label:'✎', title:'编辑书签', fn:()=>openEditBookmark(x.url, x.title)},
+        {label:'🗑', title:'删除书签', fn:async()=>{ await api.remove_bookmark(x.url); openBookmarksPanel(); }},
+      ]})));
     openPanel('书签', rows, async r=>{
       if(r.act==='export'){
         const p=await api.export_bookmarks();
@@ -308,6 +327,21 @@ _JS = """
         return;
       }
       api.navigate(r.value);
+    });
+  }
+  function openEditBookmark(oldUrl, oldTitle){
+    let et=oldTitle||'', eu=oldUrl||'';
+    const rows=[
+      {input:'书签标题', value:et, onInput:v=>{ et=v; }},
+      {input:'书签网址', value:eu, onInput:v=>{ eu=v; }},
+      {label:'💾 保存修改', act:'save'},
+    ];
+    openPanel('编辑书签', rows, async r=>{
+      if(r.act==='save'){
+        const ok=await api.update_bookmark(oldUrl, eu, et);
+        if(ok) openBookmarksPanel();
+        else openPanel('编辑书签', [{label:'保存失败：网址为空、与其他书签重复或未找到'}], null);
+      }
     });
   }
   let histQuery='';
@@ -350,12 +384,26 @@ _JS = """
     if(a==='shot'){closePanel();menu.classList.remove('on');doScreenshot();}
     if(a==='print'){closePanel();menu.classList.remove('on');api.print_page();}
     if(a==='pdf'){closePanel();menu.classList.remove('on');doPdf();}
+    if(a==='mhtml'){closePanel();menu.classList.remove('on');doMhtml();}
     if(a==='split'){closePanel();menu.classList.remove('on');api.toggle_split();}
     if(a==='clear'){api.clear_history();}
     if(a==='cleardata'){const ok=await api.clear_browsing_data();panelNote('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）');}
     if(a==='reopen'){closePanel();menu.classList.remove('on');api.reopen_tab();}
     if(a==='priv'){const s=await api.get_settings();s.private=!s.private;const ns=await api.save_settings(s);state.private=!!ns.private;render();if(ns.private) api.clear_browsing_data();}
     if(a==='dark'){const s=await api.get_settings();s.dark=!s.dark;await api.save_settings(s);root.classList.toggle('dark',s.dark);}
+    if(a==='keys'){openPanel('快捷键一览', [
+      {label:'Ctrl+T', sub:'新建标签页'},
+      {label:'Ctrl+W', sub:'关闭当前标签页'},
+      {label:'Ctrl+Shift+T', sub:'重新打开关闭的标签页'},
+      {label:'Ctrl+L', sub:'聚焦地址栏'},
+      {label:'Ctrl+F', sub:'页内查找（Enter 下一个 / Shift+Enter 上一个）'},
+      {label:'F5', sub:'刷新'},
+      {label:'Ctrl+D', sub:'收藏当前页面'},
+      {label:'Alt+← / Alt+→', sub:'后退 / 前进'},
+      {label:'Ctrl+= / Ctrl+- / Ctrl+0', sub:'放大 / 缩小 / 重置缩放'},
+      {label:'Ctrl+Shift+B', sub:'显示/隐藏收藏夹栏'},
+      {label:'Enter（查找栏）', sub:'下一个匹配；Shift+Enter 上一个'},
+    ], null);}
     if(a==='about')openPanel('关于', [{label:'PyWebView Browser v0.2.0',sub:'pywebview + Edge WebView2'}], null);
   });
   $('#pwb-favtoggle').onchange=toggleFav;

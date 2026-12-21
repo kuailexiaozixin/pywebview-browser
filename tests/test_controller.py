@@ -426,3 +426,17 @@ def test_export_and_import_bookmarks(ctl, tmp_path):
     assert [b["url"] for b in c2.get_bookmarks()] == ["https://a.com", "https://b.com"]
     assert ctl.import_bookmarks("not a bookmark file") == 0
     assert ctl.import_bookmarks("") == 0
+
+
+def test_update_bookmark_and_clear_downloads_persist(ctl, tmp_path):
+    from pwbrowser.store import record_download
+
+    ctl.navigate("https://a.com")
+    ctl.toggle_bookmark()
+    assert ctl.update_bookmark("https://a.com", "https://a.com", "Renamed") is True
+    record_download(ctl.data, "https://e/x.zip", "C:/dl/x.zip", "completed")
+    assert ctl.clear_finished_downloads() == 1
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.get_bookmarks()[0]["title"] == "Renamed"
+    assert c2.get_downloads() == []
+    assert ctl.save_mhtml() is None  # 无原生动作时安全返回 None
