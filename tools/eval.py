@@ -131,6 +131,8 @@ def main() -> int:
               f"count={out.get('domains_count')} missing={out.get('domains_missing')}")
         check("E11-cdp-protocol-endpoint", bool(out.get("protocol_ok")),
               f"protocol_ok={out.get('protocol_ok')} domains={out.get('protocol_domains')}")
+        check("E12-page-load-ms", out.get("page_load_ms") is not None and out.get("page_load_ms", 9999) <= 5000,
+              f"page_load_ms={out.get('page_load_ms')} err={out.get('page_load_err')}")
         a11y = out.get("a11y") or {}
         check("E6-a11y-accessible-names", a11y.get("missing") == [],
               f"total={a11y.get('total')} missing={a11y.get('missing')}")

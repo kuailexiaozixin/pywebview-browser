@@ -114,6 +114,14 @@ try {
   out.clear_data_ok = (await apiCall('window.pywebview.api.clear_browsing_data()')) === true;
 } catch (e) { out.privacy_history_unchanged = false; out.clear_data_ok = false; out.privacy_err = e.message; }
 
+// 4) 真实页面加载耗时（performance.timing 轮询，避免事件丢失）
+try {
+  await send('Page.navigate', { url: base + '/page2.html?e12=' + Date.now() });
+  await waitFor(READY, 10000);
+  const ms = await ev(`performance.timing.loadEventEnd - performance.timing.navigationStart`, false);
+  out.page_load_ms = ms > 0 ? ms : null;
+} catch (e) { out.page_load_ms = null; out.page_load_err = e.message; }
+
 console.log('EVAL ' + JSON.stringify(out));
 ws.close();
 process.exit(0);
