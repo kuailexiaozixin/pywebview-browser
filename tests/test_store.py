@@ -113,3 +113,18 @@ def test_remove_history_single_and_by_url(tmp_path):
     assert remove_history(data, "https://a.com") is True
     assert [h["url"] for h in data["history"]] == ["https://b.com"]
     assert remove_history(data, "https://none.com") is False
+
+
+def test_merge_bookmarks_dedupe_and_count(tmp_path):
+    from pwbrowser.store import merge_bookmarks
+
+    data = load_data(tmp_path / "data.json")
+    merge_bookmarks(data, [{"url": "https://a.com", "title": "A"}])
+    added = merge_bookmarks(data, [
+        {"url": "https://a.com", "title": "A2"},
+        {"url": "https://b.com", "title": "B"},
+        {"url": "", "title": "bad"},
+    ])
+    assert added == 1
+    assert [b["url"] for b in data["bookmarks"]] == ["https://a.com", "https://b.com"]
+    assert data["bookmarks"][0]["title"] == "A"

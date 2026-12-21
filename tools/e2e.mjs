@@ -66,7 +66,7 @@ const shot = async name => {
   return p;
 };
 const results = [];
-const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`[${((Date.now()-T0)/1000).toFixed(1)}s] ${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
 const finish = () => {
   const failed = results.filter(r => !r.ok).length;
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify({ results, failed }, null, 2));
@@ -74,7 +74,8 @@ const finish = () => {
   try { ws.close(); } catch (_) {}
   process.exit(failed ? 1 : 0);
 };
-setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 90000);
+const T0 = Date.now();
+setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 180000);
 
 const READY = `(function(){var a=window.pywebview&&window.pywebview.api;
   return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function');})()`;
@@ -159,6 +160,20 @@ await fire(`(function(){var b=document.querySelector('#pwb-items .pwb-act'); if(
 await sleep(600);
 const bms = await apiCall('window.pywebview.api.get_bookmarks()');
 check('bookmark-removed', bms.length === 0, `count=${bms.length}`);
+await fire(`document.getElementById('pwb-x').click()`);
+
+// 7.5c) 书签导入/导出（Netscape HTML）
+let expPath = null;
+try { expPath = await apiCall('window.pywebview.api.export_bookmarks()'); } catch (_) {}
+check('bookmark-export', !!expPath && fs.existsSync(expPath), String(expPath || ''));
+let addedN = -1;
+try { addedN = await apiCall(`window.pywebview.api.import_bookmarks('<html><body><DL><DT><A HREF="http://localhost:8765/page2.html">Imported Page2</A></DL></body></html>')`); } catch (_) {}
+check('bookmark-import', addedN === 1, `added=${addedN}`);
+const bms2 = await apiCall('window.pywebview.api.get_bookmarks()');
+check('bookmark-imported-listed', bms2.length === 1 && bms2[0].url.endsWith('page2.html'), `count=${bms2.length}`);
+await fire(`document.querySelector('[data-act=bm]').click()`);
+await sleep(700);
+await shot('25-bookmarks-import-export.png');
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 7.6) 选项卡组：右键第一个标签 → 加入新分组

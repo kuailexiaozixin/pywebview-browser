@@ -198,3 +198,10 @@
 28. `SourceChanged/HistoryChanged` 钩子记录历史时不能只判 `url != tab.url`（首次加载 URL 与标签初始值相同会漏记）；
     应以“首次或 URL 变化 + 连续去重”为准（用 `_last_hist_url` 去重），起始页与隐私模式跳过。
 29. NTP 最近访问用 `api.get_history(8)` 并过滤 `/newtab` 自身，避免把本地起始页写入最近列表。
+
+
+## 十四、持续审查记录（书签互通与 e2e 超时）
+30. 书签互通选 Netscape Bookmark HTML（Edge/Chrome/Firefox 通用），解析用标准库 `html.parser`（处理嵌套 DL、
+    实体、无标题项），导入合并按 URL 去重；导出落盘到数据目录可由 `open_in_folder` 打开（受允许根约束）。
+31. 端到端脚本总超时需留足余量（步骤多、偶发慢启动/重试累加）；e2e 全局超时设为 180s 并在 PASS 行打印耗时，
+    便于定位慢步骤，避免把偶发慢跑误判为挂死。

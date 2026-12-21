@@ -251,3 +251,15 @@
   `test_remove_history_persists`、`test_startpage.py::test_html_has_recent_history_section`、
   `test_app.py::test_install_nav_hook_records_initial_page_once`；
   e2e `history-search-empty`/`history-search-match`/`history-single-delete`/`ntp-recent-history` + `24-history-search.png`。
+
+
+## 33. 书签导入 / 导出（Netscape Bookmark HTML，兼容 Edge/Chrome/Firefox）
+- 用：书签面板顶部“📤 导出书签（Netscape HTML）” → 写入 `data/bookmarks.html` 并显示路径（可打开所在文件夹）；
+  “📥 导入书签（选择 HTML 文件）” → 读取所选 HTML，解析并按 URL 去重合并，面板即时刷新。
+- 实现：`bookmarks.py`（纯标准库：`to_netscape_html` / `parse_netscape_html`，嵌套 DL、HTML 实体、
+  跳过 `javascript:`/`data:`/`vbscript:` 与空 URL）；`store.merge_bookmarks` 去重计数；
+  `controller.export_bookmarks()/import_bookmarks(html)`；`ui.py` 面板 `file` 行用
+  `FileReader.readAsText` 调 `api.import_bookmarks`。
+- 测试：`tests/test_bookmarks.py`（往返、Chrome 嵌套导出、非法 scheme 跳过、坏输入、空 URL）、
+  `test_store.py::test_merge_bookmarks_dedupe_and_count`、`test_controller.py::test_export_and_import_bookmarks`；
+  e2e `bookmark-export`（文件真实写入）、`bookmark-import`、`bookmark-imported-listed` + `25-bookmarks-import-export.png`。

@@ -182,6 +182,25 @@ class Controller:
             self._persist()
         return removed
 
+    def export_bookmarks(self):
+        from pwbrowser.bookmarks import to_netscape_html
+
+        out = os.path.join(os.path.dirname(os.path.abspath(self.data_path)), "bookmarks.html")
+        try:
+            with open(out, "w", encoding="utf-8") as f:
+                f.write(to_netscape_html(self.data.get("bookmarks", [])))
+            return out
+        except OSError:
+            return None
+
+    def import_bookmarks(self, html: str) -> int:
+        from pwbrowser.bookmarks import parse_netscape_html
+
+        added = store.merge_bookmarks(self.data, parse_netscape_html(html or ""))
+        if added:
+            self._persist()
+        return added
+
     def clear_history(self) -> None:
         self.data["history"] = []
         self._persist()

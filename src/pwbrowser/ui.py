@@ -206,6 +206,14 @@ _JS = """
     panelItems.innerHTML='';
     if(!rows.length){ const d=document.createElement('div'); d.className='pwb-item'; d.textContent='（空）'; panelItems.appendChild(d); }
     rows.forEach(r=>{
+      if(r.file){
+        const d=document.createElement('div'); d.className='pwb-item'; d.style.cursor='default';
+        const lab=document.createElement('span'); lab.textContent=r.label+' '; d.appendChild(lab);
+        const fi=document.createElement('input'); fi.type='file'; fi.accept='.html,.htm,text/html';
+        fi.onclick=(ev)=>ev.stopPropagation();
+        fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ r.onFile && r.onFile(String(rd.result||'')); }; rd.readAsText(f); };
+        d.appendChild(fi); panelItems.appendChild(d); return;
+      }
       if(r.input){
         const inp=document.createElement('input');
         inp.id='pwb-filter'; inp.placeholder=r.input; inp.value=r.value||'';
@@ -287,9 +295,20 @@ _JS = """
   }
   async function openBookmarksPanel(){
     await refreshBookmarks();
-    const rows=bookmarks.map(x=>({label:x.title, sub:x.url, value:x.url,
-      buttons:[{label:'🗑', title:'删除书签', fn:async()=>{ await api.remove_bookmark(x.url); openBookmarksPanel(); }}]}));
-    openPanel('书签', rows, r=>api.navigate(r.value));
+    const rows=[
+      {label:'📤 导出书签（Netscape HTML）', act:'export'},
+      {label:'📥 导入书签（选择 HTML 文件）', file:true, onFile:async text=>{ await api.import_bookmarks(text); openBookmarksPanel(); }},
+    ].concat(bookmarks.map(x=>({label:x.title, sub:x.url, value:x.url,
+      buttons:[{label:'🗑', title:'删除书签', fn:async()=>{ await api.remove_bookmark(x.url); openBookmarksPanel(); }}]})));
+    openPanel('书签', rows, async r=>{
+      if(r.act==='export'){
+        const p=await api.export_bookmarks();
+        if(p) openPanel('导出书签', [{label:'已导出：'+p, sub:'点击打开所在文件夹', value:p}], rr=>api.open_in_folder(rr.value));
+        else panelNote('导出书签','导出失败');
+        return;
+      }
+      api.navigate(r.value);
+    });
   }
   let histQuery='';
   async function openHistoryPanel(){

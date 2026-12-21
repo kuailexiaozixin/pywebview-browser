@@ -1,5 +1,6 @@
 """js_api 控制器测试（窗口用 stub 替身，只断言自身状态）。"""
 import pytest
+from pathlib import Path
 
 from pwbrowser import controller as C
 
@@ -408,3 +409,20 @@ def test_remove_history_persists(ctl, tmp_path):
     c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
     assert c2.data["history"] == []
     assert ctl.remove_history("https://a.com", ts) is False
+
+
+def test_export_and_import_bookmarks(ctl, tmp_path):
+    ctl.navigate("https://a.com")
+    ctl.toggle_bookmark()
+    path = ctl.export_bookmarks()
+    assert path and Path(path).is_file()
+    text = Path(path).read_text(encoding="utf-8")
+    assert "NETSCAPE-Bookmark-file-1" in text and "https://a.com" in text
+
+    n = ctl.import_bookmarks('<DL><DT><A HREF="https://b.com">B</A><DT><A HREF="https://a.com">dup</A></DL>')
+    assert n == 1
+    assert [b["url"] for b in ctl.get_bookmarks()] == ["https://a.com", "https://b.com"]
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert [b["url"] for b in c2.get_bookmarks()] == ["https://a.com", "https://b.com"]
+    assert ctl.import_bookmarks("not a bookmark file") == 0
+    assert ctl.import_bookmarks("") == 0

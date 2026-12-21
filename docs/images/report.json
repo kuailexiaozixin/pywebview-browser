@@ -81,6 +81,21 @@
       "detail": "count=0"
     },
     {
+      "name": "bookmark-export",
+      "ok": true,
+      "detail": "D:\\WebView Browser\\PyWebView Browser\\_e2e_data\\bookmarks.html"
+    },
+    {
+      "name": "bookmark-import",
+      "ok": true,
+      "detail": "added=1"
+    },
+    {
+      "name": "bookmark-imported-listed",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
       "name": "tab-ctx-menu",
       "ok": true,
       "detail": ""

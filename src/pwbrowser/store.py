@@ -144,3 +144,18 @@ def remove_history(data: dict, url: str, ts=None) -> bool:
     else:
         hist[:] = [h for h in hist if not (h.get("url") == url and h.get("ts") == ts)]
     return len(hist) != before
+
+
+def merge_bookmarks(data: dict, items: list) -> int:
+    """把 [{url,title}] 合并进书签（按 url 去重），返回新增数量。"""
+    marks = data.setdefault("bookmarks", [])
+    known = {b.get("url") for b in marks}
+    added = 0
+    for it in items or []:
+        url = str(it.get("url") or "").strip()
+        if not url or url in known:
+            continue
+        marks.append({"url": url, "title": str(it.get("title") or url), "ts": time.time()})
+        known.add(url)
+        added += 1
+    return added

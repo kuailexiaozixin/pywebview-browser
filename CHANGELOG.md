@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - History panel search filter + single-entry delete; local new-tab "recent" section;
   accessible action buttons (`title`/`aria-label`).
+- Bookmark import/export in Netscape Bookmark HTML (Edge/Chrome compatible).
 
 ### Fixed
 - Initial page load was not recorded in history (now recorded once, deduplicated).
