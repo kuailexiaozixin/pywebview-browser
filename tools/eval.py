@@ -141,6 +141,8 @@ def main() -> int:
               f"api_ms={out.get('api_ms')} err={out.get('api_err')}")
         check("E15-cdp-target-page", out.get("target_page", 0) >= 1,
               f"target_page={out.get('target_page')} err={out.get('target_err')}")
+        check("E16-ntp-local-page", bool(out.get("ntp_ok")),
+              f"ntp_ok={out.get('ntp_ok')} err={out.get('ntp_err')}")
         a11y = out.get("a11y") or {}
         check("E6-a11y-accessible-names", a11y.get("missing") == [],
               f"total={a11y.get('total')} missing={a11y.get('missing')}")

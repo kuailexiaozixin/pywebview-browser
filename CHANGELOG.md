@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vertical tabs mode (left sidebar, toggle in menu, persisted).
 - Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
   shortcuts overview panel; clear finished downloads.
-- 自建评测套件.*15/15 PASS)。
+- 自建评测套件.*16/16 PASS)。
 - 同 URL 导航先写历史再置态；NTP 书签跨端口迁移规范化（`_canon_newtab` 同时改写书签/历史/主页）。
 - 同 URL 切换优化（`Controller._show_url` 与 `CoreWebView2.Reload` 替代 `load_url`，避免桥接清空；见 `test_controller.py`）。
 - 无障碍标记（`aria-label`/`title`/`placeholder` + `focus-visible` 2px outline；见 `docs/features.md` §51）。
@@ -54,6 +54,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Controller.get_history` crash on non-dict history entries; now filtered.
 - `Controller.get_downloads` returns malformed entries; now filtered. E15 CDP target page check added (15/15).
 - E5 now requires `Target` domain; E12 navigates a distinct `page3.html`; tabs probe opens distinct-URL tabs (same-URL virtual tabs don't re-inject shell).
+- E16 local new-tab page check (pwb://newtab → local server with search box).
+- e2e_real click-based checks retry once on timeout (btn-back/btn-fwd/link-real-click/tab-real-click-*).
 - `bookmarks.to_netscape_html` crash on non-dict entries; now skipped.
 - Initial page load was not recorded in history (now recorded once, deduplicated).
 - Same-URL navigation (new-tab button / Home on the local new-tab page) left the pywebview bridge

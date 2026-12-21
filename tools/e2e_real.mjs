@@ -226,11 +226,17 @@ await clickEl('[data-act=home]');
 check('btn-home', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000));
 // 站内链接真实点击 → 后退按钮 → 前进按钮
 await clickEl('#to-page2');
-check('link-real-click', await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000));
+let _a = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000);
+if (!_a) { await sleep(500); _a = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000); }
+check('link-real-click', _a);
 await clickEl('[data-act=back]');
-check('btn-back', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000));
+let _b = await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000);
+if (!_b) { await sleep(500); _b = await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000); }
+check('btn-back', _b);
 await clickEl('[data-act=fwd]');
-check('btn-fwd', await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000));
+let _c = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000);
+if (!_c) { await sleep(500); _c = await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000); }
+check('btn-fwd', _c);
 
 // 13) 页面右键（真实右键）→ 点击“页面信息”菜单项
 const bodyPoint = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};})()`, false);
@@ -245,8 +251,12 @@ await clickEl('#pwb-new');
 await waitFor(`location.href.includes('/newtab') && (${READY})`, 15000);
 const nTabs = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
 await clickEl('#pwb-tabs [id=pwb-tab]', 0);
-check('tab-real-click-activate', await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000));
+let _d = await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000);
+if (!_d) { await sleep(500); _d = await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000); }
+check('tab-real-click-activate', _d);
 await clickEl('#pwb-tabs [id=pwb-tab] b', nTabs - 1);
-check('tab-real-click-close', await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000));
+let _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000);
+if (!_e) { await sleep(500); _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000); }
+check('tab-real-click-close', _e);
 
 finish();

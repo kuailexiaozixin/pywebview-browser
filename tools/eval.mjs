@@ -133,7 +133,15 @@ try {
   out.target_page = (tg.targetInfos || []).filter(t => t.type === 'page').length;
 } catch (e) { out.target_page = 0; out.target_err = e.message; }
 
-// 5) js_api 往返延迟（注入桥响应性）
+// 5) 本地新标签页：pwb://newtab → 本地服务含搜索框
+try {
+  await ev(`(function(){window.pywebview.api.navigate('pwb://newtab');return 1;})()`, false);
+  await waitFor(`location.href.includes('/newtab') && !!document.getElementById('q')`, 12000);
+  out.ntp_ok = await ev(`(function(){ return !!document.getElementById('q') && !!document.getElementById('f'); })()`, false);
+} catch (e) { out.ntp_ok = false; out.ntp_err = e.message; }
+
+// 6) js_api 往返延迟（注入桥响应性）
+await waitFor(READY, 15000);
 try {
   const t0 = Date.now();
   await apiCall('window.pywebview.api.get_state()');
