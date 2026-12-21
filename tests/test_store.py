@@ -293,3 +293,10 @@ def test_remove_bookmark_filters_malformed(tmp_path):
     data["bookmarks"] = [{"url": "https://a.com"}, "garbage", {"url": "https://b.com"}]
     assert remove_bookmark(data, "https://a.com") is True
     assert data["bookmarks"] == [{"url": "https://b.com"}]
+
+
+def test_update_bookmark_writes_back(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["bookmarks"] = [{"url": "https://a.com", "title": "A"}, "garbage"]
+    assert update_bookmark(data, "https://a.com", "https://b.com", "B") is True
+    assert data["bookmarks"] == [{"url": "https://b.com", "title": "B"}]

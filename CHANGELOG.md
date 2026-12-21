@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `bookmarks.to_netscape_html` crash on non-dict entries; now skipped.
 - `settings.window` non-dict crashed `app.main()` at `.get('width')`; `load_data` now coerces it to `{}` (merged with defaults).
 - E17 native screenshot check (CapturePreviewAsync returns path).
+- `update_bookmark` filtered list but never wrote back to `data['bookmarks']` (edits silently lost); now writes back.
 - e2e_real back/fwd clicks routed through `navClick` (settle + retry).
 - `remove_bookmark` filters malformed entries and writes back.
 - Initial page load was not recorded in history (now recorded once, deduplicated).

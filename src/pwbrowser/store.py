@@ -203,6 +203,7 @@ def update_bookmark(data: dict, old_url: str, new_url: str, title: str = "") -> 
         return False
     marks[idx]["url"] = new_url
     marks[idx]["title"] = str(title or "").strip() or new_url
+    data["bookmarks"] = marks
     return True
 
 
