@@ -32,9 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
   shortcuts overview panel; clear finished downloads.
 - 自建评测套件 (`tools/eval.py` + `tools/eval.mjs`，`python tools/eval.py [--exe]`，产出 `docs/evaluation_report.json`，10/10 PASS)。
+- 同 URL 导航先写历史再置态；NTP 书签跨端口迁移规范化（`_canon_newtab` 同时改写书签/历史/主页）。
 - 同 URL 切换优化（`Controller._show_url` 与 `CoreWebView2.Reload` 替代 `load_url`，避免桥接清空；见 `test_controller.py`）。
 - 无障碍标记（`aria-label`/`title`/`placeholder` + `focus-visible` 2px outline；见 `docs/features.md` §51）。
-- pytest 150 通过、e2e 74/74、e2e_real 53/53。
+- pytest 164 通过、e2e 74/74、e2e_real 53/53。
 
 ### Performance
 - Initial navigation via native `CoreWebView2.Navigate`; skip env interception when no extensions;

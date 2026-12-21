@@ -208,7 +208,8 @@ class Controller:
         t = self.tabs.active()
         if not t:
             return False
-        added = store.toggle_bookmark(self.data, t.url, t.title)
+        url = self._canon_url(t.url) if t.url == self.start_url else t.url
+        added = store.toggle_bookmark(self.data, url, t.title)
         self._persist()
         return added
 
@@ -435,6 +436,18 @@ class Controller:
             t.url = canon(t.url)
             t.back = [canon(x) for x in t.back]
             t.forward = [canon(x) for x in t.forward]
+        for b in self.data.get("bookmarks", []):
+            if isinstance(b, dict) and b.get("url"):
+                b["url"] = canon(b["url"])
+        for h in self.data.get("history", []):
+            if isinstance(h, dict) and h.get("url"):
+                h["url"] = canon(h["url"])
+        home = self.data["settings"].get("home")
+        if isinstance(home, str) and self._NEWTAB_RE.match(home):
+            self.data["settings"]["home"] = NEWTAB
+
+    def _canon_url(self, url: str) -> str:
+        return NEWTAB if self._NEWTAB_RE.match(url or "") else url
 
     def _target(self, url: str) -> str:
         """内部地址映射：pwb://newtab → 本地新标签页 URL（未启动本地服务时为空串）。"""

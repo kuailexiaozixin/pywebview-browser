@@ -83,6 +83,30 @@ def test_toggle_bookmark(ctl):
     assert ctl.get_bookmarks() == []
 
 
+def test_ntp_bookmark_canonicalized(ctl):
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl.navigate("pwb://newtab")
+    assert ctl.toggle_bookmark() is True
+    assert ctl.get_bookmarks()[0]["url"] == "pwb://newtab"
+    assert ctl.toggle_bookmark() is False
+    assert ctl.get_bookmarks() == []
+
+
+def test_canon_newtab_rewrites_bookmarks_history_home(tmp_path):
+    import json
+
+    p = tmp_path / "data.json"
+    p.write_text(json.dumps({
+        "settings": {"home": "http://127.0.0.1:111/newtab"},
+        "bookmarks": [{"url": "http://127.0.0.1:111/newtab", "title": "N"}],
+        "history": [{"url": "http://127.0.0.1:222/newtab", "title": "H", "ts": 1}],
+    }), encoding="utf-8")
+    c = C.Controller(FakeWindow(), p)
+    assert c.data["settings"]["home"] == "pwb://newtab"
+    assert c.data["bookmarks"][0]["url"] == "pwb://newtab"
+    assert c.data["history"][0]["url"] == "pwb://newtab"
+
+
 def test_get_extensions_lists_installed(ctl, tmp_path):
     import json
 

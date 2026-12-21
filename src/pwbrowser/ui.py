@@ -266,7 +266,7 @@ _JS = """
     $('[data-act=fwd]').disabled=!state.can_forward;
     $('#pwb-priv').style.display=state.private?'inline-block':'none';
     const star=$('#pwb-star');
-    if(star){ const on=bookmarks.some(b=>b.url===state.url); star.classList.toggle('on',on); star.title=on?'取消收藏 (Ctrl+D)':'收藏此页 (Ctrl+D)'; }
+    if(star){ const cur=state.start&&state.url===state.start?'pwb://newtab':state.url; const on=bookmarks.some(b=>b.url===cur); star.classList.toggle('on',on); star.title=on?'取消收藏 (Ctrl+D)':'收藏此页 (Ctrl+D)'; }
     const ft=$('#pwb-favtoggle'); if(ft) ft.checked=favOn();
     renderFav();
     syncPad();

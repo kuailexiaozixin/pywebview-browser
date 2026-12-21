@@ -33,7 +33,8 @@ def test_star_handler_awaits_refresh():
 
 def test_star_on_uses_strict_url_match():
     js = ui.chrome_js()
-    assert "bookmarks.some(b=>b.url===state.url)" in js
+    assert "cur=state.start&&state.url===state.start?" in js
+    assert "bookmarks.some(b=>b.url===cur)" in js
     assert "star.classList.toggle('on',on)" in js
 
 
