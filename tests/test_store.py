@@ -269,3 +269,10 @@ def test_remove_history_skips_malformed(tmp_path):
     data["history"] = [{"url": "https://h.com", "ts": 1}, "garbage"]
     assert remove_history(data, "https://h.com", 1) is True
     assert data["history"] == []
+
+
+def test_toggle_bookmark_recovers_non_list(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["bookmarks"] = "notalist"
+    assert toggle_bookmark(data, "https://a.com", "A") is True
+    assert data["bookmarks"] == [{"url": "https://a.com", "title": "A", "ts": data["bookmarks"][0]["ts"]}]

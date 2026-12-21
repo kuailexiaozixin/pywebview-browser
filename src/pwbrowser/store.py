@@ -84,9 +84,11 @@ def record_history(data: dict, url: str, title: str) -> None:
 
 
 def toggle_bookmark(data: dict, url: str, title: str) -> bool:
-    marks = data["bookmarks"]
+    marks = data.get("bookmarks")
+    if not isinstance(marks, list):
+        marks = data["bookmarks"] = []
     for i, b in enumerate(marks):
-        if b["url"] == url:
+        if isinstance(b, dict) and b.get("url") == url:
             del marks[i]
             return False
     marks.append({"url": url, "title": title or url, "ts": time.time()})
