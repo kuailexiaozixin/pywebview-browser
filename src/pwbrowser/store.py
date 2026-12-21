@@ -114,7 +114,7 @@ def record_download(data: dict, uri: str, path: str, state: str = "in_progress",
 
 def update_download_progress(data: dict, path: str, received: int, total: int) -> bool:
     for d in data.get("downloads", []):
-        if d["path"] == path:
+        if isinstance(d, dict) and d.get("path") == path:
             d["received"] = received
             d["total"] = total
             return True
@@ -123,7 +123,7 @@ def update_download_progress(data: dict, path: str, received: int, total: int) -
 
 def update_download(data: dict, path: str, state: str) -> bool:
     for d in data.get("downloads", []):
-        if d["path"] == path:
+        if isinstance(d, dict) and d.get("path") == path:
             d["state"] = state
             return True
     return False
@@ -201,7 +201,7 @@ def update_bookmark(data: dict, old_url: str, new_url: str, title: str = "") -> 
 
 def clear_finished_downloads(data: dict) -> int:
     ds = data.get("downloads", [])
-    kept = [d for d in ds if d.get("state") == "in_progress"]
+    kept = [d for d in ds if isinstance(d, dict) and d.get("state") == "in_progress"]
     removed = len(ds) - len(kept)
     if removed:
         data["downloads"] = kept

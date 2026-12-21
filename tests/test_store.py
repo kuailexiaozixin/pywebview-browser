@@ -10,6 +10,8 @@ from pwbrowser.store import (
     toggle_bookmark,
     merge_bookmarks,
     record_download,
+    update_download,
+    clear_finished_downloads,
 )
 
 
@@ -236,3 +238,18 @@ def test_record_download_recovers_non_list_downloads(tmp_path):
     record_download(data, "https://e/x.zip", "C:/x.zip")
     assert isinstance(data["downloads"], list)
     assert data["downloads"][0]["path"] == "C:/x.zip"
+
+
+def test_clear_finished_downloads_skips_malformed(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["downloads"] = [{"path": "C:/a.zip", "state": "in_progress"}, "garbage", {"state": "completed"}]
+    n = clear_finished_downloads(data)
+    assert n == 2  # garbage + completed 被清除
+    assert [d["path"] for d in data["downloads"]] == ["C:/a.zip"]
+
+
+def test_update_download_skips_malformed(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    data["downloads"] = [{"path": "C:/a.zip"}, "garbage"]
+    assert update_download(data, "C:/a.zip", "completed") is True
+    assert data["downloads"][0]["state"] == "completed"
