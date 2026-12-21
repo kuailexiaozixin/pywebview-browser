@@ -410,4 +410,16 @@ await fire(`(function(){var q=document.getElementById('q'); if(!q) return 0; q.v
 check('ntp-search-navigate-toolbar', await waitFor(`location.href.includes('page2.html') && (${READY})`, 15000));
 await shot('30-same-url-nav-fixed.png');
 
+// 13.3) 标签右键“关闭其他标签页”
+await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:60,clientY:22}))`);
+await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none'`, 3000);
+await fire(`(function(){var d=[...document.querySelectorAll('#pwb-ctx div')].find(x=>x.textContent.includes('关闭其他标签页')); if(d){d.click(); return 1;} return 0;})()`);
+await sleep(1200);
+let closeOthersOk = false;
+for (let i = 0; i < 15 && !closeOthersOk; i++) {
+  try { const sc = await apiCall('window.pywebview.api.get_state()', 3000); if (sc.tabs.length === 1) closeOthersOk = true; } catch (_) {}
+  if (!closeOthersOk) await sleep(300);
+}
+check('tab-close-others', closeOthersOk);
+
 finish();

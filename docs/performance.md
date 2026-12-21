@@ -73,3 +73,10 @@ e2e 探针 CDP `send` 增加 10s 超时防挂死；探针 `READY` 判定收紧�
 
 > 说明：`READY` 收紧后测量更贴近「用户可操作」时刻；开发模式复测同量级（cdp 1589 / ready 1660 /
 > page_load 130 / back 94 / new_tab 62）。
+
+
+## 启动下限剖析（导入耗时）
+开发模式实测：`import webview` 约 **173ms**（其中 `webview.http` 106ms：bottle/wsgiref/http.server/ssl），
+`import webview.platforms.edgechromium`（CLR + WinForms + WebView2 程序集）约 **422ms**；合计 ~0.6s，
+叠加 PyInstaller 引导与 `msedgewebview2.exe` 环境初始化构成 `cdp_ms` 的固定下限。导入名次（cum）：
+`webview.http 106ms / wsgiref.simple_server 39ms / bottle 37ms / http.server 27ms / logging 18ms`。

@@ -26,7 +26,7 @@ python main.py
 
 | 功能 | 说明 | 快捷键 |
 |---|---|---|
-| 多标签 / 垂直标签页 | 水平标签条或左侧垂直标签栏（菜单勾选“垂直标签页”，持久化） | `Ctrl+T` / `Ctrl+W` |
+| 多标签 / 垂直标签页 | 水平标签条或左侧垂直标签栏（菜单勾选“垂直标签页”，持久化）；右键标签：关闭/复制地址/关闭其他/分组 | `Ctrl+T` / `Ctrl+W` |
 | 本地新标签页 | 默认主页 `pwb://newtab`：本地 127.0.0.1 瞬时页，搜索框 + 书签快捷方式，离线可用 | 新标签/主页 |
 | 前进/后退/刷新/主页 | 优先 WebView2 原生 `GoBack/GoForward/Reload`（真实导航历史，页内点击也同步地址栏/按钮）；无原生时回退标签栈 | `Alt+←/→`、`F5` |
 | 真实导航历史 | `HistoryChanged/SourceChanged` 钩子同步 URL、前进后退态与历史记录 | — |
@@ -89,7 +89,7 @@ tools/          自动化验证：e2e.py（编排）+ e2e.mjs（CDP）+ site/ + 
 
 ```bash
 python -m pytest        # 125 用例（含同 URL 导航重载修复、书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航）
-python tools/e2e.py     # 66 项 CDP 端到端检查 + 30 张界面截图 → docs/images/
+python tools/e2e.py     # 67 项 CDP 端到端检查 + 30 张界面截图 → docs/images/
 ```
 
 ## 性能与基准

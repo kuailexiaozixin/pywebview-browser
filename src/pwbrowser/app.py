@@ -205,8 +205,18 @@ def _toggle_split(window, ctl: Controller) -> bool:
     form = window.native
     existing = getattr(ctl, "_split_view", None)
     if existing is not None:
+        def _remove() -> None:
+            try:
+                form.Controls.Remove(existing)
+            except Exception:
+                pass
+            try:
+                existing.Dispose()
+            except Exception:
+                pass
+
         try:
-            _ui_invoke(window, lambda: form.Controls.Remove(existing))
+            _ui_invoke(window, _remove)
         except Exception:
             pass
         ctl._split_view = None

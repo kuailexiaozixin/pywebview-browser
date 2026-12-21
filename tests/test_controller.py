@@ -470,3 +470,17 @@ def test_same_url_without_native_falls_back_to_load_url(ctl):
     ctl._loaded_url = "https://a.com"
     ctl.navigate("https://a.com")
     assert ctl.window.urls == ["https://a.com", "https://a.com"]
+
+
+def test_close_other_tabs(ctl):
+    ctl.new_tab("https://b.com")
+    ctl.new_tab("https://c.com")
+    assert len(ctl.get_state()["tabs"]) == 3
+    ctl.close_other_tabs(1)
+    st = ctl.get_state()
+    assert len(st["tabs"]) == 1 and st["tabs"][0]["url"] == "https://b.com"
+    assert st["url"] == "https://b.com"
+    ctl.close_other_tabs(9)  # 越界 no-op
+    assert len(ctl.get_state()["tabs"]) == 1
+    ctl.reopen_tab()
+    assert len(ctl.get_state()["tabs"]) == 2

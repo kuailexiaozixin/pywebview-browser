@@ -158,7 +158,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=22005"
+      "detail": "size=22138"
     },
     {
       "name": "extensions-manager",
@@ -327,6 +327,11 @@
     },
     {
       "name": "ntp-search-navigate-toolbar",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab-close-others",
       "ok": true,
       "detail": ""
     }

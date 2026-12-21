@@ -341,3 +341,13 @@
 - 性能：桥接等待轮询 50→30ms；e2e 探针 CDP `send` 加 10s 超时（防偶发挂死拖到全局超时）；
   探针 `READY` 收紧为“标签条已渲染”，测量更真实。冻结 EXE 复测 `new_tab 61ms`、`back 92–94ms`。
 - 测试：e2e 新增 `shortcut-ctrl-h-history`、`shortcut-ctrl-j-downloads`（共 66 项）；`test_startpage` 校验去重逻辑。
+
+
+## 42. 标签右键增强 / 垂直标签栏细化 / 分屏资源释放
+- 标签右键菜单新增“复制标签页地址”“关闭其他标签页”（`controller.close_other_tabs(i)`：保留目标标签并激活、
+  其余压入重开栈、越界安全 no-op）。
+- 垂直标签栏的新建按钮显示“新建标签页”文案（CSS `::after`，不改变 DOM 文本）。
+- 分屏关闭时对第二个 WebView2 执行 `Remove` + `Dispose()`，释放控件与渲染资源。
+- 测试：`tests/test_controller.py::test_close_other_tabs`；e2e `tab-close-others`（67 项）；
+  冻结 EXE 复测 `back 93–94ms / new_tab 62–63ms / api 2ms`；`docs/performance.md` 补充导入耗时剖析
+  （开发模式 `import webview 173ms`、`edgechromium+clr 422ms`，解释启动下限）。

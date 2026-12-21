@@ -106,6 +106,19 @@ class Controller:
         else:
             self.new_tab()
 
+    def close_other_tabs(self, i: int | None = None) -> None:
+        idx = self.tabs.index if i is None else i
+        if not (0 <= idx < len(self.tabs.tabs)):
+            return
+        keep = self.tabs.tabs[idx]
+        for k, t in enumerate(self.tabs.tabs):
+            if k != idx and t.url:
+                self._closed.append((t.url, t.title))
+        del self._closed[:-20]
+        self.tabs.tabs = [keep]
+        self.tabs.index = 0
+        self._after_navigate(keep.url)
+
     def reopen_tab(self) -> None:
         if not self._closed:
             return

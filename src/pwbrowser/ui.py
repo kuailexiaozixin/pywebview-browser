@@ -79,6 +79,7 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 #pwb.vtabs #pwb-tab{max-width:none;width:100%;border-radius:6px;padding:7px 9px}
 #pwb.vtabs #pwb-tab.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #pwb.vtabs #pwb-new{width:100%;height:32px;text-align:left;padding:0 9px;border-radius:6px;border:1px dashed var(--line);margin-top:4px;flex:none}
+#pwb.vtabs #pwb-new::after{content:'新建标签页';font-size:13px;margin-left:4px}
 </style>
 """
 
@@ -222,7 +223,9 @@ _JS = """
       x.onclick=(e)=>{ e.stopPropagation(); api.close_tab(i); };
       el.oncontextmenu=(e)=>{
         e.preventDefault(); e.stopPropagation();
-        const items=[{label:'关闭标签', fn:()=>api.close_tab(i)}];
+        const items=[{label:'关闭标签', fn:()=>api.close_tab(i)},
+                     {label:'复制标签页地址', fn:()=>copy(t.url)},
+                     {label:'关闭其他标签页', fn:()=>api.close_other_tabs(i)}];
         if(t.group) items.push({label:'移出分组“'+t.group+'”', fn:async()=>{ state=await api.set_group(i,'',''); render(); }});
         else items.push({label:'加入新分组', fn:async()=>{ const g=nextGroup(); state=await api.set_group(i,g.name,g.color); render(); }});
         showCtx(e.clientX,e.clientY,items);
