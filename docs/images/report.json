@@ -36,6 +36,11 @@
       "detail": ""
     },
     {
+      "name": "addr-autocomplete-hides-on-blur",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "menu-opens",
       "ok": true,
       "detail": ""

@@ -154,7 +154,17 @@ try {
   out.tab_selected = await ev(`(function(){var a=document.querySelector('#pwb-tabs [id=pwb-tab].on'); return !!(a && a.getAttribute('aria-selected')==='true');})()`, false);
 } catch (e) { out.tab_roles = 0; out.tab_selected = false; }
 
-// 8) js_api 往返延迟（注入桥响应性）
+// 8) 自动补全回归：失焦后下拉隐藏
+try {
+  await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="http://localhost:8765/index.html">Index Page</A></DL>')`);
+  await ev(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.value='index';a.dispatchEvent(new Event('input',{bubbles:true}));return 1;})()`, false);
+  await waitFor(`getComputedStyle(document.getElementById('pwb-sugg')).display==='block'`, 4000);
+  await ev(`(function(){document.getElementById('pwb-addr').blur();return 1;})()`, false);
+  await sleep(400);
+  out.sugg_hidden_on_blur = await ev(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
+} catch (e) { out.sugg_hidden_on_blur = false; out.sugg_err = e.message; }
+
+// 9) js_api 往返延迟（注入桥响应性）
 await waitFor(READY, 15000);
 try {
   const t0 = Date.now();

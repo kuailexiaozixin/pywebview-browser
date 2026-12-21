@@ -31,11 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Vertical tabs mode (left sidebar, toggle in menu, persisted).
 - Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
   shortcuts overview panel; clear finished downloads.
-- 自建评测套件.*18/18 PASS)。
+- 自建评测套件.*19/19 PASS)。
 - 同 URL 导航先写历史再置态；NTP 书签跨端口迁移规范化（`_canon_newtab` 同时改写书签/历史/主页）。
 - 同 URL 切换优化（`Controller._show_url` 与 `CoreWebView2.Reload` 替代 `load_url`，避免桥接清空；见 `test_controller.py`）。
 - 无障碍标记（`aria-label`/`title`/`placeholder` + `focus-visible` 2px outline；见 `docs/features.md` §51）。
-- pytest 185 通过、e2e 76/76、e2e_real 53/53。
+- pytest 185 通过、e2e 77/77、e2e_real 53/53。
 
 ### Performance
 - Initial navigation via native `CoreWebView2.Navigate`; skip env interception when no extensions;

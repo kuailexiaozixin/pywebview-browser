@@ -99,6 +99,8 @@ check('addr-autocomplete-suggests', await waitFor(`getComputedStyle(document.get
 await evalJs(`(function(){document.getElementById('pwb-addr').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1;})()`, false);
 check('addr-autocomplete-keyboard-select', await waitFor(`document.querySelector('#pwb-sugg div.sel')`, 3000));
 await evalJs(`(function(){document.getElementById('pwb-addr').blur();return 1;})()`, false);
+await sleep(400);
+check('addr-autocomplete-hides-on-blur', await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false));
 await shot('01-home.png');
 
 // 2) 菜单

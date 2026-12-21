@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-22 06:39:28",
+  "date": "2026-12-22 06:55:50",
   "mode": "exe",
   "checks": [
     {
@@ -35,12 +35,12 @@
     {
       "name": "E12-page-load-ms",
       "ok": true,
-      "detail": "page_load_ms=46 err=None"
+      "detail": "page_load_ms=42 err=None"
     },
     {
       "name": "E14-api-latency-ms",
       "ok": true,
-      "detail": "api_ms=109 err=None"
+      "detail": "api_ms=110 err=None"
     },
     {
       "name": "E15-cdp-target-page",
@@ -61,6 +61,11 @@
       "name": "E18-a11y-tab-roles",
       "ok": true,
       "detail": "tab_roles=1 selected=True"
+    },
+    {
+      "name": "E19-autocomplete-hides-on-blur",
+      "ok": true,
+      "detail": "sugg_hidden_on_blur=True err=None"
     },
     {
       "name": "E6-a11y-accessible-names",
@@ -90,7 +95,7 @@
     {
       "name": "E10-virtual-tabs-memory",
       "ok": true,
-      "detail": "tabs5=5 tabs20=21 delta=-207.6MB (498.5->290.9)"
+      "detail": "tabs5=5 tabs20=21 delta=-218.0MB (507.0->289.0)"
     }
   ],
   "failed": 0,
@@ -98,9 +103,9 @@
     "contrast_min": 5.41,
     "cdp_domains": 35,
     "engine": "Edg/159.0.4402.72",
-    "mem_before_mb": 498.5,
-    "mem_after_mb": 290.9,
-    "mem_tabs_delta_mb": -207.6,
+    "mem_before_mb": 507.0,
+    "mem_after_mb": 289.0,
+    "mem_tabs_delta_mb": -218.0,
     "tabs_after_5": 5,
     "tabs_after_20": 21,
     "tabs5": 5,
