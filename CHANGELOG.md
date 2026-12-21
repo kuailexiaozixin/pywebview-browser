@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `get_history(limit<=0)` used `items[-limit:]` which returns the full list for 0; now slices from `max(0, n-limit)`.
 - `record_history` KeyError on malformed last entry (no `url` key); now uses `.get('url')`.
 - Split view second WebView2 now receives the document-start shell injection (toolbar mounts; bridge remains single-window).
+- `TabManager.from_state` KeyError on corrupted session entries (missing `url` / non-dict tab); now skips malformed tabs.
 - Initial page load was not recorded in history (now recorded once, deduplicated).
 - Same-URL navigation (new-tab button / Home on the local new-tab page) left the pywebview bridge
   cleared; now uses native `CoreWebView2.Reload()` so the bridge is rebuilt and toolbar stays.

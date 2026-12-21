@@ -169,3 +169,10 @@ def test_reorder_tabs_keeps_active():
     m.reorder(-1, 0)
     assert [t.url for t in m.tabs] == ["https://a.com", "https://c.com", "https://b.com"]
     assert m.active().url == "https://b.com"
+
+
+def test_from_state_skips_malformed_tab_entries():
+    m = TabManager.from_state({"tabs": [{"title": "no url"}, "garbage", None,
+                                          {"url": "https://ok.example", "title": "OK"}], "index": 2})
+    assert [t.url for t in m.tabs] == ["https://ok.example"]
+    assert m.index == 0  # 有效条目重排后 clamp
