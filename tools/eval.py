@@ -104,9 +104,11 @@ def main() -> int:
         time.sleep(1.5)
         node = shutil.which("node") or "node"
 
-        def run_probe(mode):
-            rr = subprocess.run([node, str(ROOT / "tools" / "eval.mjs"), str(CDP_PORT), page_url, mode],
-                                capture_output=True, text=True, timeout=120)
+        def run_probe(mode, extra=None):
+            args = [node, str(ROOT / "tools" / "eval.mjs"), str(CDP_PORT), page_url, mode]
+            if extra is not None:
+                args.append(str(extra))
+            rr = subprocess.run(args, capture_output=True, text=True, timeout=120)
             ln = next((l for l in rr.stdout.splitlines() if l.startswith("EVAL ")), "")
             if not ln:
                 raise RuntimeError("probe failed: " + rr.stdout[-200:] + rr.stderr[-200:])
@@ -114,11 +116,15 @@ def main() -> int:
 
         out = run_probe("audit")
         time.sleep(0.8)
-        mem0 = perf_mod.tree_rss_mb(proc.pid)
-        tabs_out = run_probe("tabs")
-        out["tabs_after"] = tabs_out.get("tabs_after")
+        mem1 = perf_mod.tree_rss_mb(proc.pid)          # 1 标签（起始页）
+        t5 = run_probe("tabs", 4)
+        out["tabs_after_5"] = t5.get("tabs_after")
         time.sleep(0.8)
-        mem1 = perf_mod.tree_rss_mb(proc.pid)
+        mem5 = perf_mod.tree_rss_mb(proc.pid)          # 5 标签
+        t20 = run_probe("tabs", 16)
+        out["tabs_after_20"] = t20.get("tabs_after")
+        time.sleep(0.8)
+        mem20 = perf_mod.tree_rss_mb(proc.pid)         # 21 标签
 
         check("E4-engine-version", "Edg/" in str(out.get("engine")), out.get("engine"))
         check("E5-cdp-domains", not out.get("domains_missing"),
@@ -132,10 +138,10 @@ def main() -> int:
         check("E7-a11y-focus-visible", bool(focus.get("ok")), f"{focus.get('style')} {focus.get('width')}")
         check("E8-privacy-no-history", bool(out.get("privacy_history_unchanged")))
         check("E9-clear-browsing-data", bool(out.get("clear_data_ok")))
-        delta = round(mem1 - mem0, 1)
-        check("E10-virtual-tabs-memory", out.get("tabs_after", 0) >= 21 and delta <= 60,
-              f"tabs={out.get('tabs_after')} delta={delta}MB ({mem0}->{mem1})")
-
+        delta = round(mem20 - mem1, 1)
+        check("E10-virtual-tabs-memory", out.get("tabs_after_5", 0) >= 5
+              and out.get("tabs_after_20", 0) >= 21 and delta <= 60,
+              f"tabs5={out.get('tabs_after_5')} tabs20={out.get('tabs_after_20')} delta={delta}MB ({mem1}->{mem20})")
         report = {
             "date": time.strftime("%Y-%m-%d %H:%M:%S"),
             "mode": "exe" if args.exe else "dev",
@@ -145,8 +151,12 @@ def main() -> int:
                 "contrast_min": round(worst[0], 2),
                 "cdp_domains": out.get("domains_count"),
                 "engine": out.get("engine"),
-                "mem_before_mb": mem0, "mem_after_mb": mem1, "mem_tabs_delta_mb": delta,
-                "tabs_after": out.get("tabs_after"),
+                "mem_before_mb": mem1, "mem_after_mb": mem20,
+                "mem_tabs_delta_mb": delta,
+                "tabs_after_5": out.get("tabs_after_5"),
+                "tabs_after_20": out.get("tabs_after_20"),
+                "tabs5": out.get("tabs_after_5"),
+                "tabs20": out.get("tabs_after_20"),
                 "adblock": "not implemented (0% tracker blocking by design)",
             },
             "a11y": a11y,
