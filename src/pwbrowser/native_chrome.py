@@ -11,6 +11,43 @@ from pwbrowser import store
 
 CHROME_H = 76
 
+PANEL_KINDS = ("bookmarks", "history", "downloads", "extensions")
+_PANEL_TITLES = {"bookmarks": "书签", "history": "历史记录",
+                 "downloads": "下载", "extensions": "扩展"}
+
+
+def _clean(x):
+    return x if isinstance(x, dict) else {}
+
+
+def panel_rows(ctl, kind, query=""):
+    """面板数据源（纯逻辑）：返回 (标题, [(主文本, 副文本, 载荷), ...])。
+
+    载荷语义：书签/历史=URL，下载=文件路径，扩展=目录名。query 非空时按主文本过滤。
+    """
+    if kind not in PANEL_KINDS:
+        return "", []
+    q = (query or "").strip().lower()
+    if kind == "bookmarks":
+        items = [(b.get("title") or b.get("url") or "", b.get("url") or "", b.get("url") or "")
+                 for b in map(_clean, ctl.get_bookmarks())]
+    elif kind == "history":
+        items = [(h.get("title") or h.get("url") or "", h.get("url") or "", h.get("url") or "")
+                 for h in ctl.get_history(200)]
+    elif kind == "downloads":
+        items = [(Path(d.get("path") or d.get("url") or "?").name,
+                  f'{d.get("state", "")} {d.get("size_text", "")}'.strip(),
+                  d.get("path") or "")
+                 for d in ctl.get_downloads()]
+    else:
+        items = [(e.get("name") or e.get("id") or "",
+                  f'v{e.get("version", "?")}{" · 已停用" if not e.get("enabled") else ""}',
+                  e.get("id") or "")
+                 for e in ctl.get_extensions()]
+    if q:
+        items = [r for r in items if q in r[0].lower()]
+    return _PANEL_TITLES[kind], items
+
 
 class TabViews:
     """标签索引 ↔ 子 WebView2 控件映射（纯逻辑，UI 无关，可测）。"""
@@ -89,6 +126,99 @@ def record_nav(ctl, url, title=""):
     ctl._persist()
 
 
+def open_panel(window, ctl, state, kind):
+    """右上角弹出 kind 面板（列表 + 关闭）；已开同一面板则关闭（toggle）。
+
+    点击行：书签/历史 → 当前标签打开 URL；下载 → 在文件夹中显示；扩展 → 无跳转。
+    """
+    if kind not in PANEL_KINDS:
+        return
+    from System.Drawing import Color, Point, Size
+    from System.Windows.Forms import (Button, DockStyle, FormBorderStyle,
+                                      Label, ListBox, Panel)
+
+    def ui():
+        form = window.native
+        old = state.get("panel_win")
+        if old is not None:
+            state["panel_win"] = None
+            try:
+                form.Controls.Remove(old)
+                old.Dispose()
+            except Exception:
+                pass
+            if state.get("panel_kind") == kind:
+                state["panel_kind"] = None
+                return
+        state["panel_kind"] = kind
+        title, rows = panel_rows(ctl, kind)
+
+        panel = Panel()
+        panel.BorderStyle = FormBorderStyle.FixedSingle
+        panel.BackColor = Color.White
+        panel.Size = Size(360, 440)
+
+        def close(s=None, a=None):
+            state["panel_win"] = None
+            state["panel_kind"] = None
+            try:
+                form.Controls.Remove(panel)
+                panel.Dispose()
+            except Exception:
+                pass
+
+        head = Label()
+        head.Text = title
+        head.AutoSize = False
+        head.Size = Size(280, 28)
+        head.TextAlign = 16  # MiddleLeft
+        head.Padding = __import__("System.Windows.Forms", fromlist=["Padding"]).Padding(8, 6, 0, 0)
+        panel.Controls.Add(head)
+        panel.Controls.Add(_mk_button("✕", close, (36, 26)))
+        panel.Controls[1].Left = 316
+
+        lb = ListBox()
+        lb.BorderStyle = 0
+        lb.Dock = DockStyle.Fill
+        lb.HorizontalScrollbar = False
+
+        def on_pick(s, a):
+            idx = lb.SelectedIndex
+            if not (0 <= idx < len(rows)):
+                return
+            payload = rows[idx][2]
+            lb.SelectedIndex = -1
+            if kind in ("bookmarks", "history") and payload:
+                close()
+                open_url(window, ctl, state, payload)
+            elif kind == "downloads" and payload:
+                try:
+                    ctl.open_in_folder(payload)
+                except Exception:
+                    pass
+
+        lb.SelectedIndexChanged += on_pick
+        for main, sub, _ in rows:
+            lb.Items.Add(f"{main}   {sub}" if sub and sub != main else main)
+        body = Panel()
+        body.Dock = DockStyle.Fill
+        body.Padding = __import__("System.Windows.Forms", fromlist=["Padding"]).Padding(6, 32, 6, 6)
+        body.Controls.Add(lb)
+        panel.Controls.Add(body)
+        body.BringToFront()
+
+        def on_resize(s, a):
+            panel.Location = Point(max(0, form.ClientSize.Width - 372), max(0, CHROME_H))
+
+        form.Resize += on_resize
+        on_resize(None, None)
+        form.Controls.Add(panel)
+        panel.BringToFront()
+        state["panel_win"] = panel
+
+    ui_invoke(window, ui)
+
+
 def build(window, ctl, ui_invoke):
     """在窗体顶部构建原生 chrome，并为每个标签创建子 WebView2；返回 chrome 句柄 dict。
 
@@ -102,7 +232,8 @@ def build(window, ctl, ui_invoke):
     form = window.native
     main_view = window.native.browser.webview
     state = {"tabs": TabViews(), "buttons": [], "addr": None, "panel": None,
-             "host": None, "main_view": main_view, "ready": False}
+             "host": None, "main_view": main_view, "ready": False,
+             "panel_win": None, "panel_kind": None}
 
     def ui_build():
         panel = Panel()
@@ -155,6 +286,12 @@ def build(window, ctl, ui_invoke):
         addr.KeyDown += lambda s, e: go() if e.KeyCode == 13 else None  # Enter
         bar.Controls.Add(addr)
         bar.Controls.Add(_mk_button("➤", go, (40, 28)))
+        for icon, kind in (("✩", "bookmarks"), ("⏱", "history"),
+                           ("⬇", "downloads"), ("⧉", "extensions")):
+            def open_k(s=None, a=None, k=kind):
+                open_panel(window, ctl, state, k)
+
+            bar.Controls.Add(_mk_button(icon, open_k, (34, 28)))
         state["addr"] = addr
 
         strip.Controls.Add(_mk_button("＋", new_tab, (30, 26)))

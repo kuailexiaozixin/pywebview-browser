@@ -1,8 +1,9 @@
-"""原生 chrome 纯逻辑测试（TabViews 映射 + 导航记录口径，UI 无关）。"""
+"""原生 chrome 纯逻辑测试（TabViews 映射 + 导航记录口径 + 面板数据源，UI 无关）。"""
 import pytest
 
 from pwbrowser import controller as C
-from pwbrowser.native_chrome import TabViews, record_nav
+from pwbrowser.native_chrome import (PANEL_KINDS, TabViews, panel_rows,
+                                     record_nav)
 
 
 class FakeWindow:
@@ -68,3 +69,53 @@ def test_record_nav_skips_start_private_and_dupe(ctl):
     record_nav(ctl, "https://secret.example")
     assert len(ctl.data["history"]) == n
     assert ctl.tabs.active().url == "https://secret.example"
+
+
+def test_panel_kinds_cover_edge_four():
+    assert set(PANEL_KINDS) == {"bookmarks", "history", "downloads", "extensions"}
+
+
+def test_panel_rows_bookmarks(ctl):
+    ctl.data["bookmarks"] = [{"title": "例站", "url": "https://e.com"}]
+    title, rows = panel_rows(ctl, "bookmarks")
+    assert title == "书签"
+    assert rows == [("例站", "https://e.com", "https://e.com")]
+
+
+def test_panel_rows_history(ctl):
+    ctl.data["history"] = [{"url": "https://h.com", "title": ""}]
+    title, rows = panel_rows(ctl, "history")
+    assert title == "历史记录"
+    assert rows == [("https://h.com", "https://h.com", "https://h.com")]
+
+
+def test_panel_rows_downloads(ctl):
+    ctl.data["downloads"] = [{"path": "D:/x/f.exe", "state": "completed", "url": "https://d.com/f.exe"}]
+    title, rows = panel_rows(ctl, "downloads")
+    assert title == "下载"
+    assert rows[0][0] == "f.exe" and rows[0][2] == "D:/x/f.exe"
+
+
+def test_panel_rows_extensions(ctl, tmp_path, monkeypatch):
+    from pwbrowser import extensions as X
+
+    d = tmp_path / "exts" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text('{"name":"演示","version":"1.0","manifest_version":3}', encoding="utf-8")
+    monkeypatch.setattr(X, "extensions_dir", lambda *_: tmp_path / "exts")
+    title, rows = panel_rows(ctl, "extensions")
+    assert title == "扩展"
+    assert rows and rows[0][0] == "演示" and "1.0" in rows[0][1]
+
+
+def test_panel_rows_filter_and_malformed(ctl):
+    ctl.data["bookmarks"] = [{"title": "Alpha", "url": "https://a.com"},
+                             "bad", {"title": "Beta", "url": "https://b.com"}]
+    _, rows = panel_rows(ctl, "bookmarks", query="alp")
+    assert rows == [("Alpha", "https://a.com", "https://a.com")]
+    _, empty = panel_rows(ctl, "bookmarks", query="zzz")
+    assert empty == []
+
+
+def test_panel_rows_unknown_kind(ctl):
+    assert panel_rows(ctl, "nope") == ("", [])
