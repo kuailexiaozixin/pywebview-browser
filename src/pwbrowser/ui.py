@@ -364,7 +364,9 @@ _JS = """
   }
   async function openExtPanel(){
     const l=await api.get_extensions()||[];
-    const rows=[{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'}].concat(l.map(x=>({
+    const rows=[{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'},
+      {label:'🏪 Edge 加载项（微软扩展商店）', act:'storeEdge'},
+      {label:'🏪 Chrome 应用商店（谷歌扩展商店）', act:'storeChrome'}].concat(l.map(x=>({
       label:x.name,
       sub:'v'+x.version+' · MV'+x.manifest_version+' · '+(x.enabled?'启用中':'已停用')+' · 点击移除',
       act:'remove', value:x.id,
@@ -373,6 +375,8 @@ _JS = """
     openPanel('扩展管理（data/extensions）', rows, async r=>{
       if(r.act==='openDir'){ api.open_extensions_dir(); return; }
       if(r.act==='reload'){ await api.reload_extensions(); openExtPanel(); return; }
+      if(r.act==='storeEdge'){ api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
+      if(r.act==='storeChrome'){ api.new_tab('https://chromewebstore.google.com'); return; }
       if(r.act==='remove'){ await api.remove_extension(r.value); openExtPanel(); }
     });
   }

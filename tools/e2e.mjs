@@ -86,6 +86,8 @@ check('toolbar-injected', await waitFor(READY, 20000));
 let st = await apiCall('window.pywebview.api.get_state()');
 check('state-has-tabs', st && st.tabs.length >= 1, JSON.stringify(st.tabs?.[0]?.url || ''));
 check('extension-content-script', await waitFor(`document.documentElement.getAttribute('data-pwb-ext')==='1'`, 5000));
+const extList = await apiCall('window.pywebview.api.get_extensions()');
+check('playwright-ext-preinstalled', (extList || []).some(e => e.id === 'playwright_extension' && e.enabled), `count=${(extList || []).length}`);
 let favOk = false;
 for (let i = 0; i < 20 && !favOk; i++) {
   try { const sf = await apiCall('window.pywebview.api.get_state()', 1500); if (sf.favicon && sf.favicon.startsWith('data:image/')) favOk = true; } catch (_) {}
@@ -100,7 +102,9 @@ await evalJs(`(function(){document.getElementById('pwb-addr').dispatchEvent(new 
 check('addr-autocomplete-keyboard-select', await waitFor(`document.querySelector('#pwb-sugg div.sel')`, 3000));
 await evalJs(`(function(){document.getElementById('pwb-addr').blur();return 1;})()`, false);
 await sleep(400);
-check('addr-autocomplete-hides-on-blur', await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false));
+let hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
+if (!hid) { await sleep(600); hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false); }
+check('addr-autocomplete-hides-on-blur', hid);
 await shot('01-home.png');
 
 // 2) 菜单

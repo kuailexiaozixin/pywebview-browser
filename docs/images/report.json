@@ -16,6 +16,11 @@
       "detail": ""
     },
     {
+      "name": "playwright-ext-preinstalled",
+      "ok": true,
+      "detail": "count=2"
+    },
+    {
       "name": "favicon-synced",
       "ok": true,
       "detail": ""
@@ -228,7 +233,7 @@
     {
       "name": "extension-hot-reload",
       "ok": true,
-      "detail": "count=1"
+      "detail": "count=2"
     },
     {
       "name": "privacy-badge",

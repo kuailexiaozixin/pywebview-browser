@@ -428,7 +428,7 @@
 - **同 URL 切换优化**：`Controller._show_url()` 在目标 URL 与当前显示（`nav_state`/`_loaded_url`）相同时仅持久化状态、跳过 pywebview `load_url`，避免清空 `_pywebviewready` 桥接事件（修复“新建标签/主页无反应、丢工具栏”）；同 URL 导航改用原生 `CoreWebView2.Reload()`（真实导航，会重建桥接）；标签页拖拽/重开等也走 `_show_url`。见 `test_controller.py`（`test_same_url_navigation_uses_native_reload`、`test_new_tab_same_as_current_skips_navigation`、`test_activate_same_url_tab_skips_navigation`、`test_same_url_without_native_falls_back_to_load_url`）。
 - **无障碍标记**：全部 toolbar/button/select/input/tab/role=menuitem/a 均有 `title`/`aria-label`/`placeholder`/文本名；`focus-visible` 2px outline（验证 `data-act=back`）；聚焦卡环绕标签；NTP 与面板键盘导航（`tabIndex` + `role="menuitem"`）。eval E6/E7 均 PASS（开发模式与冻结 EXE 各 10/10；EXE 退出码 2 仅为 CDP 端点就绪时序，非产品缺陷）。
 - **注意**：`tools/e2e.py` 不支持 `--exe`（只支持开发模式；用户脚本冻结包里不包含，且 e2e 需启动 `main.py`）；仅 `tools/eval.py` 支持 `--exe` 测冻结包。
-- 测试：19/19 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 188 通过，`e2e.py` 77/77，`e2e_real.py` 53/53。
+- 测试：19/19 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 190 通过，`e2e.py` 78/78，`e2e_real.py` 53/53。
 
 ## 52. 地址栏自动补全（Edge 对齐）
 
@@ -437,3 +437,13 @@
   e2e 覆盖 `addr-autocomplete-suggests` / `addr-autocomplete-keyboard-select`（共 76 项）。
 - 历史在初始化与每次导航后经 `api.get_history(80)` 刷新（`hist` 缓存）。
 - 测试：`test_ui.py::test_addr_autocomplete_suggestions`（renderSugg/`#pwb-sugg`/`get_history(80)`/`role=option` 字符串守卫）；e2e `addr-autocomplete-suggests`（导入书签后输入 'index' → 下拉出现，共 75 项）。
+
+## 53. 预装 Playwright 扩展 + 扩展商店入口
+
+- **预装 Playwright Extension**（`tools/playwright_extension/`，未打包 MV3 v0.6.0，经 `debugger/activeTab/tabs/tabGroups/storage` 权限连接 Playwright MCP/CLI 驱动浏览器）：
+  启动时 `app.ensure_preinstalled_extensions(data_dir)` 自动播种到 `data/extensions/playwright_extension/`（已存在则跳过，幂等）；
+  开发模式与冻结 EXE（spec `datas` 落在 `_internal/tools/`）均生效；经 `CoreWebView2Profile.AddBrowserExtensionAsync` 加载。
+- **扩展商店入口**：扩展面板新增「🏪 Edge 加载项（微软扩展商店）」「🏪 Chrome 应用商店（谷歌扩展商店）」，点击在应用内新标签打开商店。
+  说明：WebView2 仅支持加载**未打包**扩展（`AddBrowserExtensionAsync`），商店内 CRX 一键安装不受支持；商店页内浏览/获取扩展后可按未打包方式载入。
+- 测试：`test_app.py::test_ensure_preinstalled_extensions_seeds_playwright`（播种+幂等）、
+  `..._noop_when_src_missing`；e2e `playwright-ext-preinstalled`（`get_extensions` 含 playwright_extension 且启用，共 78 项）。

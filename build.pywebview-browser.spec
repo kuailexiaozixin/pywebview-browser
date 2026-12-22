@@ -19,6 +19,8 @@ hiddenimports = [
 datas = collect_data_files("webview")
 # 我们的包作为顶层包 pwbrowser（main.py 将 src 加入 sys.path）
 datas += [("src/pwbrowser", "pwbrowser")]
+# 随包预装扩展（Playwright Extension，未打包 MV3）：冻结后落在 _internal/tools/，启动时播种到数据目录
+datas += [("tools/playwright_extension", "tools/playwright_extension")]
 
 excludes = [
     "webview.platforms.qt",

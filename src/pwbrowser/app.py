@@ -10,6 +10,7 @@ data/extensions/ 下未打包扩展（需 private_mode=False 的持久 Profile�
 import base64
 import json
 import os
+import shutil
 import sys
 import threading
 import time
@@ -18,6 +19,30 @@ from pathlib import Path
 from pwbrowser import store, ui
 from pwbrowser.controller import Controller
 from pwbrowser.extensions import extensions_dir, scan_extensions
+
+
+def preinstalled_ext_src() -> Path:
+    """随包预装扩展源目录（开发模式=仓库 tools/；冻结=spec datas 落在 _internal/tools/）。"""
+    name = "tools/playwright_extension"
+    if getattr(sys, "frozen", False):
+        bundled = Path(getattr(sys, "_MEIPASS", "")) / name
+        if bundled.is_dir():
+            return bundled
+        return Path(sys.argv[0]).resolve().parent / name
+    return Path(__file__).resolve().parent.parent.parent / name
+
+
+def ensure_preinstalled_extensions(data_dir) -> list:
+    """启动时把预装扩展（Playwright Extension，未打包 MV3）播种到数据目录 extensions/；已存在则跳过。"""
+    src = preinstalled_ext_src()
+    if not src.is_dir():
+        return []
+    ext_dir = extensions_dir(data_dir)
+    ext_dir.mkdir(parents=True, exist_ok=True)
+    dst = ext_dir / src.name
+    if not (dst / "manifest.json").is_file():
+        shutil.copytree(src, dst, dirs_exist_ok=True)
+    return scan_extensions(ext_dir)
 
 
 def data_dir() -> Path:
@@ -702,6 +727,7 @@ def create_app() -> dict:
 
     d = data_dir()
     d.mkdir(parents=True, exist_ok=True)
+    ensure_preinstalled_extensions(d)
     ctl = Controller(None, d / "data.json")
     ctl.start_url = start_local_server()
     s = ctl.data["settings"]

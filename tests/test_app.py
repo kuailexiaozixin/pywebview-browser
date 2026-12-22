@@ -548,3 +548,17 @@ def test_inject_shell_into_second_view(tmp_path):
     ctl = Controller(FakeWindow(), tmp_path / "data.json")
     app_mod._inject_shell_into(Core(), ctl)
     assert "#pwb" in seen["js"] and "api.get_state()" in seen["js"]
+
+
+def test_ensure_preinstalled_extensions_seeds_playwright(tmp_path):
+    out = app_mod.ensure_preinstalled_extensions(tmp_path)
+    names = [e["name"] for e in out]
+    assert "Playwright Extension" in names
+    assert (tmp_path / "extensions" / "playwright_extension" / "manifest.json").is_file()
+    # 幂等：再次调用不重复
+    assert [e["name"] for e in app_mod.ensure_preinstalled_extensions(tmp_path)] == names
+
+
+def test_ensure_preinstalled_extensions_noop_when_src_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_mod, "preinstalled_ext_src", lambda: tmp_path / "nope")
+    assert app_mod.ensure_preinstalled_extensions(tmp_path) == []
