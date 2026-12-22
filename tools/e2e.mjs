@@ -472,4 +472,11 @@ const reordered = await apiCall('window.pywebview.api.reorder_bookmark(1, 0)');
 const bAfter = await apiCall('window.pywebview.api.get_bookmarks()');
 check('bookmark-reorder', reordered === true && bAfter.length >= 2 && bAfter[0].url.endsWith('/index.html'), `first=${bAfter[0] && bAfter[0].url}`);
 
+// 安全图标（Edge 对齐）：https→闭合锁，http→开锁
+await fire(`window.pywebview.api.navigate('https://example.com/')`);
+check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
+await fire(`window.pywebview.api.navigate('http://example.com/')`);
+check('addr-open-icon-http', await waitFor(`location.href.includes('example.com') && !document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
+await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+await waitFor(READY, 10000);
 finish();

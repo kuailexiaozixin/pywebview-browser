@@ -89,3 +89,10 @@ def test_ext_panel_folder_install_and_description():
     assert "install_extension_folder_b64" in js
     assert "function b64(buf)" in js
     assert "x.description" in js  # 卡片显示描述（Edge 对齐）
+
+
+def test_addr_security_icon_switches():
+    js = ui.chrome_js()
+    assert "u.startsWith('https://')" in js
+    assert "u.startsWith('http://')" in js
+    assert "pwb-omni-ic" in js

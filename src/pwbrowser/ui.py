@@ -269,6 +269,11 @@ _JS = """
     tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab(); };
     if(document.activeElement!==addr) addr.value=state.url;
     addr.placeholder=(state.start&&state.url===state.start)?'搜索或输入网址':'';
+    const ic=document.getElementById('pwb-omni-ic');
+    if(ic){ const u=state.url||''; const lock=ic.querySelector('svg');
+      if(u.startsWith('https://')) lock.innerHTML='<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><rect x="9" y="10" width="6" height="5" rx="1"/>';
+      else if(u.startsWith('http://')) lock.innerHTML='<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7-4.2"/><path d="M16 11V7a4 4 0 0 0-7-4.2"/>';
+      else lock.innerHTML='<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'; }
     $('[data-act=back]').disabled=!state.can_back;
     $('[data-act=fwd]').disabled=!state.can_forward;
     $('#pwb-priv').style.display=state.private?'inline-block':'none';
@@ -416,7 +421,7 @@ _JS = """
         buttons.push({label:'▶', title:'继续下载', fn:()=>api.download_action(x.path,'resume')});
         buttons.push({label:'✕', title:'取消下载', fn:async()=>{ await api.download_action(x.path,'cancel'); openDownloadsPanel(); }});
       }
-      return {label:baseName(x.path||x.uri), sub:(x.state||'')+' · '+pct+' · '+(x.size_text||'')+' / '+(x.received_text||'')+' · '+(x.uri||''), act:'open', value:x.path, buttons, bar:(x.total>0)?Math.min(1,(x.received||0)/x.total):null};
+      return {label:baseName(x.path||x.uri), sub:(x.state||'')+' · '+pct+' · '+(x.size_text||'')+' / '+(x.received_text||'')+' · '+(x.ts?fmtTime(x.ts):'')+' · '+(x.uri||''), act:'open', value:x.path, buttons, bar:(x.total>0)?Math.min(1,(x.received||0)/x.total):null};
     }));
   }
   async function openDownloadsPanel(){
@@ -491,7 +496,7 @@ _JS = """
     l.forEach(x=>{
       const dl=dayLabel(x.ts);
       if(dl!==lastDay){ rows.push({header:dl}); lastDay=dl; }
-      const row={label:x.title, sub:x.url, value:x.url, ts:x.ts,
+      const row={label:x.title, sub:x.url+(x.ts?' · '+fmtTime(x.ts):''), value:x.url, ts:x.ts,
         buttons:[{label:'🗑', title:'删除此条历史', fn:async()=>{ await api.remove_history(x.url, x.ts); openHistoryPanel(); }}]};
       if(hl){ row.labelHtml=markHtml(hl, x.title); row.subHtml=markHtml(hl, x.url); }
       rows.push(row);
@@ -615,6 +620,11 @@ _JS = """
     api.new_tab(href);
   }, false);
 
+  function fmtTime(ts){ if(!ts) return ''; const d=new Date(ts*1000), n=new Date();
+    const sameDay=(a,b)=>a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+    const hh=String(d.getHours()).padStart(2,'0'), mm=String(d.getMinutes()).padStart(2,'0');
+    if(sameDay(d,n)) return hh+':'+mm; if(sameDay(d,new Date(n.getTime()-864e5))) return '昨天 '+hh+':'+mm;
+    return (d.getMonth()+1)+'-'+d.getDate()+' '+hh+':'+mm; }
   function b64(buf){ const u8=new Uint8Array(buf); let s='';
     for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); }
   function escHtml(v){ return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
