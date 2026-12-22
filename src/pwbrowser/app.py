@@ -649,6 +649,15 @@ def _add_doc_start(window, ctl: Controller) -> None:
 
     def _do() -> None:
         try:
+            if os.environ.get("PWB_NATIVE_CHROME") == "1" and not getattr(ctl, "_native_chrome_on", False):
+                # 原生 chrome 模式：WinForms 标签条/地址栏 + 每标签子 WebView2（零注入、零导航闪烁）
+                from pwbrowser import native_chrome as nc
+
+                state = nc.build(window, ctl, _ui_invoke)
+                ctl._native_chrome = state
+                ctl._native_chrome_on = True
+                nc.open_url(window, ctl, state, initial_url(ctl))
+                return
             core = window.native.browser.webview.CoreWebView2
             core.AddScriptToExecuteOnDocumentCreatedAsync(inject_js(ctl))
             ctl._docstart_added = True

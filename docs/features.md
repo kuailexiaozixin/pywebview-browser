@@ -447,3 +447,13 @@
   说明：WebView2 仅支持加载**未打包**扩展（`AddBrowserExtensionAsync`），商店内 CRX 一键安装不受支持；商店页内浏览/获取扩展后可按未打包方式载入。
 - 测试：`test_app.py::test_ensure_preinstalled_extensions_seeds_playwright`（播种+幂等）、
   `..._noop_when_src_missing`；e2e `playwright-ext-preinstalled`（`get_extensions` 含 playwright_extension 且启用，共 78 项）。
+
+## 54. 原生 chrome 原型（对标 rust-chrome 每标签子 WebView 模型，PWB_NATIVE_CHROME=1）
+
+- **架构**（`src/pwbrowser/native_chrome.py`）：WinForms 原生标签条/地址栏（零注入）+ **每标签独立子 WebView2**
+  （`build_as_child` 同款模式，切换标签=子 WebView 可见性切换，**零导航、零注入、零闪烁**）；
+  pywebview 主 WebView2 隐藏，chrome 与内容不再依赖 js_api 注入模型。
+- 数据模型复用 `TabManager`/`store`（历史/会话与注入模式同口径：起始页/隐私/重复去重，见 `record_nav`）；
+  地址栏 Enter/➤ 经 `normalize_url` 归一；标签条 `＋` 新建、标签 `中键` 关闭；背景标签 `TrySuspendAsync` 降内存。
+- **启用**：`PWB_NATIVE_CHROME=1`（默认关闭，注入式外壳仍是默认路径；原型阶段：书签/历史/下载等面板与快捷键后续轮次迁移）。
+- 测试：`tests/test_native_chrome.py`（`TabViews` show_only/drop/remap/others、`record_nav` 起始页/隐私/重复口径，共 194 pytest）。
