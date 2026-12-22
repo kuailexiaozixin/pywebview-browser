@@ -562,3 +562,41 @@ class Controller:
         except OSError:
             return []
         return self.install_extension_file(str(tmp), name or "uploaded")
+
+    def install_extension_folder_b64(self, files: dict, name: str = "") -> list:
+        """从本地文件夹安装未打包扩展：{相对路径: base64}；必须含根级 manifest.json；防路径穿越。"""
+        import base64 as _b64
+
+        from pwbrowser.extensions import extensions_dir, read_manifest, scan_extensions
+
+        if not isinstance(files, dict) or "manifest.json" not in files:
+            return []
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name or ""):
+            return []
+        dest = Path(extensions_dir(os.path.dirname(self.data_path))) / name
+        if dest.is_dir():
+            shutil.rmtree(dest, ignore_errors=True)
+        dest.mkdir(parents=True, exist_ok=True)
+        for rel, b64 in files.items():
+            rel = str(rel or "").replace("\\", "/")
+            if not rel or rel.startswith("/") or ".." in rel.split("/") or ":" in rel:
+                return []
+            try:
+                raw = _b64.b64decode(b64 or "")
+            except Exception:
+                return []
+            target = dest / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with open(target, "wb") as f:
+                f.write(raw)
+        if read_manifest(dest / "manifest.json") is None:
+            shutil.rmtree(dest, ignore_errors=True)
+            return []
+        self._persist()
+        fn = self._native_actions.get("ext_reload")
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+        return scan_extensions(extensions_dir(os.path.dirname(self.data_path)))

@@ -428,7 +428,7 @@
 - **同 URL 切换优化**：`Controller._show_url()` 在目标 URL 与当前显示（`nav_state`/`_loaded_url`）相同时仅持久化状态、跳过 pywebview `load_url`，避免清空 `_pywebviewready` 桥接事件（修复“新建标签/主页无反应、丢工具栏”）；同 URL 导航改用原生 `CoreWebView2.Reload()`（真实导航，会重建桥接）；标签页拖拽/重开等也走 `_show_url`。见 `test_controller.py`（`test_same_url_navigation_uses_native_reload`、`test_new_tab_same_as_current_skips_navigation`、`test_activate_same_url_tab_skips_navigation`、`test_same_url_without_native_falls_back_to_load_url`）。
 - **无障碍标记**：全部 toolbar/button/select/input/tab/role=menuitem/a 均有 `title`/`aria-label`/`placeholder`/文本名；`focus-visible` 2px outline（验证 `data-act=back`）；聚焦卡环绕标签；NTP 与面板键盘导航（`tabIndex` + `role="menuitem"`）。eval E6/E7 均 PASS（开发模式与冻结 EXE 各 10/10；EXE 退出码 2 仅为 CDP 端点就绪时序，非产品缺陷）。
 - **注意**：`tools/e2e.py` 不支持 `--exe`（只支持开发模式；用户脚本冻结包里不包含，且 e2e 需启动 `main.py`）；仅 `tools/eval.py` 支持 `--exe` 测冻结包。
-- 测试：19/19 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 190 通过，`e2e.py` 78/78，`e2e_real.py` 53/53。
+- 测试：19/19 e2e-style 评测项通过，`docs/evaluation_report.json` 记录；pytest 201 通过，`e2e.py` 78/78，`e2e_real.py` 53/53。
 
 ## 52. 地址栏自动补全（Edge 对齐）
 
@@ -455,8 +455,11 @@
   pywebview 主 WebView2 隐藏，chrome 与内容不再依赖 js_api 注入模型。
 - 数据模型复用 `TabManager`/`store`（历史/会话与注入模式同口径：起始页/隐私/重复去重，见 `record_nav`）；
   地址栏 Enter/➤ 经 `normalize_url` 归一；标签条 `＋` 新建、标签 `中键` 关闭；背景标签 `TrySuspendAsync` 降内存。
+- **标签操作修复**：`＋` 新建走 `add_tab`（真正 `tabs.add` + 子 WebView + 激活；此前仅导航当前标签，多标签不成立）；
+  点击标签 = `activate`（可见性切换 + 地址栏同步 + 高亮活动标签 + 背景挂起）。
 - **启用**：`PWB_NATIVE_CHROME=1`（默认关闭，注入式外壳仍是默认路径；原型阶段：书签/历史/下载等面板与快捷键后续轮次迁移）。
-- 测试：`tests/test_native_chrome.py`（`TabViews` show_only/drop/remap/others、`record_nav` 起始页/隐私/重复口径，共 194 pytest）。
+- 测试：`tests/test_native_chrome.py`（`TabViews` show_only/drop/remap/others、`record_nav` 口径）；
+  `tools/native_smoke.py`（旗标启动冒烟：进程存活 + CDP page target）。共 201 pytest。
 
 ## 55. 扩展安装：本地 .crx / 商店按 ID（对标 SimpleBrowser）
 

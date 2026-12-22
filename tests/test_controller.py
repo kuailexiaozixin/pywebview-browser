@@ -662,3 +662,19 @@ def test_install_extension_file_b64(ctl, tmp_path):
     assert len(out) == 1 and out[0]["name"] == "Up" and reloads == [1]
     assert ctl.install_extension_file_b64("!!!not-base64!!!", "x") == []
     assert ctl.install_extension_file_b64(base64.b64encode(b"short"), "y") == []
+
+
+def test_install_extension_folder_b64(ctl, tmp_path):
+    import base64
+
+    reloads = []
+    ctl._native_actions["ext_reload"] = lambda: reloads.append(1)
+    files = {"manifest.json": base64.b64encode(b'{"manifest_version":3,"name":"Fold","version":"1"}').decode(),
+             "lib/bg.js": base64.b64encode(b"content").decode()}
+    out = ctl.install_extension_folder_b64(files, "fold")
+    assert len(out) == 1 and out[0]["name"] == "Fold" and reloads == [1]
+    assert (tmp_path / "extensions" / "fold" / "lib" / "bg.js").read_bytes() == b"content"
+    # 缺 manifest / 非法名 / 路径穿越 → 拒绝
+    assert ctl.install_extension_folder_b64({"bg.js": files["lib/bg.js"]}, "x") == []
+    assert ctl.install_extension_folder_b64(files, "../evil") == []
+    assert ctl.install_extension_folder_b64({"../evil.js": files["manifest.json"], "manifest.json": files["manifest.json"]}, "y") == []

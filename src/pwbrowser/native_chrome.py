@@ -143,7 +143,7 @@ def build(window, ctl, ui_invoke):
             open_url(window, ctl, state, _resolve(ctl, ctl.data["settings"]["home"]))
 
         def new_tab(sender=None, args=None):
-            open_url(window, ctl, state, _resolve(ctl, ctl.data["settings"]["home"]))
+            add_tab(window, ctl, state, _resolve(ctl, ctl.data["settings"]["home"]))
 
         bar.Controls.Add(_mk_button("←", back))
         bar.Controls.Add(_mk_button("→", fwd))
@@ -222,6 +222,16 @@ def _sync_title(state, ctl, core_view):
         pass
 
 
+def add_tab(window, ctl, state, url):
+    """真正新建标签：tabs.add + 创建子 WebView + 激活 + 刷新标签条。"""
+    ctl.tabs.add(url)
+    view = _mk_tab_view(window, ctl, state, url)
+    state["tabs"].attach(ctl.tabs.index, view)
+    state["tabs"].show_only(ctl.tabs.index)
+    ctl._persist()
+    refresh_tab_buttons(window, ctl, state)
+
+
 def open_url(window, ctl, state, url):
     """在当前标签打开 URL（当前无内容 WebView 则建）；记录历史/会话。"""
     tab = ctl.tabs.active()
@@ -246,7 +256,12 @@ def activate(window, ctl, state, i):
         view = _mk_tab_view(window, ctl, state, ctl.tabs.active().url)
         state["tabs"].attach(i, view)
     state["tabs"].show_only(i)
+    try:
+        state["addr"].Text = ctl.tabs.active().url or ""
+    except Exception:
+        pass
     ctl._persist()
+    refresh_tab_buttons(window, ctl, state)
     try:
         for c in state["tabs"].others(i):
             core = _core(c)
@@ -285,6 +300,7 @@ def refresh_tab_buttons(window, ctl, state):
         if getattr(c, "Text", "") == "＋":
             plus = c
         strip.Controls.Remove(c)
+    active = ctl.tabs.index
     for i, t in enumerate(ctl.tabs.tabs):
         def activate_i(s=None, a=None, idx=i):
             activate(window, ctl, state, idx)
@@ -295,6 +311,10 @@ def refresh_tab_buttons(window, ctl, state):
             if e.Button == MouseButtons.Middle:
                 close_tab(window, ctl, state, idx)
 
-        strip.Controls.Add(_mk_tab_button(t.title or t.url, activate_i, close_i))
+        b = _mk_tab_button(t.title or t.url, activate_i, close_i)
+        if i == active:
+            b.BackColor = __import__("System.Drawing", fromlist=["Color"]).Color.FromArgb(15, 108, 189)
+            b.ForeColor = __import__("System.Drawing", fromlist=["Color"]).Color.White
+        strip.Controls.Add(b)
     if plus is not None:
         strip.Controls.Add(plus)
