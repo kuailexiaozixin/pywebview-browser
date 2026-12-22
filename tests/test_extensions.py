@@ -99,3 +99,48 @@ def test_scan_includes_description(tmp_path):
         encoding="utf-8")
     e = scan_extensions(tmp_path / "exts")[0]
     assert e["description"] == "desc text"
+
+
+# Controller install_extension_* tests (TDD coverage)
+def _ctl(tmp_path):
+    from pwbrowser import controller as C
+    from tests.test_native_chrome import FakeWindow
+    return C.Controller(FakeWindow(), tmp_path / "data.json")
+
+
+def test_install_extension_file_unpacks_and_registers(tmp_path):
+    from pwbrowser.extensions import unpack_crx
+    import io, zipfile, os
+
+    ctl = _ctl(tmp_path)
+    # build a minimal valid CRX3 in memory
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("manifest.json", '{"manifest_version":3,"name":"Test","version":"1"}')
+    crx = b"Cr24\x03\x00\x00\x00" + (4).to_bytes(4, "little") + b"head" + buf.getvalue()
+    crx_path = tmp_path / "test.crx"
+    crx_path.write_bytes(crx)
+
+    out = ctl.install_extension_file(str(crx_path))
+    assert out
+    assert out[0]["name"] == "Test"
+    # file exists in extensions dir
+    ext_dir = os.path.join(str(extensions_dir(os.path.dirname(ctl.data_path))), "test")
+    assert os.path.isdir(ext_dir)
+    assert os.path.isfile(os.path.join(ext_dir, "manifest.json"))
+
+
+def test_install_extension_file_rejects_bad_crx(tmp_path):
+    ctl = _ctl(tmp_path)
+    crx_path = tmp_path / "bad.crx"
+    crx_path.write_bytes(b"not a crx")
+    out = ctl.install_extension_file(str(crx_path))
+    assert out == []
+
+
+def test_install_extension_store_validates_id(tmp_path):
+    ctl = _ctl(tmp_path)
+    # invalid ID (wrong length/charset)
+    assert ctl.install_extension_store("invalid") == []
+    # valid 32-char a-p ID (network may fail, but returns [] gracefully)
+    # not calling actual network; logic only
