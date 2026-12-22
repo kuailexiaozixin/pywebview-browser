@@ -499,3 +499,10 @@
 - **地址栏右键菜单**：地址栏右键 → 自定义菜单「📋 粘贴并跳转」（`navigator.clipboard.readText` → 赋值 → `api.navigate`）、「📋 复制地址」（Edge 地址栏右键对齐）。
 - 测试：`test_ui.py::test_toast_and_addr_paste_go`（toast/粘贴并跳转/readText/下载完成守卫）；e2e `addr-paste-go-menu`/`addr-paste-ctx-shows`/`addr-paste-ctx-closes`（共 89 项）；pytest 211。
 - 注：`http://example.com` 强制 HTTPS 跳转，http 开锁图标检查改用本地站点（`http://localhost`）。
+
+## 60. 地址栏清除按钮 + 书签导入提示（Edge 对齐，完善现有功能）
+
+- **地址栏清除按钮**（`#pwb-addr-clear`，Edge omnibox ×）：地址栏有值且未聚焦时显示 ×；点击清空并聚焦（`render` 切换 `display`）。
+- **书签导入提示**：导入书签后 `toast('已导入 N 个书签')` / 「未导入（文件为空或全部重复）」（Edge 导入反馈对齐）。
+- e2e_real 面板键盘导航修复：打开面板后**点击面板标题**（焦点离开过滤输入框）再按 ↓/Enter；`Ctrl+J` 按两次消除时序抖动（53 项）。
+- 测试：`test_ui.py::test_addr_clear_button_and_bookmark_import_toast`；e2e `addr-clear-shows`/`addr-clear-empties`（共 91 项）；pytest 212。

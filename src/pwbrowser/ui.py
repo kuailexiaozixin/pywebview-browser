@@ -31,6 +31,9 @@ display:inline-flex;align-items:center;justify-content:center;flex:none;padding:
 border-radius:999px;padding:3px 8px 3px 12px;min-height:32px;box-sizing:border-box;min-width:0}
 #pwb-omni:focus-within{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
 #pwb-omni-ic{display:inline-flex;color:var(--mut);align-items:center}
+#pwb-addr-clear{display:none;border:none;background:none;color:var(--mut);cursor:pointer;padding:3px;border-radius:50%;flex:none}
+#pwb-addr-clear:hover{background:var(--tabhover);color:var(--fg)}
+#pwb-addr-clear svg{width:12px;height:12px}
 #pwb-addr{flex:1;border:none;outline:none;background:transparent;color:var(--fg);font-size:13px;padding:3px 0;min-width:0}
 #pwb-star{border:none;background:none;cursor:pointer;display:inline-flex;align-items:center;color:var(--mut);padding:3px;border-radius:50%;flex:none}
 #pwb-star:hover{background:var(--tabhover);color:var(--fg)}
@@ -114,6 +117,7 @@ _HTML = """
     <div id="pwb-omni">
       <span id="pwb-omni-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
       <input id="pwb-addr" data-act="addr" spellcheck="false" placeholder="搜索或输入网址" aria-label="地址栏" autocomplete="off">
+      <button id="pwb-addr-clear" data-act="addrclear" aria-label="清除地址"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div id="pwb-sugg" role="listbox"></div>
       <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     </div>
@@ -287,6 +291,9 @@ _JS = """
     tabsEl.appendChild(tsBtn); tabsEl.appendChild(ts);
     tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab(); };
     if(document.activeElement!==addr) addr.value=state.url;
+    const ac=document.getElementById('pwb-addr-clear');
+    if(ac){ const has=!!addr.value; ac.style.display=(has&&document.activeElement!==addr)?'inline-flex':'none';
+      ac.onclick=(e)=>{ e.preventDefault(); addr.value=''; addr.focus(); sugg.style.display='none'; }; }
     addr.placeholder=(state.start&&state.url===state.start)?'搜索或输入网址':'';
     const ic=document.getElementById('pwb-omni-ic');
     if(ic){ const u=state.url||''; const lock=ic.querySelector('svg');
@@ -472,7 +479,7 @@ _JS = """
     const rows=[
       {input:'搜索书签（标题 / 网址）', value:bmQuery, onInput:(v)=>{ bmQuery=v; openBookmarksPanel(); setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0); }},
       {label:'📤 导出书签（Netscape HTML）', act:'export'},
-      {label:'📥 导入书签（选择 HTML 文件）', file:true, onFile:async text=>{ await api.import_bookmarks(text); openBookmarksPanel(); }},
+      {label:'📥 导入书签（选择 HTML 文件）', file:true, onFile:async text=>{ const n=await api.import_bookmarks(text); openBookmarksPanel(); toast(n>0?'已导入 '+n+' 个书签':'未导入（文件为空或全部重复）'); }},
     ].concat(shown.map(x=>({label:x.title, sub:x.url, value:x.url,
       buttons:[
         {label:'✎', title:'编辑书签', fn:()=>openEditBookmark(x.url, x.title)},

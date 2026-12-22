@@ -198,7 +198,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=27220"
+      "detail": "size=27953"
     },
     {
       "name": "extensions-manager",
@@ -432,6 +432,16 @@
     },
     {
       "name": "tab-search-escape-clears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "addr-clear-shows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "addr-clear-empties",
       "ok": true,
       "detail": ""
     },

@@ -501,6 +501,13 @@ check('tab-search-filters', searchOn && hidden >= 1);
 await evalJs(`(function(){var t=document.getElementById('pwb-tabsearch'); t.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return 1;})()`, false);
 check('tab-search-escape-clears', await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab][style*=none]').length===0`, 3000));
 
+// 地址栏清除按钮（Edge omnibox × 对齐）
+check('addr-clear-shows', await evalJs(`(function(){var a=document.getElementById('pwb-addr'),c=document.getElementById('pwb-addr-clear'); return !!a&&!!c&&(c.style.display!=='none')&&!!a.value;})()`, false));
+await fire(`document.getElementById('pwb-addr-clear').click()`);
+check('addr-clear-empties', await waitFor(`document.getElementById('pwb-addr').value===''`, 3000));
+await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+await waitFor(READY, 10000);
+
 // 安全图标（Edge 对齐）：https→闭合锁，http→开锁
 await fire(`window.pywebview.api.navigate('https://example.com/')`);
 check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));

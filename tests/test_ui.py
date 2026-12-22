@@ -118,3 +118,10 @@ def test_toast_and_addr_paste_go():
     assert "粘贴并跳转" in js
     assert "navigator.clipboard.readText" in js
     assert "下载完成" in js  # 下载完成 toast
+
+
+def test_addr_clear_button_and_bookmark_import_toast():
+    js = ui.chrome_js()
+    assert "pwb-addr-clear" in js
+    assert "ac.onclick" in js  # 清除点击
+    assert "已导入" in js and "toast(n>0" in js

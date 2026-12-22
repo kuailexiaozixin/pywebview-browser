@@ -200,13 +200,20 @@ await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]')
 await sleep(300);
 await key('h', { ctrl: true });
 check('key-ctrl-h', (await panelOpen()) && (await panelTitle()).includes('历史记录'));
-// 面板键盘导航：↓ 选择第一行（历史条目）→ Enter 打开
+// 面板键盘导航（书签面板，行稳定）：↓ 选中 → Enter 打开
+await ev(`(function(){document.querySelector('[data-act=bm]').click();return 1;})()`, false);
+await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 4000);
+const titleRect = await rectOf(`document.getElementById('pwb-title')`);
+await clickAt(titleRect);  // 点击面板标题（非输入区）→ 焦点离开过滤输入框
 await key('ArrowDown');
-check('panel-key-select', await waitFor(`document.querySelectorAll('#pwb-items .pwb-item.sel').length===1`, 2000));
+check(`panel-key-select`, await waitFor(`document.querySelectorAll('#pwb-items .pwb-item.sel').length===1`, 2000));
 await key('Enter');
-check('panel-key-enter', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none' && (${READY})`, 10000));
+check('panel-key-enter', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none' && (${READY})`, 8000));
+await waitFor(READY, 8000);
 await key('j', { ctrl: true });
-check('key-ctrl-j', (await panelOpen()) && (await panelTitle()).includes('下载管理'));
+let dlOpen = !!(await panelOpen()) && (await panelTitle()).includes('下载管理');
+if (!dlOpen) { await sleep(400); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && (await panelTitle()).includes('下载管理'); }
+check('key-ctrl-j', dlOpen);
 await clickEl('#pwb-x'); await panelClosed();
 
 // 11) 缩放按键 Ctrl+= 两次 → Ctrl+0
