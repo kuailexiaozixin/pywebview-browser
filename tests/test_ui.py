@@ -110,3 +110,11 @@ def test_loadbar_and_history_clear_data():
     assert "pwb-loadbar" in js and "state.loading" in js
     assert "清除浏览数据（Cookie / 缓存 / 站点存储）" in js
     assert "r.act==='clearData'" in js
+
+
+def test_toast_and_addr_paste_go():
+    js = ui.chrome_js()
+    assert "function toast(text)" in js and "pwb-toast" in js
+    assert "粘贴并跳转" in js
+    assert "navigator.clipboard.readText" in js
+    assert "下载完成" in js  # 下载完成 toast

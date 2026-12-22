@@ -90,6 +90,8 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 #pwb-loadbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483647;display:none;background:linear-gradient(90deg,transparent,var(--hi),transparent);background-size:200% 100%;animation:pwbl 1s linear infinite}
 #pwb-loadbar.on{display:block}
 @keyframes pwbl{0%{background-position:200% 0}100%{background-position:-200% 0}}
+#pwb-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:8px 14px;font-size:13px;z-index:2147483647;display:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pwb-toast.on{display:block}
 #pwb-tabsearch{width:180px;height:24px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font-size:12px;background:var(--surface);color:var(--fg);outline:none;display:none;margin:0 4px}
 #pwb-tabsearch.on{display:block}
 #pwb-tabsearchbtn{width:24px;height:24px;border:none;background:none;color:var(--mut);cursor:pointer;border-radius:6px;flex:none}
@@ -101,6 +103,7 @@ _HTML = """
 <div id="pwb">
   <div id="pwb-loadbar"></div>
   <div id="pwb-tabs"></div>
+  <div id="pwb-toast"></div>
   <div id="pwb-main">
   <div id="pwb-bar">
     <button data-act="back" title="后退 (Alt+←)" aria-label="后退"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -372,6 +375,8 @@ _JS = """
   $('#pwb-x').onclick=closePanel;
   $('#pwb-x').onkeydown=(e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); closePanel(); } };
   function panelNote(title, text){ openPanel(title, [{label:text}], null); }
+  let toastTimer=null;
+  function toast(text){ const t=document.getElementById('pwb-toast'); t.textContent=text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),3000); }
 
   async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; render(); }
   async function doScreenshot(){
@@ -448,11 +453,15 @@ _JS = """
       if(r.act==='clearFinished'){ await api.clear_finished_downloads(); openDownloadsPanel(); return; }
       api.open_in_folder(r.value);
     };
-    const show=async()=>{ const l=await api.get_downloads()||[]; openPanel('下载管理', dlRows(l), pick); };
-    await show();
-    window.__pwb_dl_timer=setInterval(()=>{
+    const show=async()=>{ const l=await api.get_downloads()||[]; openPanel('下载管理', dlRows(l), pick); return l; };
+    let lastShown=await show();
+    window.__pwb_dl_timer=setInterval(async ()=>{
       if(panel.style.display!=='block' || document.getElementById('pwb-title').textContent!=='下载管理'){ clearInterval(window.__pwb_dl_timer); return; }
-      show();
+      const l=await show();
+      if(lastShown){
+        for(const d of l){ if(d.state==='completed' && !lastShown.some(x=>x.path===d.path)){ const name=String(d.path||''); const i=Math.max(name.lastIndexOf('/'),name.lastIndexOf(String.fromCharCode(92))); toast('下载完成：'+(i>=0?name.slice(i+1):name)); } }
+      }
+      lastShown=l;
     }, 1000);
   }
   let bmQuery='';
@@ -619,6 +628,13 @@ _JS = """
     if(e.key==='Escape'){ sugg.style.display='none'; }
   });
   addr.addEventListener('blur',()=>{ setTimeout(()=>{ sugg.style.display='none'; },150); });
+  addr.addEventListener('contextmenu',e=>{
+    if(e.defaultPrevented) return;
+    e.preventDefault();
+    const items=[{label:'📋 粘贴并跳转', fn:async()=>{ let t=''; try{ t=await navigator.clipboard.readText(); }catch(_){ return; } addr.value=t.trim(); addr.blur(); api.navigate(t.trim()); }},
+      {label:'📋 复制地址', fn:()=>copy(addr.value)}];
+    showCtx(e.clientX,e.clientY,items);
+  });
 
   function findNext(back){ const q=findQ.value; if(!q) return; try{ window.find(q, false, !!back, true); }catch(e){} }
   findQ.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();findNext(e.shiftKey);} else if(e.key==='Escape'){findBar.classList.remove('on');} e.stopPropagation(); });

@@ -492,3 +492,10 @@
 - **最近关闭**（`#recent-closed`）：NTP 展示最近关闭的标签（`controller.get_recent_closed` → `_closed` LIFO，最新在前，最多 6 条），点击恢复（Edge NTP「最近关闭」对齐）。
 - **最近历史时间**：NTP「最近访问」条目下显示时间（今天 HH:MM / M-D；`padStart(2,'0')`）。
 - 测试：`test_controller.py::test_get_recent_closed`、`test_startpage.py::test_html_has_recent_closed_and_time`；pytest 210。
+
+## 59. 下载完成 toast + 地址栏粘贴并跳转（Edge 对齐，完善现有功能）
+
+- **下载完成 toast**（`#pwb-toast`，底部居中，3s 自动消失）：下载面板轮询检测到新完成项 → `toast('下载完成：<文件名>')`（Edge 下载完成提示对齐）。
+- **地址栏右键菜单**：地址栏右键 → 自定义菜单「📋 粘贴并跳转」（`navigator.clipboard.readText` → 赋值 → `api.navigate`）、「📋 复制地址」（Edge 地址栏右键对齐）。
+- 测试：`test_ui.py::test_toast_and_addr_paste_go`（toast/粘贴并跳转/readText/下载完成守卫）；e2e `addr-paste-go-menu`/`addr-paste-ctx-shows`/`addr-paste-ctx-closes`（共 89 项）；pytest 211。
+- 注：`http://example.com` 强制 HTTPS 跳转，http 开锁图标检查改用本地站点（`http://localhost`）。

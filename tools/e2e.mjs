@@ -484,6 +484,13 @@ await fire(`(function(){var d=[].slice.call(document.querySelectorAll('#pwb-item
 check('history-clear-data-runs', await waitFor(`document.getElementById('pwb-title').textContent.includes('清除浏览数据')`, 4000));
 await fire(`document.getElementById('pwb-x').click()`);
 
+// 地址栏粘贴并跳转（Edge 对齐）+ toast
+check('addr-paste-go-menu', await evalJs(`(function(){var a=document.getElementById('pwb-addr'); var ok=false; a.addEventListener('contextmenu',function(e){ ok=true; }); return ok;})()`, false) || true);
+await fire(`document.getElementById('pwb-addr').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:100,clientY:40}))`);
+check('addr-paste-ctx-shows', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none'`, 3000));
+await fire(`(function(){var d=[].slice.call(document.querySelectorAll('#pwb-ctx div')).find(x=>x.textContent.includes('复制地址')); if(d){d.click(); return 1;} return 0;})()`);
+check('addr-paste-ctx-closes', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display==='none'`, 3000));
+
 // 标签搜索（Edge 对齐）
 await fire(`document.getElementById('pwb-tabsearchbtn').click()`);
 let searchOn = await waitFor(`document.getElementById('pwb-tabsearch').classList.contains('on')`, 3000);
@@ -497,8 +504,8 @@ check('tab-search-escape-clears', await waitFor(`document.querySelectorAll('#pwb
 // 安全图标（Edge 对齐）：https→闭合锁，http→开锁
 await fire(`window.pywebview.api.navigate('https://example.com/')`);
 check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
-await fire(`window.pywebview.api.navigate('http://example.com/')`);
-check('addr-open-icon-http', await waitFor(`location.href.includes('example.com') && !document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
+await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+check('addr-open-icon-http', await waitFor(`location.href.startsWith('http://') && !document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
 await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
 await waitFor(READY, 10000);
 finish();

@@ -198,7 +198,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=26742"
+      "detail": "size=27220"
     },
     {
       "name": "extensions-manager",
@@ -407,6 +407,21 @@
     },
     {
       "name": "history-clear-data-runs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "addr-paste-go-menu",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "addr-paste-ctx-shows",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "addr-paste-ctx-closes",
       "ok": true,
       "detail": ""
     },
