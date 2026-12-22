@@ -99,6 +99,119 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 #pwb-tabsearch.on{display:block}
 #pwb-tabsearchbtn{width:24px;height:24px;border:none;background:none;color:var(--mut);cursor:pointer;border-radius:6px;flex:none}
 #pwb-tabsearchbtn:hover{background:var(--tabhover)}
+#pwb-ext-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 12px;
+    padding: 12px;
+    max-height: 72vh;
+    overflow: auto;
+}
+.pwb-ext-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+
+    border-radius: 8px;
+    padding: 12px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.pwb-ext-card:hover {
+    background: var(--tabhover);
+}
+.pwb-ext-card .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+
+    margin-bottom: 8px;
+}
+.pwb-ext-card .card-title {
+    font-weight: 600;
+
+    color: var(--fg);
+
+}
+.pwb-ext-card .card-version {
+    font-size: 0.85em;
+
+    color: var(--mut);
+
+}
+.pwb-ext-card .card-status {
+    display: inline-flex;
+
+    align-items: center;
+
+    gap: 4px;
+
+    padding: 2px 6px;
+
+    background: var(--bg);
+
+    color: var(--fg);
+
+    border-radius: 4px;
+
+    font-size: 0.85em;
+
+}
+.pwb-ext-card .card-status.enabled {
+
+    background: var(--hi);
+
+    color: #fff;
+
+}
+.pwb-ext-card .card-status.disabled {
+
+    background: var(--mut);
+
+    color: #fff;
+
+}
+.pwb-ext-card .card-actions {
+    display: flex;
+
+    justify-content: flex-end;
+
+    gap: 8px;
+
+}
+.pwb-ext-card .card-actions button {
+
+    width: 24px;
+
+    height: 24px;
+
+    border: none;
+
+    background: none;
+
+    color: var(--mut);
+
+    cursor: pointer;
+
+    border-radius: 50%;
+
+}
+.pwb-ext-card .card-actions button:hover {
+
+    background: var(--tabhover);
+
+}
+.pwb-ext-card .card-actions .remove {
+
+    color: var(--hi);
+
+}
+.pwb-ext-card .card-actions .remove:hover {
+
+    background: rgba(255, 0, 0, 0.1);
+
+}
 </style>
 """
 
@@ -410,6 +523,17 @@ _JS = """
   async function openExtPanel(){
     const l=await api.get_extensions()||[];
     let storeId='';
+    // 卡片列表：每个扩展卡片包含名称、版本、状态、操作按钮
+    const extCards = l.map(x=>({
+      labelHtml:`<div class="card-header"><span class="card-title">${x.name||'未知'}</span><span class="card-version">v${x.version||''}</span></div>
+<div class="card-status ${x.enabled?'enabled':'disabled'}">${x.enabled?'启用中':'已停用'}</div>`,
+      subHtml:`${x.description?x.description.slice(0,50):''}`,
+      buttons:[
+        {label:x.enabled?'⏸ 停用':'▶ 启用', fn:async()=>{ await api.set_extension_enabled(x.id, !x.enabled); openExtPanel(); }},
+        {label:'ℹ 详细信息', fn:async()=>{ const d=await api.get_extension_details(x.id); if(d) openPanel('扩展详情', [{label:d.name, sub:`v${d.version} · MV${d.manifest_version} · ${d.enabled?'启用中':'已停用'} · ${d.description?d.description.slice(0,50):''}`}], null); }},
+        {label:'⬇ 移除', fn:async()=>{ await api.remove_extension(x.id); openExtPanel(); }},
+      ]
+    }));
     const rows=[{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'},
       {label:'🏪 Edge 加载项（微软扩展商店）', act:'storeEdge'},
       {label:'🏪 Chrome 应用商店（谷歌扩展商店）', act:'storeChrome'},
@@ -419,23 +543,14 @@ _JS = """
         onFile:async map=>{ const out=await api.install_extension_folder_b64(map, 'folder-'+Date.now()); openExtPanel(); panelNote('文件夹安装', out&&out.length?'已安装并启用':'安装失败（缺 manifest.json 或路径非法）'); }},
       {input:'商店扩展 ID（32 位 a-p），安装后自动启用', value:storeId, onInput:v=>{ storeId=v; }},
       {label:'⬇ 从 Chrome 应用商店按 ID 安装', act:'idChrome'},
-      {label:'⬇ 从 Edge 加载项按 ID 安装', act:'idEdge'}].concat(l.map(x=>({
-      label:x.name,
-      title:x.id||'',
-      sub:'v'+x.version+(x.description?' · '+x.description.slice(0,60):'')+' · MV'+x.manifest_version+' · '+(x.enabled?'启用中':'已停用')+' · 点击移除',
-      act:'remove', value:x.id,
-      buttons:[{label:x.enabled?'⏸ 停用':'▶ 启用', fn:async()=>{ await api.set_extension_enabled(x.id, !x.enabled); openExtPanel(); }},
-      {label:'ℹ 详细信息', fn:async()=>{ const d=await api.get_extension_details(x.id); if(d) openPanel('扩展详情', [{label:d.name, sub:'v'+d.version+' · MV'+d.manifest_version+' · '+(d.enabled?'启用中':'已停用')},
-        ...(d.description?[{label:d.description}]:[]),
-        ...(d.permissions?[{label:'权限', sub:d.permissions.join(', ')}]:[])], null); }}],
-    })));
+      {label:'⬇ 从 Edge 加载项按 ID 安装', act:'idEdge'}].concat(extCards);
     openPanel('扩展管理（data/extensions）', rows, async r=>{
       if(r.act==='openDir'){ api.open_extensions_dir(); return; }
       if(r.act==='reload'){ await api.reload_extensions(); openExtPanel(); return; }
       if(r.act==='storeEdge'){ api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
       if(r.act==='storeChrome'){ api.new_tab('https://chromewebstore.google.com'); return; }
       if(r.act==='idChrome'||r.act==='idEdge'){ const id=storeId.trim(); if(/^[a-p]{32}$/.test(id)){ openPanel('正在安装…',[{label:id+'（'+(r.act==='idEdge'?'Edge 加载项':'Chrome 商店')+'）'}],null); const out=await api.install_extension_store(id, r.act==='idEdge'?'edge':'chrome'); openExtPanel(); panelNote('商店安装', out&&out.length?'已安装并启用':'下载/安装失败（检查网络与 ID）'); } else panelNote('商店安装','扩展 ID 需为 32 位 a-p 字符'); return; }
-      if(r.act==='remove'){ await api.remove_extension(r.value); openExtPanel(); }
+      // 卡片按钮通过 fn 处理，无需 act==='remove'
     });
   }
   function baseName(p){ p=String(p||''); const i=Math.max(p.lastIndexOf('/'),p.lastIndexOf(String.fromCharCode(92))); return i>=0?p.slice(i+1):p; }

@@ -125,3 +125,21 @@ def test_addr_clear_button_and_bookmark_import_toast():
     assert "pwb-addr-clear" in js
     assert "ac.onclick" in js  # 清除点击
     assert "已导入" in js and "toast(n>0" in js
+
+
+def test_ext_panel_card_layout():
+    """扩展面板采用 Edge 对齐的卡片布局。"""
+    js = ui.chrome_js()
+    assert "pwb-ext-panel" in js          # Grid 容器
+    assert "pwb-ext-card" in js           # 卡片
+    assert "card-header" in js            # 卡片头部
+    assert "card-status" in js            # 启用/停用状态标记
+    assert "card-actions" in js           # 操作按钮区域
+    assert "enabled" in js and "disabled" in js  # 状态类名
+    assert "从本地文件夹安装（未打包）" in js and "webkitdirectory" in js
+
+
+def test_ext_panel_detail_panel():
+    js = ui.chrome_js()
+    assert "ℹ 详细信息" in js
+    assert "扩展详情" in js
