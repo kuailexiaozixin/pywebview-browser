@@ -2,8 +2,8 @@
 import pytest
 
 from pwbrowser import controller as C
-from pwbrowser.native_chrome import (PANEL_KINDS, TabViews, panel_rows,
-                                     record_nav)
+from pwbrowser.native_chrome import (PANEL_KINDS, TabViews, context_menu_items,
+                                     panel_rows, record_nav)
 
 
 class FakeWindow:
@@ -119,3 +119,12 @@ def test_panel_rows_filter_and_malformed(ctl):
 
 def test_panel_rows_unknown_kind(ctl):
     assert panel_rows(ctl, "nope") == ("", [])
+
+
+def test_context_menu_items(ctl):
+    items = context_menu_items(ctl)
+    labels = {i["label"] for i in items}
+    expected = {"复制链接", "在新标签页打开", "复制页址", "关闭其他标签", "重新加载", "后退", "前进", "首页"}
+    assert expected <= labels, labels
+    for i in items:
+        assert isinstance(i["handler"], str)

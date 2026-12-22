@@ -49,6 +49,21 @@ def panel_rows(ctl, kind, query=""):
     return _PANEL_TITLES[kind], items
 
 
+def context_menu_items(ctl) -> list[dict]:
+    """右键菜单项定义（仅逻辑，返回 [{"label": ..., "handler": <闭包名>}]）。"""
+    base_actions = [
+        {"label": "后退", "handler": "back"},
+        {"label": "前进", "handler": "forward"},
+        {"label": "重新加载", "handler": "reload"},
+        {"label": "首页", "handler": "home"},
+        {"label": "复制页址", "handler": "copy_url"},
+        {"label": "复制链接", "handler": "copy_link"},
+        {"label": "在新标签页打开", "handler": "new_tab"},
+        {"label": "关闭其他标签", "handler": "close_others"},
+    ]
+    return base_actions
+
+
 class TabViews:
     """标签索引 ↔ 子 WebView2 控件映射（纯逻辑，UI 无关，可测）。"""
 
@@ -124,6 +139,107 @@ def record_nav(ctl, url, title=""):
         tab.url = url
         tab.title = title or tab.title
     ctl._persist()
+
+
+def open_context_menu(window, ctl, state):
+    """host 区域右键弹出上下文菜单（浮动 Panel），点击执行对应动作后关闭。"""
+    from System.Drawing import Color, Point
+    from System.Windows.Forms import (Cursor, DockStyle, FormBorderStyle,
+                                      ListBox, Panel)
+
+    def ui():
+        form = window.native
+        old = state.get("ctxmenu_win")
+        if old is not None:
+            try:
+                form.Controls.Remove(old)
+                old.Dispose()
+            except Exception:
+                pass
+        state["ctxmenu_win"] = None
+        items = context_menu_items(ctl)
+
+        menu = Panel()
+        menu.BorderStyle = FormBorderStyle.FixedSingle
+        menu.BackColor = Color.White
+        menu.Width = 200
+
+        lb = ListBox()
+        lb.BorderStyle = 0
+        lb.Dock = DockStyle.Fill
+        lb.HorizontalScrollbar = False
+        lb.IntegralHeight = False
+
+        def close(s=None, a=None):
+            try:
+                form.Controls.Remove(menu)
+                menu.Dispose()
+            except Exception:
+                pass
+
+        def on_pick(s, a):
+            idx = lb.SelectedIndex
+            if not (0 <= idx < len(items)):
+                return
+            action = items[idx]["handler"]
+            close()
+            try:
+                if action == "back":
+                    ctl.go_back()
+                elif action == "forward":
+                    ctl.go_forward()
+                elif action == "reload":
+                    ctl.reload()
+                elif action == "home":
+                    ctl.home()
+                elif action in ("copy_url", "copy_link"):
+                    _copy_to_clipboard(state["addr"].Text or "")
+                elif action == "new_tab":
+                    ctl.new_tab(state["addr"].Text or ctl.data["settings"]["home"])
+                elif action == "close_others":
+                    keep = ctl.tabs.index
+                    for i in range(len(ctl.tabs.tabs) - 1, -1, -1):
+                        if i != keep:
+                            close_tab(window, ctl, state, i)
+            except Exception:
+                pass
+
+        lb.SelectedIndexChanged += on_pick
+        for it in items:
+            lb.Items.Add(it["label"])
+        menu.Controls.Add(lb)
+        pt = form.PointToClient(Cursor.Position)
+        menu.Location = Point(min(pt.X, form.ClientSize.Width - menu.Width),
+                              min(pt.Y, form.ClientSize.Height - menu.Height))
+        form.Controls.Add(menu)
+        menu.BringToFront()
+        state["ctxmenu_win"] = menu
+
+        def on_click_out(s, e):
+            if state.get("ctxmenu_win") is not None:
+                close()
+                form.MouseClick -= on_click_out
+
+        form.MouseClick += on_click_out
+
+    ui_invoke(window, ui)
+
+
+def _copy_to_clipboard(text):
+    import ctypes
+
+    try:
+        ctypes.windll.user32.OpenClipboard(None)
+        ctypes.windll.user32.EmptyClipboard()
+        data = text.encode("utf-16-le") + b""
+        buf = ctypes.create_unicode_buffer(text)
+        h = ctypes.windll.user32.GlobalAlloc(0x0002, ctypes.sizeof(buf))
+        if not h:
+            raise OSError("alloc failed")
+        ctypes.windll.user32.SetClipboardData(13, h)
+        ctypes.windll.user32.CloseClipboard()
+    except Exception:
+        pass
 
 
 def open_panel(window, ctl, state, kind):
