@@ -576,3 +576,11 @@ def test_get_history_skips_malformed_entries(ctl):
 def test_get_downloads_skips_malformed_entries(ctl):
     ctl.data["downloads"] = [{"path": "C:/x.zip"}, "garbage", {"path": "C:/y.zip"}]
     assert [d["path"] for d in ctl.get_downloads()] == ["C:/x.zip", "C:/y.zip"]
+
+
+def test_set_title_skips_malformed_history(ctl):
+    ctl.navigate("https://a.com")
+    ctl.data["history"].append("garbage")
+    ctl.set_title("New Title")  # 不崩溃
+    entry = next(h for h in ctl.data["history"] if h.get("url") == "https://a.com")
+    assert entry["title"] == "New Title"

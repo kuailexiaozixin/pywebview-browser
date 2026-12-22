@@ -170,8 +170,8 @@ class Controller:
         if t and t.title != title:
             t.title = title
             if title:
-                for h in reversed(self.data["history"]):
-                    if h["url"] == t.url:
+                for h in reversed([h for h in self.data["history"] if isinstance(h, dict)]):
+                    if h.get("url") == t.url:
                         if h["title"] != title:
                             h["title"] = title
                         break

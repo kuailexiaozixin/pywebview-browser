@@ -148,11 +148,13 @@ _HTML = """
 _JS = """
 (async function(){
   if(window.__pwb_injected) return; window.__pwb_injected=true;
-  // 先等 body 出现即插入外壳（不等桥接，尽早显示工具栏）；再以 50ms 轮询等待 api 就绪
+  // 尽早插入外壳（不等桥接）：head 一出现即注入 CSS，body 一出现即注入工具栏并以 rAF 快轮询
+  // 缩短导航/切标签时无工具栏的白屏窗口（闪烁根因）。
+  let head=null;
+  for(let i=0;i<100 && !head;i++){ head=document.head; if(!head) await new Promise(r=>setTimeout(r,16)); }
+  if(head) head.insertAdjacentHTML('afterbegin', `__CSS__`);
   let body=null;
-  for(let i=0;i<500 && !body;i++){ body=document.body; if(!body) await new Promise(r=>setTimeout(r,30)); }
-  if(!body) return;
-  document.head.insertAdjacentHTML('afterbegin', `__CSS__`);
+  while(!body){ if(document.body){ body=document.body; break; } await new Promise(r=>requestAnimationFrame()); }
   document.body.insertAdjacentHTML('afterbegin', `__HTML__`);
   body.style.paddingTop=Math.ceil(document.getElementById('pwb').getBoundingClientRect().height+4)+'px';
   let api=null;

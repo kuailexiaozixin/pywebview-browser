@@ -24,3 +24,6 @@ _ntp.log
 x.json
 _release/
 _real.log
+_eval_data/
+_perf_data/
+_real_data/

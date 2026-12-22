@@ -80,8 +80,10 @@ def main() -> int:
 
     dist = ROOT / "dist" / "PyWebView Browser"
     if dist.is_dir():
-        size_mb = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file()) / 1048576
-        check("E2-bundle-size", size_mb <= 40, f"{size_mb:.2f} MB (<=40)")
+        # 分发包体积：排除运行时生成目录（data/ 为 EXE 同级首次运行产生的 WebView2 用户数据 + 应用数据，非随包）
+        size_mb = sum(p.stat().st_size for p in dist.rglob("*") if p.is_file()
+                      and dist.name == "PyWebView Browser" and p.relative_to(dist).parts[0] != "data") / 1048576
+        check("E2-bundle-size", size_mb <= 40, f"{size_mb:.2f} MB (<=40, 排除运行时 data/)")
 
     text_pairs = [("light", "fg", "bg"), ("light", "fg", "chrome"), ("light", "mut", "bg"), ("light", "mut", "chrome"),
                   ("dark", "fg", "bg"), ("dark", "fg", "chrome"), ("dark", "mut", "bg"), ("dark", "mut", "chrome")]
