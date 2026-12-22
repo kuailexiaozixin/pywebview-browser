@@ -87,6 +87,9 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 #pwb.vtabs #pwb-tab.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #pwb.vtabs #pwb-new{width:100%;height:32px;text-align:left;padding:0 9px;border-radius:6px;border:1px dashed var(--line);margin-top:4px;flex:none}
 #pwb.vtabs #pwb-new::after{content:'新建标签页';font-size:13px;margin-left:4px}
+#pwb-loadbar{position:fixed;top:0;left:0;right:0;height:3px;z-index:2147483647;display:none;background:linear-gradient(90deg,transparent,var(--hi),transparent);background-size:200% 100%;animation:pwbl 1s linear infinite}
+#pwb-loadbar.on{display:block}
+@keyframes pwbl{0%{background-position:200% 0}100%{background-position:-200% 0}}
 #pwb-tabsearch{width:180px;height:24px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font-size:12px;background:var(--surface);color:var(--fg);outline:none;display:none;margin:0 4px}
 #pwb-tabsearch.on{display:block}
 #pwb-tabsearchbtn{width:24px;height:24px;border:none;background:none;color:var(--mut);cursor:pointer;border-radius:6px;flex:none}
@@ -96,6 +99,7 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 
 _HTML = """
 <div id="pwb">
+  <div id="pwb-loadbar"></div>
   <div id="pwb-tabs"></div>
   <div id="pwb-main">
   <div id="pwb-bar">
@@ -294,6 +298,7 @@ _JS = """
     const ft=$('#pwb-favtoggle'); if(ft) ft.checked=favOn();
     renderFav();
     syncPad();
+    const lb=document.getElementById('pwb-loadbar'); if(lb) lb.classList.toggle('on', !!state.loading);
   }
   window.__pwb_sync=s=>{Object.assign(state,s);render();};
 
@@ -502,6 +507,7 @@ _JS = """
     const rows=[
       {input:'搜索历史（按标题 / 网址筛选）', value:histQuery, onInput:(q)=>{ histQuery=q; openHistoryPanel(); setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0); }},
       {label:'🗑 清除全部历史', act:'clear'},
+      {label:'🧹 清除浏览数据（Cookie / 缓存 / 站点存储）', act:'clearData'},
     ];
     let lastDay='';
     const hl=histQuery.trim();
@@ -513,7 +519,7 @@ _JS = """
       if(hl){ row.labelHtml=markHtml(hl, x.title); row.subHtml=markHtml(hl, x.url); }
       rows.push(row);
     });
-    openPanel('历史记录', rows, r=>{ if(r.act==='clear'){ api.clear_history(); histQuery=''; openHistoryPanel(); } else api.navigate(r.value); });
+    openPanel('历史记录', rows, async r=>{ if(r.act==='clear'){ api.clear_history(); histQuery=''; openHistoryPanel(); } else if(r.act==='clearData'){ const ok=await api.clear_browsing_data(); panelNote('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）'); } else api.navigate(r.value); });
   }
 
   function setZoom(z){

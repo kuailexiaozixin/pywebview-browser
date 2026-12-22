@@ -131,7 +131,7 @@ const setFilter = async q => {
 };
 await setFilter('zzz-no-such');
 const emptyRows = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
-check('history-search-empty', emptyRows === 1, `rows=${emptyRows}`);
+check('history-search-empty', emptyRows === 2, `rows=${emptyRows}`);  // 2 个操作行（清历史+清数据）
 await setFilter('localhost');
 const allRows = await evalJs(`document.querySelectorAll('#pwb-items .pwb-item').length`, false);
 check('history-search-match', allRows >= 2, `rows=${allRows}`);
@@ -471,6 +471,18 @@ await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="http://lo
 const reordered = await apiCall('window.pywebview.api.reorder_bookmark(1, 0)');
 const bAfter = await apiCall('window.pywebview.api.get_bookmarks()');
 check('bookmark-reorder', reordered === true && bAfter.length >= 2 && bAfter[0].url.endsWith('/index.html'), `first=${bAfter[0] && bAfter[0].url}`);
+
+// 加载指示器存在 + 加载后隐藏（Edge 对齐；本地页加载快，只验隐藏确定性）
+check('loadbar-exists', await evalJs(`!!document.getElementById('pwb-loadbar')`, false));
+await fire(`window.pywebview.api.navigate('http://localhost:8765/page2.html')`);
+await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000);
+check('loadbar-hides-on-loaded', await evalJs(`!document.getElementById('pwb-loadbar').classList.contains('on')`, false));
+await fire(`document.querySelector('[data-act=hist]').click()`);
+let histOpen = await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none' && document.getElementById('pwb-items').textContent.includes('清除浏览数据')`, 4000);
+check('history-clear-data-entry', histOpen);
+await fire(`(function(){var d=[].slice.call(document.querySelectorAll('#pwb-items .pwb-item')).find(x=>x.textContent.includes('清除浏览数据')); if(d){d.click(); return 1;} return 0;})()`);
+check('history-clear-data-runs', await waitFor(`document.getElementById('pwb-title').textContent.includes('清除浏览数据')`, 4000));
+await fire(`document.getElementById('pwb-x').click()`);
 
 // 标签搜索（Edge 对齐）
 await fire(`document.getElementById('pwb-tabsearchbtn').click()`);

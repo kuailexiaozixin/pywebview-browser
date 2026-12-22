@@ -103,3 +103,10 @@ def test_tab_search_input():
     assert "pwb-tabsearch" in js and "搜索标签页" in js
     assert "ts.classList.toggle('on')" in js
     assert "t.style.display!=='none'" in js  # 过滤隐藏
+
+
+def test_loadbar_and_history_clear_data():
+    js = ui.chrome_js()
+    assert "pwb-loadbar" in js and "state.loading" in js
+    assert "清除浏览数据（Cookie / 缓存 / 站点存储）" in js
+    assert "r.act==='clearData'" in js

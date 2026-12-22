@@ -480,3 +480,9 @@
 - **地址栏安全图标**：https→闭合锁、http→开锁、其它→地球（`#pwb-omni-ic` 随导航切换）。
 - **历史/下载行时间戳**：`fmtTime`（今天 HH:MM / 昨天 / M-D HH:MM）显示于行副标题。
 - 测试：`test_ui.py`（tabsearch/安全图标守卫）；e2e `tab-search-filters`/`tab-search-escape-clears`/`addr-lock-icon-https`/`addr-open-icon-http`（共 82 项）；pytest 207。
+
+## 57. 页面加载指示器 + 历史面板清除浏览数据（Edge 对齐，完善现有功能）
+
+- **页面加载指示器**（`#pwb-loadbar`，窗口顶部 3px 进度条）：导航时 `controller.loading=True`（`_after_navigate` 在 `load_url` 前）→ `get_state().loading` → 注入外壳 `render` 切换 `.on`（动画渐变）；`on_nav` 完成置 False → 隐藏（Edge/Chrome 顶部进度条对齐）。
+- **历史面板并入"清除浏览数据"**：历史面板新增「🧹 清除浏览数据（Cookie / 缓存 / 站点存储）」行 → `api.clear_browsing_data()`（原生 `ClearBrowsingDataAsync`），结果经 `panelNote` 反馈（Edge 历史面板入口对齐）。
+- 测试：`test_ui.py`（loadbar/`state.loading`/clearData 守卫）；e2e `loadbar-exists`/`loadbar-hides-on-loaded`/`history-clear-data-entry`/`history-clear-data-runs`（共 86 项）；pytest 208。

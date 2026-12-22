@@ -29,6 +29,7 @@ class Controller:
         self._ext_objs: dict = {}
         self._last_hist_url = None
         self._loaded_url: str | None = None
+        self.loading = False
         self.tabs = TabManager.from_state(self.data.get("session") or {"tabs": [], "index": 0})
         self._closed: list = []
         self._canon_newtab()
@@ -167,6 +168,7 @@ class Controller:
             "favicon": self.favicon,
             "audio": bool(self.audio),
             "zoom": self.zoom,
+            "loading": bool(self.loading),
         }
 
     def set_title(self, title: str) -> None:
@@ -522,6 +524,7 @@ class Controller:
             self._loaded_url = url
             return
         self._loaded_url = url
+        self.loading = True
         self.window.load_url(url)
 
     def _persist(self) -> None:

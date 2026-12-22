@@ -68,12 +68,12 @@
     {
       "name": "history-search-empty",
       "ok": true,
-      "detail": "rows=1"
+      "detail": "rows=2"
     },
     {
       "name": "history-search-match",
       "ok": true,
-      "detail": "rows=3"
+      "detail": "rows=4"
     },
     {
       "name": "history-search-highlight",
@@ -198,7 +198,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=25217"
+      "detail": "size=26742"
     },
     {
       "name": "extensions-manager",
@@ -389,6 +389,46 @@
       "name": "bookmark-reorder",
       "ok": true,
       "detail": "first=http://localhost:8765/index.html"
+    },
+    {
+      "name": "loadbar-exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "loadbar-hides-on-loaded",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "history-clear-data-entry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "history-clear-data-runs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab-search-filters",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab-search-escape-clears",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "addr-lock-icon-https",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "addr-open-icon-http",
+      "ok": true,
+      "detail": ""
     }
   ],
   "failed": 0
