@@ -39,6 +39,7 @@ def scan_extensions(ext_dir) -> list[dict]:
                 "dir": str(d),
                 "name": str(m.get("name", d.name)),
                 "version": str(m.get("version", "")),
+                "description": str(m.get("description", "") or ""),
                 "manifest_version": m.get("manifest_version"),
             }
         )

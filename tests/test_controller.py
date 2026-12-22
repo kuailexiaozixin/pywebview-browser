@@ -116,7 +116,7 @@ def test_get_extensions_lists_installed(ctl, tmp_path):
         json.dumps({"manifest_version": 3, "name": "Demo Ext", "version": "1.2"}), encoding="utf-8"
     )
     assert ctl.get_extensions() == [{"id": "demo", "name": "Demo Ext", "version": "1.2",
-                                     "manifest_version": 3, "enabled": True}]
+                                     "description": "", "manifest_version": 3, "enabled": True}]
 
 
 def test_session_restores_tabs(ctl, tmp_path):

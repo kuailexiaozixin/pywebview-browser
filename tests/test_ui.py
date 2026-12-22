@@ -81,3 +81,11 @@ def test_addr_autocomplete_dedupes_by_url():
     js = ui.chrome_js()
     assert "const seen=new Set()" in js
     assert "if(!x.url||seen.has(x.url)) return false; seen.add(x.url);" in js
+
+
+def test_ext_panel_folder_install_and_description():
+    js = ui.chrome_js()
+    assert "从本地文件夹安装（未打包）" in js and "webkitdirectory" in js
+    assert "install_extension_folder_b64" in js
+    assert "function b64(buf)" in js
+    assert "x.description" in js  # 卡片显示描述（Edge 对齐）

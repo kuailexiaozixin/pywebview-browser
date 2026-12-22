@@ -303,10 +303,19 @@ _JS = """
         const d=document.createElement('div'); d.className='pwb-item'; d.style.cursor='default';
         const lab=document.createElement('span'); lab.textContent=r.label+' '; d.appendChild(lab);
         const fi=document.createElement('input'); fi.type='file'; fi.accept=r.accept||'.html,.htm,text/html';
+        if(r.dir){ fi.webkitdirectory=true; fi.multiple=true; }
         fi.onclick=(ev)=>ev.stopPropagation();
-        fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; const rd=new FileReader();
-          if(r.binary){ rd.onload=()=>{ const u8=new Uint8Array(rd.result); let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); r.onFile && r.onFile(btoa(s)); }; rd.readAsArrayBuffer(f); }
-          else { rd.onload=()=>{ r.onFile && r.onFile(String(rd.result||'')); }; rd.readAsText(f); } };
+        fi.onchange=async ()=>{
+          const fs=[].slice.call(fi.files||[]); if(!fs.length) return;
+          if(r.dir){
+            const map={}; let pend=fs.length;
+            for(const f of fs){ const rd=new FileReader();
+              rd.onload=()=>{ let rel=(f.webkitRelativePath||f.name).split('/').slice(1).join('/'); map[rel]=b64(rd.result); if(--pend===0) r.onFile && r.onFile(map); };
+              rd.onerror=()=>{ if(--pend===0) r.onFile && r.onFile(map); };
+              rd.readAsArrayBuffer(f); }
+          } else { const f=fs[0]; const rd=new FileReader();
+            if(r.binary){ rd.onload=()=>{ r.onFile && r.onFile(b64(rd.result)); }; rd.readAsArrayBuffer(f); }
+            else { rd.onload=()=>{ r.onFile && r.onFile(String(rd.result||'')); }; rd.readAsText(f); } } };
         d.appendChild(fi); panelItems.appendChild(d); return;
       }
       if(r.input){
@@ -372,11 +381,14 @@ _JS = """
       {label:'🏪 Chrome 应用商店（谷歌扩展商店）', act:'storeChrome'},
       {label:'📥 安装本地 .crx 扩展', file:true, binary:true, accept:'.crx,application/octet-stream',
         onFile:async b64=>{ const out=await api.install_extension_file_b64(b64); openExtPanel(); panelNote('安装 .crx', out&&out.length?'已安装并启用':'安装失败（非 CRX3 或缺少 manifest）'); }},
+      {label:'📁 从本地文件夹安装（未打包）', file:true, dir:true,
+        onFile:async map=>{ const out=await api.install_extension_folder_b64(map, 'folder-'+Date.now()); openExtPanel(); panelNote('文件夹安装', out&&out.length?'已安装并启用':'安装失败（缺 manifest.json 或路径非法）'); }},
       {input:'商店扩展 ID（32 位 a-p），安装后自动启用', value:storeId, onInput:v=>{ storeId=v; }},
       {label:'⬇ 从 Chrome 应用商店按 ID 安装', act:'idChrome'},
       {label:'⬇ 从 Edge 加载项按 ID 安装', act:'idEdge'}].concat(l.map(x=>({
       label:x.name,
-      sub:'v'+x.version+' · MV'+x.manifest_version+' · '+(x.enabled?'启用中':'已停用')+' · 点击移除',
+      title:x.id||'',
+      sub:'v'+x.version+(x.description?' · '+x.description.slice(0,60):'')+' · MV'+x.manifest_version+' · '+(x.enabled?'启用中':'已停用')+' · 点击移除',
       act:'remove', value:x.id,
       buttons:[{label:x.enabled?'⏸ 停用':'▶ 启用', fn:async()=>{ await api.set_extension_enabled(x.id, !x.enabled); openExtPanel(); }}],
     })));
@@ -600,6 +612,8 @@ _JS = """
     api.new_tab(href);
   }, false);
 
+  function b64(buf){ const u8=new Uint8Array(buf); let s='';
+    for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); return btoa(s); }
   function escHtml(v){ return String(v==null?'':v).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function markHtml(q, v){
     const raw=String(v==null?'':v), lq=String(q||'').toLowerCase();

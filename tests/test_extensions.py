@@ -89,3 +89,13 @@ def test_valid_store_id_and_url():
     u = store_crx_url(good, "chrome")
     assert "clients2.google.com" in u and good in u
     assert "edge.microsoft.com" in store_crx_url(good, "edge")
+
+
+def test_scan_includes_description(tmp_path):
+    d = tmp_path / "exts" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(
+        '{"manifest_version": 3, "name": "D", "version": "1", "description": "desc text"}',
+        encoding="utf-8")
+    e = scan_extensions(tmp_path / "exts")[0]
+    assert e["description"] == "desc text"

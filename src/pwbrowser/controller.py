@@ -285,6 +285,7 @@ class Controller:
         disabled = set(self.data.get("extensions_disabled", []))
         return [
             {"id": os.path.basename(e["dir"]), "name": e["name"], "version": e["version"],
+             "description": e.get("description", ""),
              "manifest_version": e["manifest_version"], "enabled": os.path.basename(e["dir"]) not in disabled}
             for e in scan_extensions(d)
         ]
