@@ -96,3 +96,10 @@ def test_addr_security_icon_switches():
     assert "u.startsWith('https://')" in js
     assert "u.startsWith('http://')" in js
     assert "pwb-omni-ic" in js
+
+
+def test_tab_search_input():
+    js = ui.chrome_js()
+    assert "pwb-tabsearch" in js and "搜索标签页" in js
+    assert "ts.classList.toggle('on')" in js
+    assert "t.style.display!=='none'" in js  # 过滤隐藏

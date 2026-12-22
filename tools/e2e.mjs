@@ -472,6 +472,16 @@ const reordered = await apiCall('window.pywebview.api.reorder_bookmark(1, 0)');
 const bAfter = await apiCall('window.pywebview.api.get_bookmarks()');
 check('bookmark-reorder', reordered === true && bAfter.length >= 2 && bAfter[0].url.endsWith('/index.html'), `first=${bAfter[0] && bAfter[0].url}`);
 
+// 标签搜索（Edge 对齐）
+await fire(`document.getElementById('pwb-tabsearchbtn').click()`);
+let searchOn = await waitFor(`document.getElementById('pwb-tabsearch').classList.contains('on')`, 3000);
+await fire(`(function(){var t=document.getElementById('pwb-tabsearch'); t.value='page2'; t.dispatchEvent(new Event('input',{bubbles:true}));return 1;})()`);
+await sleep(200);
+let hidden = await evalJs(`(function(){var els=[].slice.call(document.querySelectorAll('#pwb-tabs [id=pwb-tab]')); return els.filter(function(e){return e.style.display==='none';}).length;})()`, false);
+check('tab-search-filters', searchOn && hidden >= 1);
+await evalJs(`(function(){var t=document.getElementById('pwb-tabsearch'); t.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return 1;})()`, false);
+check('tab-search-escape-clears', await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab][style*=none]').length===0`, 3000));
+
 // 安全图标（Edge 对齐）：https→闭合锁，http→开锁
 await fire(`window.pywebview.api.navigate('https://example.com/')`);
 check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));

@@ -472,3 +472,11 @@
 - 测试：`test_extensions.py`（CRX3 构造/解包/坏文件拒绝/ID 校验/双商店 URL）、`test_controller.py`
   （本地安装+热刷新、商店下载+解包+非法 ID 不发请求、base64 过桥+坏输入拒绝，共 200 pytest）。
 - UI 截图：扩展面板新增行（`docs/images/16-extensions-panel.png`，由 e2e 自动生成）。
+
+## 56. 标签搜索 + 安全图标 + 行时间戳（Edge/Chrome 对齐，完善现有功能）
+
+- **标签搜索**（`#pwb-tabsearchbtn` 🔍 → `#pwb-tabsearch`）：输入实时过滤标签条（标题匹配隐藏其余）；
+  `Enter` 激活第一个可见标签；`Esc` 清空并还原全部标签（Edge/Chrome 标签管理对齐）。
+- **地址栏安全图标**：https→闭合锁、http→开锁、其它→地球（`#pwb-omni-ic` 随导航切换）。
+- **历史/下载行时间戳**：`fmtTime`（今天 HH:MM / 昨天 / M-D HH:MM）显示于行副标题。
+- 测试：`test_ui.py`（tabsearch/安全图标守卫）；e2e `tab-search-filters`/`tab-search-escape-clears`/`addr-lock-icon-https`/`addr-open-icon-http`（共 82 项）；pytest 207。

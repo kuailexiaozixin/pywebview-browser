@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Extension panel: folder install (webkitdirectory → {relpath: base64} → install_extension_folder_b64) + card shows description/version (Edge edge://extensions parity); get_extensions exposes description; 203 pytest.
 - Extension card adds ℹ 详细信息 (get_extension_details: name/version/description/permissions); download rows show readable sizes (size_text/received_text); 205 pytest.
 - Address-bar security icon (Edge parity): https→closed lock, http→open lock, other→globe; history/download rows show timestamps (fmtTime); e2e 80 checks.
+- Tab search (🔍 toggles filter input; live filter, Enter activates first, Esc restores); e2e 82 checks; 207 pytest.
 - Native chrome: `＋` now really adds a tab (tabs.add + child view); tab click activates with address-bar sync, active highlight and background suspend; native smoke tool (`tools/native_smoke.py`). 201 pytest.
 - Native chrome prototype behind `PWB_NATIVE_CHROME=1`: WinForms tab strip + address bar (zero injection) with per-tab child WebView2 (switch = visibility toggle, zero navigation/flicker; rust-chrome `build_as_child` parity); background tabs suspended via TrySuspendAsync.
 - `_open_roots` crash on malformed download entries (non-dict) inside `open_in_folder` allowlist; now guarded.

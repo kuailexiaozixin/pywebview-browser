@@ -87,6 +87,10 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 #pwb.vtabs #pwb-tab.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08)}
 #pwb.vtabs #pwb-new{width:100%;height:32px;text-align:left;padding:0 9px;border-radius:6px;border:1px dashed var(--line);margin-top:4px;flex:none}
 #pwb.vtabs #pwb-new::after{content:'新建标签页';font-size:13px;margin-left:4px}
+#pwb-tabsearch{width:180px;height:24px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font-size:12px;background:var(--surface);color:var(--fg);outline:none;display:none;margin:0 4px}
+#pwb-tabsearch.on{display:block}
+#pwb-tabsearchbtn{width:24px;height:24px;border:none;background:none;color:var(--mut);cursor:pointer;border-radius:6px;flex:none}
+#pwb-tabsearchbtn:hover{background:var(--tabhover)}
 </style>
 """
 
@@ -266,6 +270,14 @@ _JS = """
     const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)'; plus.setAttribute('aria-label','新建标签页');
     plus.onclick=()=>api.new_tab();
     tabsEl.appendChild(plus);
+    const tsBtn=document.createElement('button'); tsBtn.id='pwb-tabsearchbtn'; tsBtn.textContent='🔍'; tsBtn.title='搜索标签页'; tsBtn.setAttribute('aria-label','搜索标签页');
+    const ts=document.createElement('input'); ts.id='pwb-tabsearch'; ts.type='text'; ts.placeholder='搜索标签页';
+    ts.oninput=()=>{ const q=ts.value.trim().toLowerCase(); [...tabsEl.querySelectorAll('#pwb-tab')].forEach((t,i)=>{ const txt=(t.textContent||'').toLowerCase(); t.style.display=(!q||txt.includes(q))?'':'none'; }); };
+    ts.onkeydown=(e)=>{ e.stopPropagation();
+      if(e.key==='Enter'){ const first=[...tabsEl.querySelectorAll('#pwb-tab')].find(t=>t.style.display!=='none'); if(first) first.querySelector('span').click(); }
+      if(e.key==='Escape'){ ts.value=''; ts.classList.remove('on'); tsBtn.style.display='none'; [...tabsEl.querySelectorAll('#pwb-tab')].forEach(t=>t.style.display=''); } };
+    tsBtn.onclick=(e)=>{ e.stopPropagation(); const on=ts.classList.toggle('on'); tsBtn.style.display=on?'none':'block'; if(on) ts.focus(); };
+    tabsEl.appendChild(tsBtn); tabsEl.appendChild(ts);
     tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab(); };
     if(document.activeElement!==addr) addr.value=state.url;
     addr.placeholder=(state.start&&state.url===state.start)?'搜索或输入网址':'';
