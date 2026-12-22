@@ -3,7 +3,7 @@ import pytest
 
 from pwbrowser import controller as C
 from pwbrowser.native_chrome import (PANEL_KINDS, TabViews, context_menu_items,
-                                     panel_rows, record_nav)
+                                     favorites_bar_rows, panel_rows, record_nav)
 
 
 class FakeWindow:
@@ -128,3 +128,17 @@ def test_context_menu_items(ctl):
     assert expected <= labels, labels
     for i in items:
         assert isinstance(i["handler"], str)
+
+
+def test_favorites_bar_rows(ctl):
+    ctl.data["bookmarks"] = [
+        {"title": "G", "url": "https://google.com"},
+        {"title": "A", "url": "https://a.com"},
+        "bad",
+        {"title": "B", "url": "https://b.com"},
+    ]
+    title, rows = favorites_bar_rows(ctl)
+    assert title == "收藏栏"
+    assert rows == [("G", "https://google.com", "https://google.com"),
+                    ("A", "https://a.com", "https://a.com"),
+                    ("B", "https://b.com", "https://b.com")]

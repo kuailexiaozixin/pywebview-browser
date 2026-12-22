@@ -49,6 +49,47 @@ def panel_rows(ctl, kind, query=""):
     return _PANEL_TITLES[kind], items
 
 
+def build_fav_bar(window, ctl, state):
+    """收藏栏（Edge 对齐）：书签按钮横排，点击当前标签打开。"""
+    from System.Drawing import DockStyle, Size
+    from System.Windows.Forms import (Button, FlowDirection, Panel)
+
+    bar = Panel()
+    bar.Dock = DockStyle.Top
+    bar.Height = 30
+    bar.Padding = __import__("System.Windows.Forms", fromlist=["Padding"]).Padding(6, 0, 6, 0)
+
+    def render(s=None, a=None):
+        for c in list(bar.Controls):
+            bar.Controls.Remove(c)
+        title, rows = favorites_bar_rows(ctl)
+        for main, _, payload in rows:
+            def make_go(u=payload):
+                def go(sender=None, args=None):
+                    open_url(window, ctl, state, u)
+                return go
+            b = _mk_button(main, make_go(), (140, 26))
+            bar.Controls.Add(b)
+        bar.Width = form.Width
+
+    def on_resize(s, a=None):
+        bar.Width = form.Width
+
+    form.Resize += on_resize
+    render()
+    state["fav_bar_render"] = render
+    return bar
+
+
+def favorites_bar_rows(ctl) -> tuple[str, list[tuple[str, str, str]]]:
+    """收藏栏数据源：返回 (标题, [(书签标题, URL, 载荷)])，只显示已启用有效的书签。"""
+    items = [(b.get("title") or b.get("url") or "", b.get("url") or "", b.get("url") or "")
+             for b in map(_clean, ctl.get_bookmarks())]
+    # 只保留有效 URL 的书签，过滤掉非 dict 坏条目
+    items = [r for r in items if r[1] and r[1].startswith("https://")]
+    return "收藏栏", items
+
+
 def context_menu_items(ctl) -> list[dict]:
     """右键菜单项定义（仅逻辑，返回 [{"label": ..., "handler": <闭包名>}]）。"""
     base_actions = [
@@ -414,11 +455,14 @@ def build(window, ctl, ui_invoke):
         state["strip"] = strip
 
         panel.Controls.Add(bar)
+        fav_bar = build_fav_bar(window, ctl, state)
+        panel.Controls.Add(fav_bar)
         panel.Controls.Add(strip)
         form.Controls.Add(host)
         form.Controls.Add(panel)
         state["panel"] = panel
         state["host"] = host
+        state["fav_bar"] = fav_bar
 
         # 隐藏 pywebview 主 WebView2（chrome 与内容均不依赖 js_api 注入）
         try:
