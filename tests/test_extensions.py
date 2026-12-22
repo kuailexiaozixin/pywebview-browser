@@ -41,3 +41,51 @@ def test_read_manifest_rejects_non_dict(tmp_path):
     p.write_text("[1,2]", encoding="utf-8")
     assert read_manifest(p) is None
     assert read_manifest(tmp_path / "missing.json") is None
+
+
+import io
+import zipfile
+
+
+def _make_crx3(files: dict) -> bytes:
+    """构造最小 CRX3：Cr24 + 版本3 + header 长度 + 假 header + zip 载荷。"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    header = b"\x12\x02id"  # 任意 2 字节 proto 片段
+    return b"Cr24\x03\x00\x00\x00" + len(header).to_bytes(4, "little") + header + buf.getvalue()
+
+
+def test_unpack_crx_extracts_and_validates_manifest(tmp_path):
+    from pwbrowser.extensions import unpack_crx
+
+    crx = tmp_path / "demo.crx"
+    crx.write_bytes(_make_crx3({"manifest.json": '{"manifest_version":3,"name":"D","version":"1"}',
+                                "bg.js": "x"}))
+    dest = tmp_path / "out"
+    assert unpack_crx(crx, dest) is True
+    assert (dest / "manifest.json").is_file() and (dest / "bg.js").read_text(encoding="utf-8") == "x"
+
+
+def test_unpack_crx_rejects_bad_file(tmp_path):
+    from pwbrowser.extensions import unpack_crx
+
+    bad = tmp_path / "bad.crx"
+    bad.write_bytes(b"NOPE" * 8)
+    assert unpack_crx(bad, tmp_path / "o") is False
+    empty = tmp_path / "empty.crx"
+    empty.write_bytes(b"Cr24\x03\x00\x00\x00" + (0).to_bytes(4, "little"))
+    assert unpack_crx(empty, tmp_path / "o2") is False  # 无 zip 载荷 → BadZipFile → False
+
+
+def test_valid_store_id_and_url():
+    from pwbrowser.extensions import store_crx_url, valid_store_id
+
+    good = "a" * 32
+    assert valid_store_id(good) is True
+    assert valid_store_id("b" * 31) is False
+    assert valid_store_id("q" * 32) is False  # q-p 之外
+    u = store_crx_url(good, "chrome")
+    assert "clients2.google.com" in u and good in u
+    assert "edge.microsoft.com" in store_crx_url(good, "edge")

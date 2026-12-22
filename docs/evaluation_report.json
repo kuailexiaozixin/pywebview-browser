@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-22 09:57:26",
+  "date": "2026-12-22 10:35:56",
   "mode": "exe",
   "checks": [
     {
@@ -35,12 +35,12 @@
     {
       "name": "E12-page-load-ms",
       "ok": true,
-      "detail": "page_load_ms=92 err=None"
+      "detail": "page_load_ms=68 err=None"
     },
     {
       "name": "E14-api-latency-ms",
       "ok": true,
-      "detail": "api_ms=109 err=None"
+      "detail": "api_ms=108 err=None"
     },
     {
       "name": "E15-cdp-target-page",
@@ -95,7 +95,7 @@
     {
       "name": "E10-virtual-tabs-memory",
       "ok": true,
-      "detail": "tabs5=5 tabs20=21 delta=-404.0MB (679.8->275.8)"
+      "detail": "tabs5=5 tabs20=21 delta=-396.8MB (689.1->292.3)"
     }
   ],
   "failed": 0,
@@ -103,9 +103,9 @@
     "contrast_min": 5.41,
     "cdp_domains": 35,
     "engine": "Edg/159.0.4402.72",
-    "mem_before_mb": 679.8,
-    "mem_after_mb": 275.8,
-    "mem_tabs_delta_mb": -404.0,
+    "mem_before_mb": 689.1,
+    "mem_after_mb": 292.3,
+    "mem_tabs_delta_mb": -396.8,
     "tabs_after_5": 5,
     "tabs_after_20": 21,
     "tabs5": 5,

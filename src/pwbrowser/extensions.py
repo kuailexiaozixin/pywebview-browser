@@ -43,3 +43,48 @@ def scan_extensions(ext_dir) -> list[dict]:
             }
         )
     return out
+
+
+CRX_MAGIC = b"Cr24\x03\x00\x00\x00"  # CRX3
+
+
+def unpack_crx(crx_path, dest_dir) -> bool:
+    """解包 CRX3（Cr24 魔数 + header 长度 + zip 载荷）到 dest_dir；成功且含 manifest 返回 True。
+
+    纯标准库实现（对标 SimpleBrowser install_extension_crx）；坏文件/非 CRX3 返回 False。
+    """
+    import io
+    import zipfile
+
+    dest = Path(dest_dir)
+    try:
+        with open(crx_path, "rb") as f:
+            if f.read(8) != CRX_MAGIC:
+                return False
+            header_len = int.from_bytes(f.read(4), "little")
+            f.seek(header_len, 1)
+            with zipfile.ZipFile(io.BytesIO(f.read()), "r") as z:
+                z.extractall(dest)
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return False
+    return read_manifest(dest / "manifest.json") is not None
+
+
+_EXT_ID_RE = None
+
+
+def valid_store_id(ext_id: str) -> bool:
+    """Chrome/Edge 商店扩展 ID：32 位小写 a-p。"""
+    import re
+
+    return bool(re.fullmatch(r"[a-p]{32}", ext_id or ""))
+
+
+def store_crx_url(ext_id: str, store: str, browser_version: str = "120.0.0.0") -> str:
+    """官方 CRX 下载端点（Chrome Web Store / Edge 加载项）。"""
+    if store == "edge":
+        return ("https://edge.microsoft.com/extensionwebstorebase/v1/crx"
+                f"?response=redirect&x=id%3D{ext_id}%26installsource%3Dondemand%26uc")
+    return ("https://clients2.google.com/service/update2/crx"
+            f"?response=redirect&prod=chromium&prodversion={browser_version}"
+            f"&lang=en-US&acceptformat=crx3&x=id%3D{ext_id}%26installsource%3Dondemand%26uc")

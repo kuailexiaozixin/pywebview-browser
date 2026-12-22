@@ -457,3 +457,15 @@
   地址栏 Enter/➤ 经 `normalize_url` 归一；标签条 `＋` 新建、标签 `中键` 关闭；背景标签 `TrySuspendAsync` 降内存。
 - **启用**：`PWB_NATIVE_CHROME=1`（默认关闭，注入式外壳仍是默认路径；原型阶段：书签/历史/下载等面板与快捷键后续轮次迁移）。
 - 测试：`tests/test_native_chrome.py`（`TabViews` show_only/drop/remap/others、`record_nav` 起始页/隐私/重复口径，共 194 pytest）。
+
+## 55. 扩展安装：本地 .crx / 商店按 ID（对标 SimpleBrowser）
+
+- **本地 .crx**：扩展面板「📥 安装本地 .crx 扩展」→ `<input type=file>` `readAsArrayBuffer` → base64 过桥 →
+  `Controller.install_extension_file_b64` → `extensions.unpack_crx`（CRX3：`Cr24\x03` 魔数 + header 长度 + zip 载荷，纯标准库）
+  → 解包到 `data/extensions/<name>/` → 原生热刷新 `AddBrowserExtensionAsync`。
+- **商店按 ID 安装**：面板输入 32 位 `a-p` 扩展 ID → `Controller.install_extension_store(id, 'chrome'|'edge')` →
+  官方 CRX 端点下载（Chrome：`clients2.google.com/service/update2/crx`；Edge：`edge.microsoft.com/extensionwebstorebase/v1/crx`）
+  → 同上解包安装。ID 经 `valid_store_id`（`[a-p]{32}`）校验，防任意 URL 注入。
+- 测试：`test_extensions.py`（CRX3 构造/解包/坏文件拒绝/ID 校验/双商店 URL）、`test_controller.py`
+  （本地安装+热刷新、商店下载+解包+非法 ID 不发请求、base64 过桥+坏输入拒绝，共 200 pytest）。
+- UI 截图：扩展面板新增行（`docs/images/16-extensions-panel.png`，由 e2e 自动生成）。

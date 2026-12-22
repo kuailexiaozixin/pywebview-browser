@@ -302,9 +302,11 @@ _JS = """
       if(r.file){
         const d=document.createElement('div'); d.className='pwb-item'; d.style.cursor='default';
         const lab=document.createElement('span'); lab.textContent=r.label+' '; d.appendChild(lab);
-        const fi=document.createElement('input'); fi.type='file'; fi.accept='.html,.htm,text/html';
+        const fi=document.createElement('input'); fi.type='file'; fi.accept=r.accept||'.html,.htm,text/html';
         fi.onclick=(ev)=>ev.stopPropagation();
-        fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=()=>{ r.onFile && r.onFile(String(rd.result||'')); }; rd.readAsText(f); };
+        fi.onchange=()=>{ const f=fi.files&&fi.files[0]; if(!f) return; const rd=new FileReader();
+          if(r.binary){ rd.onload=()=>{ const u8=new Uint8Array(rd.result); let s=''; for(let i=0;i<u8.length;i+=0x8000) s+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000)); r.onFile && r.onFile(btoa(s)); }; rd.readAsArrayBuffer(f); }
+          else { rd.onload=()=>{ r.onFile && r.onFile(String(rd.result||'')); }; rd.readAsText(f); } };
         d.appendChild(fi); panelItems.appendChild(d); return;
       }
       if(r.input){
@@ -364,9 +366,15 @@ _JS = """
   }
   async function openExtPanel(){
     const l=await api.get_extensions()||[];
+    let storeId='';
     const rows=[{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'},
       {label:'🏪 Edge 加载项（微软扩展商店）', act:'storeEdge'},
-      {label:'🏪 Chrome 应用商店（谷歌扩展商店）', act:'storeChrome'}].concat(l.map(x=>({
+      {label:'🏪 Chrome 应用商店（谷歌扩展商店）', act:'storeChrome'},
+      {label:'📥 安装本地 .crx 扩展', file:true, binary:true, accept:'.crx,application/octet-stream',
+        onFile:async b64=>{ const out=await api.install_extension_file_b64(b64); openExtPanel(); panelNote('安装 .crx', out&&out.length?'已安装并启用':'安装失败（非 CRX3 或缺少 manifest）'); }},
+      {input:'商店扩展 ID（32 位 a-p），安装后自动启用', value:storeId, onInput:v=>{ storeId=v; }},
+      {label:'⬇ 从 Chrome 应用商店按 ID 安装', act:'idChrome'},
+      {label:'⬇ 从 Edge 加载项按 ID 安装', act:'idEdge'}].concat(l.map(x=>({
       label:x.name,
       sub:'v'+x.version+' · MV'+x.manifest_version+' · '+(x.enabled?'启用中':'已停用')+' · 点击移除',
       act:'remove', value:x.id,
@@ -377,6 +385,7 @@ _JS = """
       if(r.act==='reload'){ await api.reload_extensions(); openExtPanel(); return; }
       if(r.act==='storeEdge'){ api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
       if(r.act==='storeChrome'){ api.new_tab('https://chromewebstore.google.com'); return; }
+      if(r.act==='idChrome'||r.act==='idEdge'){ const id=storeId.trim(); if(/^[a-p]{32}$/.test(id)){ openPanel('正在安装…',[{label:id+'（'+(r.act==='idEdge'?'Edge 加载项':'Chrome 商店')+'）'}],null); const out=await api.install_extension_store(id, r.act==='idEdge'?'edge':'chrome'); openExtPanel(); panelNote('商店安装', out&&out.length?'已安装并启用':'下载/安装失败（检查网络与 ID）'); } else panelNote('商店安装','扩展 ID 需为 32 位 a-p 字符'); return; }
       if(r.act==='remove'){ await api.remove_extension(r.value); openExtPanel(); }
     });
   }

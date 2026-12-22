@@ -594,3 +594,71 @@ def test_open_roots_ignores_malformed_downloads(ctl, tmp_path, monkeypatch):
     assert opened and opened[0] == str(tmp_path)
     ctl.open_in_folder(str(tmp_path / "secret" / "s.txt"))  # 越界 no-op
     assert len(opened) == 1
+
+
+import io
+import zipfile
+
+
+def _crx3(files):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    header = b"\x12\x02id"
+    return b"Cr24\x03\x00\x00\x00" + len(header).to_bytes(4, "little") + header + buf.getvalue()
+
+
+def test_install_extension_file_unpacks(ctl, tmp_path):
+    crx = tmp_path / "demo.crx"
+    crx.write_bytes(_crx3({"manifest.json": '{"manifest_version":3,"name":"Demo","version":"1"}'}))
+    reloads = []
+    ctl._native_actions["ext_reload"] = lambda: reloads.append(1)
+    out = ctl.install_extension_file(str(crx), "demo")
+    assert len(out) == 1 and out[0]["name"] == "Demo" and out[0]["version"] == "1"
+    assert (tmp_path / "extensions" / "demo" / "manifest.json").is_file()
+    assert reloads == [1]
+
+
+def test_install_extension_store_downloads_and_unpacks(ctl, tmp_path, monkeypatch):
+    import pwbrowser.controller as C
+
+    (tmp_path / "demo.crx").write_bytes(_crx3({"manifest.json": '{"manifest_version":3,"name":"Demo","version":"1"}'}))
+
+    class FakeResp:
+        def __init__(self, data):
+            self._d = data
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self, n=-1):
+            d, self._d = self._d, b""
+            return d
+
+    monkeypatch.setattr(C.urllib.request, "urlopen", lambda url, timeout=None: FakeResp(open(tmp_path / "demo.crx", "rb").read()))
+    reloads = []
+    ctl._native_actions["ext_reload"] = lambda: reloads.append(1)
+    out = ctl.install_extension_store("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "chrome")
+    assert len(out) >= 1 and reloads == [1]
+    assert any(e["dir"].endswith("aaaaaaaa") for e in out)
+    # 非法 ID 不触发下载
+    calls = []
+    monkeypatch.setattr(C.urllib.request, "urlopen", lambda *a, **k: calls.append(1))
+    assert ctl.install_extension_store("b" * 31, "chrome") == []
+    assert calls == []
+
+
+def test_install_extension_file_b64(ctl, tmp_path):
+    import base64
+
+    reloads = []
+    ctl._native_actions["ext_reload"] = lambda: reloads.append(1)
+    b64 = base64.b64encode(_crx3({"manifest.json": '{"manifest_version":3,"name":"Up","version":"2"}'})).decode()
+    out = ctl.install_extension_file_b64(b64, "up")
+    assert len(out) == 1 and out[0]["name"] == "Up" and reloads == [1]
+    assert ctl.install_extension_file_b64("!!!not-base64!!!", "x") == []
+    assert ctl.install_extension_file_b64(base64.b64encode(b"short"), "y") == []

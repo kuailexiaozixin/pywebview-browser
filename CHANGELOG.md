@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pytest 186 通过、e2e 77/77、e2e_real 53/53。
 - Autocomplete suggestions dedupe by URL (bookmark wins over history).
 - Preinstalled Playwright Extension (unpacked MV3) seeded to data/extensions at startup (dev + frozen); extension panel adds Edge Add-ons / Chrome Web Store entries; e2e 78 checks.
+- Extension install from local .crx (CRX3 unpack, pure stdlib) and by store ID from the official Chrome/Edge CRX endpoints (SimpleBrowser parity); extension panel file-pick + ID install; 200 pytest.
 - Native chrome prototype behind `PWB_NATIVE_CHROME=1`: WinForms tab strip + address bar (zero injection) with per-tab child WebView2 (switch = visibility toggle, zero navigation/flicker; rust-chrome `build_as_child` parity); background tabs suspended via TrySuspendAsync.
 - `_open_roots` crash on malformed download entries (non-dict) inside `open_in_folder` allowlist; now guarded.
 

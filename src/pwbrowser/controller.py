@@ -4,6 +4,10 @@
 """
 import os
 import re
+import shutil
+from pathlib import Path
+import tempfile
+import urllib.request
 import pwbrowser.url as u
 from pwbrowser import store
 from pwbrowser.tabs import TabManager
@@ -486,3 +490,75 @@ class Controller:
     def _persist(self) -> None:
         self.data["session"] = self.tabs.state()
         store.save_data(self.data_path, self.data)
+
+    # --- 扩展安装：本地 .crx / 商店（对标 SimpleBrowser）---
+    def install_extension_file(self, crx_path: str, name: str = "") -> list:
+        from pwbrowser.extensions import extensions_dir, scan_extensions, unpack_crx
+
+        if not name:
+            name = Path(crx_path).stem
+        dest = os.path.join(str(extensions_dir(os.path.dirname(self.data_path))), name)
+        if os.path.isdir(dest):
+            shutil.rmtree(dest, ignore_errors=True)
+        if not unpack_crx(crx_path, dest):
+            return []
+        self._persist()
+        fn = self._native_actions.get("ext_reload")
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+        return scan_extensions(extensions_dir(os.path.dirname(self.data_path)))
+
+    def install_extension_store(self, ext_id: str, store: str = "chrome") -> list:
+        from pwbrowser.extensions import extensions_dir, scan_extensions, store_crx_url, unpack_crx, valid_store_id
+
+        if not valid_store_id(ext_id):
+            return []
+        tmp = Path(tempfile.gettempdir()) / f"pwb-{ext_id}.crx"
+        try:
+            with urllib.request.urlopen(store_crx_url(ext_id, store), timeout=30) as r, \
+                    open(tmp, "wb") as f:
+                shutil.copyfileobj(r, f)
+        except Exception:
+            return []
+        dest = os.path.join(str(extensions_dir(os.path.dirname(self.data_path))), ext_id[:9])
+        if os.path.isdir(dest):
+            shutil.rmtree(dest, ignore_errors=True)
+        if not unpack_crx(tmp, dest):
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+            return []
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        self._persist()
+        fn = self._native_actions.get("ext_reload")
+        if callable(fn):
+            try:
+                fn()
+            except Exception:
+                pass
+        return scan_extensions(extensions_dir(os.path.dirname(self.data_path)))
+
+    def install_extension_file_b64(self, b64: str, name: str = "") -> list:
+        """前端 <input type=file> 以 base64 过桥传二进制 CRX（FileReader.readAsArrayBuffer）。"""
+        import base64 as _b64
+
+        try:
+            raw = _b64.b64decode(b64 or "", validate=False)
+        except Exception:
+            return []
+        if len(raw) < 16:
+            return []
+        tmp = Path(tempfile.gettempdir()) / "pwb-upload.crx"
+        try:
+            with open(tmp, "wb") as f:
+                f.write(raw)
+        except OSError:
+            return []
+        return self.install_extension_file(str(tmp), name or "uploaded")
