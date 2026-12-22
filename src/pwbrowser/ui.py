@@ -99,119 +99,16 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 #pwb-tabsearch.on{display:block}
 #pwb-tabsearchbtn{width:24px;height:24px;border:none;background:none;color:var(--mut);cursor:pointer;border-radius:6px;flex:none}
 #pwb-tabsearchbtn:hover{background:var(--tabhover)}
-#pwb-ext-panel {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-    gap: 12px;
-    padding: 12px;
-    max-height: 72vh;
-    overflow: auto;
-}
-.pwb-ext-card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-
-    border-radius: 8px;
-    padding: 12px;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-
-    cursor: pointer;
-    transition: background 0.2s;
-}
-.pwb-ext-card:hover {
-    background: var(--tabhover);
-}
-.pwb-ext-card .card-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-
-    margin-bottom: 8px;
-}
-.pwb-ext-card .card-title {
-    font-weight: 600;
-
-    color: var(--fg);
-
-}
-.pwb-ext-card .card-version {
-    font-size: 0.85em;
-
-    color: var(--mut);
-
-}
-.pwb-ext-card .card-status {
-    display: inline-flex;
-
-    align-items: center;
-
-    gap: 4px;
-
-    padding: 2px 6px;
-
-    background: var(--bg);
-
-    color: var(--fg);
-
-    border-radius: 4px;
-
-    font-size: 0.85em;
-
-}
-.pwb-ext-card .card-status.enabled {
-
-    background: var(--hi);
-
-    color: #fff;
-
-}
-.pwb-ext-card .card-status.disabled {
-
-    background: var(--mut);
-
-    color: #fff;
-
-}
-.pwb-ext-card .card-actions {
-    display: flex;
-
-    justify-content: flex-end;
-
-    gap: 8px;
-
-}
-.pwb-ext-card .card-actions button {
-
-    width: 24px;
-
-    height: 24px;
-
-    border: none;
-
-    background: none;
-
-    color: var(--mut);
-
-    cursor: pointer;
-
-    border-radius: 50%;
-
-}
-.pwb-ext-card .card-actions button:hover {
-
-    background: var(--tabhover);
-
-}
-.pwb-ext-card .card-actions .remove {
-
-    color: var(--hi);
-
-}
-.pwb-ext-card .card-actions .remove:hover {
-
-    background: rgba(255, 0, 0, 0.1);
-
-}
+.pwb-ext-panel{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.pwb-ext-card{white-space:normal;overflow:visible;text-overflow:clip;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);border-radius:8px}
+.pwb-ext-card:hover{background:var(--tabhover)}
+.card-header{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.card-title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card-version{font-size:12px;color:var(--mut);flex:none}
+.card-status{align-self:flex-start;font-size:11px;padding:1px 8px;border-radius:8px;background:var(--tabhover);color:var(--fg)}
+.card-status.enabled{background:var(--hi);color:#fff}
+.card-status.disabled{background:var(--mut);color:#fff}
+.pwb-ext-card small{color:var(--mut);margin:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 """
 
@@ -526,7 +423,8 @@ _JS = """
     // 卡片列表：每个扩展卡片包含名称、版本、状态、操作按钮
     const extCards = l.map(x=>({
       labelHtml:`<div class="card-header"><span class="card-title">${x.name||'未知'}</span><span class="card-version">v${x.version||''}</span></div>
-<div class="card-status ${x.enabled?'enabled':'disabled'}">${x.enabled?'启用中':'已停用'}</div>`,
+<div class="card-status ${x.enabled?'enabled':'disabled'}">${x.enabled?'启用中':'已停用'}</div>
+<div class="card-actions">${x.enabled?'⏸ 停用':'▶ 启用'}${'\u2014'}ℹ 详细信息${'\u2014'}⬇ 移除</div>`,
       subHtml:`${x.description?x.description.slice(0,50):''}`,
       buttons:[
         {label:x.enabled?'⏸ 停用':'▶ 启用', fn:async()=>{ await api.set_extension_enabled(x.id, !x.enabled); openExtPanel(); }},
@@ -552,6 +450,9 @@ _JS = """
       if(r.act==='idChrome'||r.act==='idEdge'){ const id=storeId.trim(); if(/^[a-p]{32}$/.test(id)){ openPanel('正在安装…',[{label:id+'（'+(r.act==='idEdge'?'Edge 加载项':'Chrome 商店')+'）'}],null); const out=await api.install_extension_store(id, r.act==='idEdge'?'edge':'chrome'); openExtPanel(); panelNote('商店安装', out&&out.length?'已安装并启用':'下载/安装失败（检查网络与 ID）'); } else panelNote('商店安装','扩展 ID 需为 32 位 a-p 字符'); return; }
       // 卡片按钮通过 fn 处理，无需 act==='remove'
     });
+    // 扩展面板容器与卡片类名（Edge 对齐）
+    const pitems=document.getElementById('pwb-items');
+    if(pitems){ pitems.classList.add('pwb-ext-panel'); pitems.querySelectorAll('.pwb-row').forEach(r=>r.classList.add('pwb-ext-card')); }
   }
   function baseName(p){ p=String(p||''); const i=Math.max(p.lastIndexOf('/'),p.lastIndexOf(String.fromCharCode(92))); return i>=0?p.slice(i+1):p; }
   function dlRows(l){
