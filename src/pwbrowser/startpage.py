@@ -26,7 +26,8 @@ HTML = """<!doctype html>
            text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #links a:hover{border-color:#0f6cbd;color:#0f6cbd;box-shadow:0 4px 14px rgba(15,108,189,.15)}
   #recent{display:flex;flex-wrap:wrap;gap:8px;max-width:min(680px,86vw);justify-content:center}
-  #recent a{color:#3a4a5c;text-decoration:none;font-size:12px;background:#eef2f7;border-radius:8px;padding:4px 10px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #recent a{color:#3a4a5c;text-decoration:none;font-size:12px;background:#eef2f7;border-radius:8px;padding:4px 10px;max-width:200px;overflow:hidden;display:flex;flex-direction:column;gap:1px}
+  #recent small{color:#5a6b7f;font-size:10px}
   #recent a:hover{color:#2f6fd0}
   small{color:#5a6b7f}
 </style>
@@ -35,6 +36,8 @@ HTML = """<!doctype html>
   <form id="f"><input id="q" placeholder="搜索网页或输入网址" autocomplete="off"><button>搜索</button></form>
   <div id="links"></div>
   <div id="recent"></div>
+  <div id="recent-closed" style="display:none;flex-wrap:wrap;gap:8px;max-width:min(680px,86vw);justify-content:center"></div>
+  <small id="recent-label" style="display:none">最近关闭</small>
   <small>本地新标签页 · 离线可用</small>
 <script>
 (function(){
@@ -60,13 +63,27 @@ HTML = """<!doctype html>
         box.appendChild(el);
       });
     }).catch(function(){});
+    a.get_recent_closed().then(function(closed){
+      var rec2 = document.getElementById('recent-closed'); rec2.innerHTML = '';
+      (closed || []).slice(0,6).forEach(function(c){
+        var el = document.createElement('a'); el.href = '#';
+        var t = document.createElement('span'); t.textContent = (c[1]||c[0]).slice(0,24); t.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px'; el.appendChild(t);
+        el.title = c[0];
+        el.onclick = function(ev){ ev.preventDefault(); a.navigate(c[0]); };
+        rec2.appendChild(el);
+      });
+      rec2.style.display = closed && closed.length ? 'flex' : 'none';
+    });
     a.get_history(16).then(function(list){
       var rec = document.getElementById('recent'); rec.innerHTML = '';
       var seen = {}, n = 0;
       (list || []).forEach(function(h){
         if(!h || !h.url || h.url.indexOf('/newtab') >= 0 || seen[h.url] || n >= 8) return;
         seen[h.url] = 1; n++;
-        var el = document.createElement('a'); el.textContent = h.title || h.url; el.title = h.url; el.href = '#';
+        var el = document.createElement('a'); el.href = '#';
+        var t = document.createElement('span'); t.textContent = h.title || h.url; t.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px'; el.appendChild(t);
+        if(h.ts){ var tm = document.createElement('small'); var d=new Date(h.ts*1000), n=new Date(); var same=d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate(); tm.textContent = same ? (String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')) : ((d.getMonth()+1)+'-'+d.getDate()); el.appendChild(tm); }
+        el.title = h.url;
         el.onclick = function(ev){ ev.preventDefault(); a.navigate(h.url); };
         rec.appendChild(el);
       });

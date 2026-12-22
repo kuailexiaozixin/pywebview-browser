@@ -186,6 +186,10 @@ class Controller:
     def report_injection(self, payload: dict) -> None:
         self.last_injection = payload
 
+    def get_recent_closed(self) -> list:
+        """最近关闭的标签（Edge NTP「最近关闭」对齐）：[(url, title)]，最新在前。"""
+        return [(url, title) for url, title in reversed(self._closed)]
+
     def update_bookmark(self, old_url: str, new_url: str, title: str = "") -> bool:
         ok = store.update_bookmark(self.data, old_url, new_url, title)
         if ok:

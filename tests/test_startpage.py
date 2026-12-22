@@ -31,3 +31,9 @@ def test_html_has_recent_history_section():
     assert "id=\"recent\"" in startpage.HTML
     assert "get_history" in startpage.HTML
     assert "seen[" in startpage.HTML
+
+
+def test_html_has_recent_closed_and_time():
+    assert "recent-closed" in startpage.HTML
+    assert "get_recent_closed" in startpage.HTML
+    assert "padStart(2,'0')" in startpage.HTML  # 时间显示

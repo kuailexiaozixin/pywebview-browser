@@ -486,3 +486,9 @@
 - **页面加载指示器**（`#pwb-loadbar`，窗口顶部 3px 进度条）：导航时 `controller.loading=True`（`_after_navigate` 在 `load_url` 前）→ `get_state().loading` → 注入外壳 `render` 切换 `.on`（动画渐变）；`on_nav` 完成置 False → 隐藏（Edge/Chrome 顶部进度条对齐）。
 - **历史面板并入"清除浏览数据"**：历史面板新增「🧹 清除浏览数据（Cookie / 缓存 / 站点存储）」行 → `api.clear_browsing_data()`（原生 `ClearBrowsingDataAsync`），结果经 `panelNote` 反馈（Edge 历史面板入口对齐）。
 - 测试：`test_ui.py`（loadbar/`state.loading`/clearData 守卫）；e2e `loadbar-exists`/`loadbar-hides-on-loaded`/`history-clear-data-entry`/`history-clear-data-runs`（共 86 项）；pytest 208。
+
+## 58. NTP 增强：最近关闭标签 + 最近历史时间（Edge 对齐，完善新建标签页）
+
+- **最近关闭**（`#recent-closed`）：NTP 展示最近关闭的标签（`controller.get_recent_closed` → `_closed` LIFO，最新在前，最多 6 条），点击恢复（Edge NTP「最近关闭」对齐）。
+- **最近历史时间**：NTP「最近访问」条目下显示时间（今天 HH:MM / M-D；`padStart(2,'0')`）。
+- 测试：`test_controller.py::test_get_recent_closed`、`test_startpage.py::test_html_has_recent_closed_and_time`；pytest 210。

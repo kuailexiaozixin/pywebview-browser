@@ -702,3 +702,13 @@ def test_get_downloads_size_text(ctl):
                               "received": 1536, "total": 1048576, "state": "in_progress"}]
     dl = ctl.get_downloads()[0]
     assert dl["size_text"] == "1.0 MB" and dl["received_text"] == "1.5 KB"
+
+
+def test_get_recent_closed(ctl):
+    ctl.new_tab("https://a.com")
+    ctl.new_tab("https://b.com")
+    ctl.close_tab(1)
+    ctl.close_tab(0)
+    recent = ctl.get_recent_closed()
+    # close_tab(1)=a, close_tab(0)=初始 newtab 标签；最近关闭按 LIFO
+    assert recent[1][0] == "https://a.com"  # LIFO：最近关闭的在前
