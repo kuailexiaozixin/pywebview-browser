@@ -270,7 +270,7 @@ class Controller:
     def _open_roots(self) -> list:
         roots = [os.path.dirname(os.path.abspath(self.data_path)), store.downloads_dir()]
         for item in self.data.get("downloads", []):
-            if item.get("path"):
+            if isinstance(item, dict) and item.get("path"):
                 roots.append(os.path.dirname(os.path.abspath(item["path"])))
         return roots
 

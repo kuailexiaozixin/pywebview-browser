@@ -584,3 +584,13 @@ def test_set_title_skips_malformed_history(ctl):
     ctl.set_title("New Title")  # 不崩溃
     entry = next(h for h in ctl.data["history"] if h.get("url") == "https://a.com")
     assert entry["title"] == "New Title"
+
+
+def test_open_roots_ignores_malformed_downloads(ctl, tmp_path, monkeypatch):
+    opened = []
+    monkeypatch.setattr("os.startfile", lambda p: opened.append(p))
+    ctl.data["downloads"] = ["garbage", {"path": str(tmp_path / "x.zip"), "state": "completed"}]
+    ctl.open_in_folder(str(tmp_path / "x.zip"))  # 不因畸形条目崩溃；仅允许已记录下载目录
+    assert opened and opened[0] == str(tmp_path)
+    ctl.open_in_folder(str(tmp_path / "secret" / "s.txt"))  # 越界 no-op
+    assert len(opened) == 1
