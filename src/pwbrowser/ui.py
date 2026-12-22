@@ -390,7 +390,10 @@ _JS = """
       title:x.id||'',
       sub:'v'+x.version+(x.description?' · '+x.description.slice(0,60):'')+' · MV'+x.manifest_version+' · '+(x.enabled?'启用中':'已停用')+' · 点击移除',
       act:'remove', value:x.id,
-      buttons:[{label:x.enabled?'⏸ 停用':'▶ 启用', fn:async()=>{ await api.set_extension_enabled(x.id, !x.enabled); openExtPanel(); }}],
+      buttons:[{label:x.enabled?'⏸ 停用':'▶ 启用', fn:async()=>{ await api.set_extension_enabled(x.id, !x.enabled); openExtPanel(); }},
+      {label:'ℹ 详细信息', fn:async()=>{ const d=await api.get_extension_details(x.id); if(d) openPanel('扩展详情', [{label:d.name, sub:'v'+d.version+' · MV'+d.manifest_version+' · '+(d.enabled?'启用中':'已停用')},
+        ...(d.description?[{label:d.description}]:[]),
+        ...(d.permissions?[{label:'权限', sub:d.permissions.join(', ')}]:[])], null); }}],
     })));
     openPanel('扩展管理（data/extensions）', rows, async r=>{
       if(r.act==='openDir'){ api.open_extensions_dir(); return; }
@@ -413,7 +416,7 @@ _JS = """
         buttons.push({label:'▶', title:'继续下载', fn:()=>api.download_action(x.path,'resume')});
         buttons.push({label:'✕', title:'取消下载', fn:async()=>{ await api.download_action(x.path,'cancel'); openDownloadsPanel(); }});
       }
-      return {label:baseName(x.path||x.uri), sub:(x.state||'')+pct+' · '+(x.uri||''), act:'open', value:x.path, buttons, bar:(x.total>0)?Math.min(1,(x.received||0)/x.total):null};
+      return {label:baseName(x.path||x.uri), sub:(x.state||'')+' · '+pct+' · '+(x.size_text||'')+' / '+(x.received_text||'')+' · '+(x.uri||''), act:'open', value:x.path, buttons, bar:(x.total>0)?Math.min(1,(x.received||0)/x.total):null};
     }));
   }
   async function openDownloadsPanel(){

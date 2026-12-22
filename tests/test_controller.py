@@ -678,3 +678,27 @@ def test_install_extension_folder_b64(ctl, tmp_path):
     assert ctl.install_extension_folder_b64({"bg.js": files["lib/bg.js"]}, "x") == []
     assert ctl.install_extension_folder_b64(files, "../evil") == []
     assert ctl.install_extension_folder_b64({"../evil.js": files["manifest.json"], "manifest.json": files["manifest.json"]}, "y") == []
+
+
+def test_get_extension_details(ctl, tmp_path):
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(
+        json.dumps({"manifest_version": 3, "name": "Demo", "version": "1.2",
+                   "description": "desc", "permissions": ["tabs", "storage"]}),
+        encoding="utf-8")
+    det = ctl.get_extension_details("demo")
+    assert det["name"] == "Demo" and det["version"] == "1.2"
+    assert det["description"] == "desc" and det["permissions"] == ["tabs", "storage"]
+    assert det["enabled"] is True
+    assert ctl.get_extension_details("../evil") is None
+    assert ctl.get_extension_details("nope") is None
+
+
+def test_get_downloads_size_text(ctl):
+    ctl.data["downloads"] = [{"path": "C:/x.zip", "uri": "https://e/x.zip",
+                              "received": 1536, "total": 1048576, "state": "in_progress"}]
+    dl = ctl.get_downloads()[0]
+    assert dl["size_text"] == "1.0 MB" and dl["received_text"] == "1.5 KB"

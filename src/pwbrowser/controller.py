@@ -278,6 +278,25 @@ class Controller:
                 roots.append(os.path.dirname(os.path.abspath(item["path"])))
         return roots
 
+    def get_extension_details(self, eid: str) -> dict | None:
+        """扩展详细信息（Edge edge://extensions 卡片对齐）：名称/版本/描述/权限。"""
+        from pwbrowser.extensions import extensions_dir, read_manifest
+
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+            return None
+        m = read_manifest(extensions_dir(os.path.dirname(self.data_path)) / eid / "manifest.json")
+        if m is None:
+            return None
+        return {
+            "id": eid,
+            "name": str(m.get("name", eid)),
+            "version": str(m.get("version", "")),
+            "description": str(m.get("description", "") or ""),
+            "manifest_version": m.get("manifest_version"),
+            "permissions": [str(x) for x in (m.get("permissions") or [])],
+            "enabled": eid not in self.data.get("extensions_disabled", []),
+        }
+
     def get_extensions(self) -> list:
         from pwbrowser.extensions import extensions_dir, scan_extensions
 
@@ -289,6 +308,16 @@ class Controller:
              "manifest_version": e["manifest_version"], "enabled": os.path.basename(e["dir"]) not in disabled}
             for e in scan_extensions(d)
         ]
+
+    def get_downloads(self) -> list:
+        out = []
+        for d in self.data.get("downloads", []):
+            if isinstance(d, dict):
+                item = dict(d)
+                item["size_text"] = _fmt_size(d.get("total") or 0)
+                item["received_text"] = _fmt_size(d.get("received") or 0)
+                out.append(item)
+        return out
 
     def reload_extensions(self) -> list:
         fn = self._native_actions.get("ext_reload")
@@ -350,7 +379,14 @@ class Controller:
                 return
 
     def get_downloads(self) -> list:
-        return [d for d in self.data.get("downloads", []) if isinstance(d, dict)]
+        out = []
+        for d in self.data.get("downloads", []):
+            if isinstance(d, dict):
+                item = dict(d)
+                item["size_text"] = _fmt_size(d.get("total") or 0)
+                item["received_text"] = _fmt_size(d.get("received") or 0)
+                out.append(item)
+        return out
 
     def set_zoom(self, factor) -> float:
         try:
@@ -601,3 +637,16 @@ class Controller:
             except Exception:
                 pass
         return scan_extensions(extensions_dir(os.path.dirname(self.data_path)))
+
+
+def _fmt_size(n) -> str:
+    """字节数 → 可读大小（Edge/Chrome 下载面板对齐）。"""
+    try:
+        n = float(n or 0)
+    except (TypeError, ValueError):
+        return ""
+    for unit in ("B", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return (f"{n:.0f} {unit}" if unit == "B" else f"{n:.1f} {unit}")
+        n /= 1024
+    return ""
