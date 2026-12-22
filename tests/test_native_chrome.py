@@ -4,7 +4,9 @@ import pytest
 from pwbrowser import controller as C
 from pwbrowser.native_chrome import (PANEL_KINDS, TabViews, context_menu_items,
                                      favorites_bar_rows, find_bar_matches,
-                                     panel_rows, record_nav)
+                                     new_window_target, panel_rows, record_nav,
+                                     record_tab_nav, should_suspend_tab,
+                                     suggest_rows)
 
 
 class FakeWindow:
@@ -169,3 +171,74 @@ def test_find_bar_matches_url(tmp_path):
     ctl.data["history"] = [{"url": "https://alpha.com", "title": "Alpha"}]
     title, items = find_bar_matches(ctl, "alpha.com")
     assert [i[1] for i in items] == ["https://alpha.com"]
+
+
+def test_suggest_rows_prefers_bookmarks_and_dedupes(tmp_path):
+    ctl = C.Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.data["bookmarks"] = [
+        {"title": "Alpha", "url": "https://alpha.com"},
+        {"title": "Gamma", "url": "https://gamma.com"},
+    ]
+    ctl.data["history"] = [
+        {"url": "https://alpha.com", "title": "Alpha"},
+        {"url": "https://beta.com", "title": "Beta"},
+    ]
+    # 书签优先、历史去重：Alpha(书签) 先于历史重复项；Gamma 保留
+    rows = suggest_rows(ctl, "a")
+    assert rows == [("Alpha", "https://alpha.com", "https://alpha.com"),
+                   ("Gamma", "https://gamma.com", "https://gamma.com"),
+                   ("Beta", "https://beta.com", "https://beta.com")]
+
+
+def test_suggest_rows_no_match_and_malformed(tmp_path):
+    ctl = C.Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.data["bookmarks"] = ["bad", {"title": "Beta", "url": "https://b.com"}]
+    ctl.data["history"] = [{"url": "https://b.com", "title": "Beta"}]
+    assert suggest_rows(ctl, "zzz") == []
+    assert suggest_rows(ctl, "b") == [("Beta", "https://b.com", "https://b.com")]
+
+
+def test_record_tab_nav_updates_only_captured_tab(ctl):
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    first = ctl.tabs.add("https://first.example")
+    second = ctl.tabs.add("https://second.example")
+    ctl.tabs.activate(0)
+    n = len(ctl.data["history"])
+    wrote = record_tab_nav(ctl, first, "https://first.example/page", "First Page")
+    assert wrote is True
+    assert first.url == "https://first.example/page"
+    assert first.title == "First Page"
+    assert second.url == "https://second.example" and second.title == ""
+    assert len(ctl.data["history"]) == n + 1
+    assert ctl.data["history"][-1]["url"] == "https://first.example/page"
+
+
+def test_new_window_target_allows_http_and_falls_back():
+    assert new_window_target("https://example.com/a", "pwb://newtab") == "https://example.com/a"
+    assert new_window_target("http://127.0.0.1:9/x", "pwb://newtab") == "http://127.0.0.1:9/x"
+    # 非 http(s) 不打开到系统浏览器/外部协议，回退到应用主页
+    assert new_window_target("about:blank", "http://home/newtab") == "http://home/newtab"
+    assert new_window_target("javascript:alert(1)", "http://home/newtab") == "http://home/newtab"
+    assert new_window_target("", "http://home/newtab") == "http://home/newtab"
+
+
+def test_should_suspend_tab_protects_active_and_audio():
+    assert should_suspend_tab(active=False) is True
+    assert should_suspend_tab(active=True) is False
+    assert should_suspend_tab(active=False, playing_audio=True) is False
+    assert should_suspend_tab(active=False, suspended=True) is False
+
+
+def test_record_tab_nav_updates_only_captured_tab(ctl):
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    first = ctl.tabs.add("https://first.example")
+    second = ctl.tabs.add("https://second.example")
+    ctl.tabs.activate(0)
+    n = len(ctl.data["history"])
+    wrote = record_tab_nav(ctl, first, "https://first.example/page", "First Page")
+    assert wrote is True
+    assert first.url == "https://first.example/page"
+    assert first.title == "First Page"
+    assert second.url == "https://second.example" and second.title == ""
+    assert len(ctl.data["history"]) == n + 1
+    assert ctl.data["history"][-1]["url"] == "https://first.example/page"

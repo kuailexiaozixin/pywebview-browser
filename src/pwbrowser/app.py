@@ -365,11 +365,13 @@ def _apply_mem_level(core, low: bool) -> None:
 
 
 def _suspend_webview(window) -> None:
-    """窗口最小化：提示 WebView2 降低内存目标并挂起渲染（类似 Edge 睡眠标签）。"""
+    """窗口最小化：隐藏主 WebView 并挂起渲染（TrySuspend 要求 IsVisible=false）。"""
 
     def ui() -> None:
         try:
-            core = window.native.browser.webview.CoreWebView2
+            view = window.native.browser.webview
+            view.Visible = False
+            core = view.CoreWebView2
             _apply_mem_level(core, True)
             core.TrySuspendAsync()
         except Exception:
@@ -382,13 +384,15 @@ def _suspend_webview(window) -> None:
 
 
 def _resume_webview(window) -> None:
-    """窗口恢复：唤醒 WebView2 并恢复内存目标等级。"""
+    """窗口恢复：显示主 WebView、Resume 并恢复 Normal 内存目标等级。"""
 
     def ui() -> None:
         try:
-            core = window.native.browser.webview.CoreWebView2
+            view = window.native.browser.webview
+            view.Visible = True
+            core = view.CoreWebView2
             core.Resume()
-            _apply_mem_level(core, True)
+            _apply_mem_level(core, False)
         except Exception:
             pass
 
@@ -699,6 +703,8 @@ def _add_doc_start(window, ctl: Controller) -> None:
             else:
                 _goto_initial(core, window, ctl)
         except Exception:
+            import traceback
+            traceback.print_exc()
             return
 
     try:
@@ -721,9 +727,25 @@ def attach_events(window, ctl: Controller) -> None:
         return True
 
     def _minimized(*_a) -> None:
+        if getattr(ctl, "_native_chrome_on", False):
+            try:
+                from pwbrowser import native_chrome as nc
+
+                nc.suspend_all(window, ctl, getattr(ctl, "_native_chrome", None))
+            except Exception:
+                pass
+            return
         _suspend_webview(window)
 
     def _restored(*_a) -> None:
+        if getattr(ctl, "_native_chrome_on", False):
+            try:
+                from pwbrowser import native_chrome as nc
+
+                nc.restore_all(window, ctl, getattr(ctl, "_native_chrome", None))
+            except Exception:
+                pass
+            return
         _resume_webview(window)
 
     window.events.loaded += _loaded

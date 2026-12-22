@@ -117,6 +117,203 @@ def find_bar_matches(ctl, query: str) -> tuple[str, list[tuple[str, str]]]:
     return title, items[:10]
 
 
+def suggest_rows(ctl, query: str) -> list[tuple[str, str, str]]:
+    """自动补全建议（纯逻辑）：返回 [(主文本, 副文本, 载荷)]。
+
+    来源：bookmarks（优先）+ history（去重）；匹配 query 子串于 title 或 url。
+    """
+    q = (query or "").strip().lower()
+    items: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+
+    for b in map(_clean, ctl.get_bookmarks()):
+        title = b.get("title") or b.get("url") or ""
+        url = b.get("url") or ""
+        if not url:
+            continue
+        if q and q not in (title + url).lower():
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        items.append((title, url, url))
+
+    for h in ctl.get_history(50):
+        title = h.get("title") or h.get("url") or ""
+        url = h.get("url") or ""
+        if not url:
+            continue
+        if q and q not in (title + url).lower():
+            continue
+        if url in seen:
+            continue
+        seen.add(url)
+        items.append((title, url, url))
+
+    return items
+
+
+def show_suggestions(window, ctl, state):
+    """地址栏 🔍 自动补全下拉列表（纯逻辑 + WinForms UI）。
+
+    来源：bookmarks（优先）+ history（去重），模糊匹配（不区分大小写）。
+    交互：↑/↓ 选择，Enter 打开，Esc 或点击外部关闭。
+    """
+    query = state.get("addr").Text or ""
+    rows = suggest_rows(ctl, query)
+    if not rows:
+        return
+    from System.Drawing import Color, Point, Size
+    from System.Windows.Forms import (Button, DockStyle, FormBorderStyle,
+                                      ListBox, Panel, Cursor)
+
+    def ui():
+        form = window.native
+        old = state.get("popup_win")
+        if old is not None:
+            try:
+                form.Controls.Remove(old)
+                old.Dispose()
+            except Exception:
+                pass
+        state["popup_win"] = None
+        lb = ListBox()
+        lb.BorderStyle = 0
+        lb.Dock = DockStyle.Fill
+        lb.HorizontalScrollbar = False
+        lb.IntegralHeight = False
+        lb.Items.AddRange([r[0] for r in rows])
+        menu = Panel()
+        menu.BorderStyle = FormBorderStyle.FixedSingle
+        menu.BackColor = Color.White
+        menu.Width = 200
+        menu.Height = min(max(10 + len(rows) * 24, 120), 400)
+        def on_select(idx):
+            if 0 <= idx < len(rows):
+                _, url = rows[idx]
+                if url.startswith("http"):
+                    open_url(window, ctl, state, url)
+            form.MouseClick -= on_click_out
+            form.Controls.Remove(menu)
+            menu.Dispose()
+            state["popup_win"] = None
+
+        def on_click_out(s, e):
+            if state.get("popup_win") is not None:
+                form.Controls.Remove(menu)
+                menu.Dispose()
+                state["popup_win"] = None
+                form.MouseClick -= on_click_out
+
+        def on_key(e):
+            try:
+                kc = e.KeyCode
+                if kc == 40:  # Down
+                    lb.SelectedIndex = min(len(rows) - 1, lb.SelectedIndex + 1)
+                    return None
+                if kc == 38:  # Up
+                    lb.SelectedIndex = max(0, lb.SelectedIndex - 1)
+                    return None
+                if kc == 13:  # Enter
+                    on_select(lb.SelectedIndex)
+                    return None
+                if kc == 27:  # Esc
+                    on_click_out(None, None)
+                    return None
+            except Exception:
+                pass
+
+        lb.SelectedIndexChanged += lambda e: None  # handled via Enter
+        lb.SelectedIndex = 0
+        menu.Controls.Add(lb)
+        pt = form.PointToClient(Cursor.Position)
+        menu.Location = Point(min(pt.X, form.ClientSize.Width - menu.Width),
+                              min(pt.Y, form.ClientSize.Height - menu.Height))
+        form.Controls.Add(menu)
+        menu.BringToFront()
+        form.KeyDown += on_key
+        state["popup_win"] = menu
+
+    ui_invoke(window, ui)
+
+
+def new_window_target(url: str, home: str) -> str:
+    """判断新窗口打开时的目标地址（纯逻辑）。
+
+    http(s) 直接返回；非 http(s) 与空串均回退到应用主页。
+    """
+    u = (url or "").strip()
+    if u.startswith("http://") or u.startswith("https://"):
+        return u
+    return home
+
+
+def should_suspend_tab(active=False, playing_audio=False, suspended=False) -> bool:
+    """判断背景标签是否应被挂起（纯逻辑）。
+
+    不挂起：当前活跃标签、正在播放音频的标签、已挂起的标签。
+    """
+    if active or playing_audio or suspended:
+        return False
+    return True
+
+
+def record_tab_nav(ctl, tab, url, title="") -> bool:
+    """为指定标签记录导航（纯逻辑，与 record_nav 同口径）。
+
+    仅对捕获的 tab 更新 url/title 并写入 history；非活跃/重复/起始页不记录。
+    返回 True 表示已写入。
+    """
+    if tab is None or not url:
+        return False
+    if ctl.start_url and url == ctl.start_url:
+        return False
+    if ctl.data.get("settings", {}).get("private"):
+        return False
+    if url == getattr(ctl, "_last_hist_url", None):
+        return False
+    store.record_history(ctl.data, url, title or tab.title or "")
+    ctl._last_hist_url = url
+    tab.url = url
+    tab.title = title or tab.title
+    ctl._persist()
+    return True
+
+
+def suspend_all(window, ctl, state):
+    """最小化/后台：隐藏每标签子 WebView2，TrySuspendAsync 降内存（Edge 睡眠标签）。"""
+    for view in list(state.get("tabs", {}).items.values()):
+        try:
+            core = _core(view)
+            if core is not None:
+                try:
+                    view.Visible = False
+                except Exception:
+                    pass
+                core.TrySuspendAsync()
+        except Exception:
+            pass
+
+
+def restore_all(window, ctl, state):
+    """恢复/前台：Resume 并显示活跃标签的子 WebView2，恢复 Normal 内存等级。"""
+    if state is None:
+        return
+    view = state.get("tabs", {}).items.get(ctl.tabs.index)
+    if view is None:
+        return
+    try:
+        core = _core(view)
+        if core is not None:
+            try:
+                view.Visible = True
+            except Exception:
+                pass
+            core.Resume()
+    except Exception:
+        pass
+
+
 def context_menu_items(ctl) -> list[dict]:
     """右键菜单项定义（仅逻辑，返回 [{"label": ..., "handler": <闭包名>}]）。"""
     base_actions = [
@@ -467,8 +664,11 @@ def build(window, ctl, ui_invoke):
         addr = TextBox()
         addr.Width = max(320, form.Width - 260)
         addr.Anchor = AnchorStyles.Left | AnchorStyles.Right
-        addr.KeyDown += lambda s, e: go() if e.KeyCode == 13 else None  # Enter
+        addr.KeyDown += lambda e: go() if e.KeyCode == 13 else None  # Enter
         bar.Controls.Add(addr)
+        search_btn = _mk_button("🔍", lambda s, e: show_suggestions(window, ctl, state),
+                                (34, 26))
+        bar.Controls.Add(search_btn)
         bar.Controls.Add(_mk_button("➤", go, (40, 28)))
         for icon, kind in (("✩", "bookmarks"), ("⏱", "history"),
                            ("⬇", "downloads"), ("⧉", "extensions")):
