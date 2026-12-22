@@ -14,7 +14,6 @@ _e2e_data/
 _fz_data/
 _e2e.log
 _fz.log
-smoke_out.txt
 .pytest_cache/
 data/screenshots/
 data/pdf/
@@ -27,3 +26,4 @@ _real.log
 _eval_data/
 _perf_data/
 _real_data/
+_e2e_run.log
