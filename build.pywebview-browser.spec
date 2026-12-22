@@ -4,6 +4,11 @@
 依据 pywebview 技能 references/07 与 pyinstaller 技能 references/03–09：
 - pywebview 自带 hook 收集 webview/js、webview/lib；平台后端需 hidden-import。
 - 排除非 Windows 目标后端；--noupx。
+
+体积裁剪实测结论（勿反复试探）：
+- webview/lib/runtimes/win-{arm64,x64,x86}/native/WebView2Loader.dll 必须三者齐全：
+  edgechromium.py 在模块 import 期对三个架构逐一调用 interop_dll_path()（仅要求目录存在），
+  缺任一目录即 FileNotFoundError。合计仅 ~0.43MB，不值得为其加运行时补丁。
 """
 import os
 from PyInstaller.utils.hooks import collect_data_files
@@ -17,8 +22,6 @@ hiddenimports = [
 ]
 # pywebview 的 JS/运行时资源
 datas = collect_data_files("webview")
-# 我们的包作为顶层包 pwbrowser（main.py 将 src 加入 sys.path）
-datas += [("src/pwbrowser", "pwbrowser")]
 # 随包预装扩展（Playwright Extension，未打包 MV3）：冻结后落在 _internal/tools/，启动时播种到数据目录
 datas += [("tools/playwright_extension", "tools/playwright_extension")]
 
@@ -43,9 +46,12 @@ a = Analysis(
     excludes=excludes,
     noarchive=False,
 )
-# 体积裁剪：去 pythonnet XML 文档（pywebview import 期要求 win-arm64/x64/x86 三个
-# runtimes 目录都存在，故不删 arm64 加载器，仅删 0.14MB 之外的收益不值得破坏目录）
-a.datas = [d for d in a.datas if "Python.Runtime.xml" not in d[0]]
+# 体积裁剪：
+# 1) 去 pythonnet XML 文档；
+# 2) 去 pwbrowser 源码数据副本（模块已编译进 PYZ，main.py 运行时 sys.path 注入仅 dev 模式生效）。
+a.datas = [d for d in a.datas
+          if "Python.Runtime.xml" not in d[0]
+          and not d[0].startswith(os.path.join(specpath, "src"))]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
