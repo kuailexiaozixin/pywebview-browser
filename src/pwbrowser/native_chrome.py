@@ -90,6 +90,33 @@ def favorites_bar_rows(ctl) -> tuple[str, list[tuple[str, str, str]]]:
     return "收藏栏", items
 
 
+def find_bar_matches(ctl, query: str) -> tuple[str, list[tuple[str, str]]]:
+    """搜索查找栏结果（仅逻辑）：返回 (标题, [(标题, URL)])。
+
+    按书签标题和 URL 模糊匹配（不区分大小写），从 history 与 bookmarks 双源聚合。
+    """
+    items = []
+    # 从 bookmarks 匹配
+    for b in map(_clean, ctl.get_bookmarks()):
+        title = b.get("title") or b.get("url") or ""
+        url = b.get("url") or ""
+        if query.lower() in title.lower() or query.lower() in url.lower():
+            items.append((title, url))
+    # 从 history 匹配（去重）
+    seen = {u for _, u in items}
+    for h in ctl.get_history(50):
+        title = h.get("title") or h.get("url") or ""
+        url = h.get("url") or ""
+        if query.lower() in title.lower() or query.lower() in url.lower():
+            if url not in seen:
+                items.append((title, url))
+                seen.add(url)
+    title = "查找"
+    # 按标题匹配优先排序
+    items.sort(key=lambda r: (query.lower() not in r[0].lower(), 0))
+    return title, items[:10]
+
+
 def context_menu_items(ctl) -> list[dict]:
     """右键菜单项定义（仅逻辑，返回 [{"label": ..., "handler": <闭包名>}]）。"""
     base_actions = [

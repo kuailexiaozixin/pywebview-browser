@@ -3,7 +3,8 @@ import pytest
 
 from pwbrowser import controller as C
 from pwbrowser.native_chrome import (PANEL_KINDS, TabViews, context_menu_items,
-                                     favorites_bar_rows, panel_rows, record_nav)
+                                     favorites_bar_rows, find_bar_matches,
+                                     panel_rows, record_nav)
 
 
 class FakeWindow:
@@ -142,3 +143,29 @@ def test_favorites_bar_rows(ctl):
     assert rows == [("G", "https://google.com", "https://google.com"),
                     ("A", "https://a.com", "https://a.com"),
                     ("B", "https://b.com", "https://b.com")]
+
+
+def test_find_bar_matches(tmp_path):
+    ctl = C.Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.data["history"] = [
+        {"url": "https://alpha.com", "title": "Alpha"},
+        {"url": "https://beta.com", "title": "Beta"},
+    ]
+    title, items = find_bar_matches(ctl, "alp")
+    assert title == "查找"
+    assert [i[1] for i in items] == ["https://alpha.com"]
+
+
+def test_find_bar_no_match(tmp_path):
+    ctl = C.Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.data["history"] = [{"url": "https://alpha.com", "title": "Alpha"}]
+    title, items = find_bar_matches(ctl, "zzz")
+    assert title == "查找"
+    assert items == []
+
+
+def test_find_bar_matches_url(tmp_path):
+    ctl = C.Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.data["history"] = [{"url": "https://alpha.com", "title": "Alpha"}]
+    title, items = find_bar_matches(ctl, "alpha.com")
+    assert [i[1] for i in items] == ["https://alpha.com"]
