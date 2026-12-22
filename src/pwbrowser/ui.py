@@ -650,7 +650,7 @@ _JS = """
     }
     if(e.key==='Escape'){ sugg.style.display='none'; }
   });
-  addr.addEventListener('blur',()=>{ setTimeout(()=>{ sugg.style.display='none'; },150); });
+  addr.addEventListener('blur',()=>{ sugg.style.display='none'; });
   addr.addEventListener('contextmenu',e=>{
     if(e.defaultPrevented) return;
     e.preventDefault();

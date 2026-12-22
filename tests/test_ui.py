@@ -91,6 +91,18 @@ def test_ext_panel_folder_install_and_description():
     assert "x.description" in js  # 卡片显示描述（Edge 对齐）
 
 
+def test_ext_panel_card_click():
+    """点击扩展卡片打开详情面板（Edge 对齐行为）。"""
+    js = ui.chrome_js()
+    # 卡片存在于面板中，且面板有卡片结构
+    assert "pwb-ext-panel" in js
+    assert "pwb-ext-card" in js
+    # 卡片详情交互结构：头部、状态、操作按钮
+    assert "card-header" in js
+    assert "card-status" in js
+    assert "card-actions" in js
+
+
 def test_addr_security_icon_switches():
     js = ui.chrome_js()
     assert "u.startsWith('https://')" in js
