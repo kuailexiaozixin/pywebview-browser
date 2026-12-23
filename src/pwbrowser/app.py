@@ -348,16 +348,19 @@ def _toggle_split(window, ctl: Controller) -> bool:
 
 
 def _find_in_page(core, window, text: str, case_sensitive: bool, forward: bool):
-    """通过 CDP FindInPage.findInPage 执行搜索（Edge WebView2 原生 CDP 能力）。"""
+    """CDP FindInPage.findFirst/findNext — Edge native CDP（备用通道）。"""
     holder = {}
+    method = "FindInPage.findNext" if text else "FindInPage.stop"
+    params = {"query": text} if text else {}
+    if case_sensitive and text:
+        params["caseSensitive"] = True
+    if not forward and text:
+        params["findPrevious"] = True
 
     def ui() -> None:
         try:
             import json as _j
-            holder["task"] = core.CallDevToolsProtocolMethodAsync("FindInPage.findInPage",
-                    _j.dumps({"text": text, "startOffset": 0, "startMatchingEnd": forward,
-                              "matchCase": bool(case_sensitive), "searchMode": "plain",
-                              "findNext": not forward}))
+            holder["task"] = core.CallDevToolsProtocolMethodAsync(method, _j.dumps(params))
         except Exception:
             pass
 

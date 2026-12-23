@@ -57,6 +57,9 @@ border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0
 #pwb-find.on{display:flex}
 #pwb-findq{width:240px;border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px;background:var(--surface);color:var(--fg);outline:none}
 #pwb-findq:focus{border-color:var(--hi)}
+#pwb-findprev,#pwb-findnext{width:24px;height:24px;border:none;background:transparent;color:var(--fg);border-radius:4px;cursor:pointer;font-size:13px;line-height:1;flex-shrink:0}
+#pwb-findprev:hover,#pwb-findnext:hover{background:var(--tabhover)}
+#pwb-findct{font-size:11px;color:var(--mut);min-width:32px;text-align:center;user-select:none}
 #pwb-menu{position:absolute;top:100%;right:8px;margin-top:4px;width:296px;background:var(--surface);border:1px solid var(--line);
 border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;display:none;max-height:78vh;overflow:auto;z-index:8}
 #pwb-menu.on{display:block}
@@ -148,7 +151,7 @@ _HTML = """
     <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   </div>
   <div id="pwb-fav"></div>
-  <div id="pwb-find"><input id="pwb-findq" aria-label="页内查找" placeholder="在页面中查找（Enter 下一个 / Shift+Enter 上一个 / Esc 关闭）"></div>
+  <div id="pwb-find"><button id="pwb-findprev" aria-label="上一个">↑</button><input id="pwb-findq" aria-label="页内查找" placeholder="在页面中查找"><span id="pwb-findct"></span><button id="pwb-findnext" aria-label="下一个">↓</button></div>
   <div id="pwb-menu">
     <a data-act="bm">☆ 书签</a>
     <a data-act="hist">⏱ 历史</a>
@@ -747,9 +750,30 @@ _JS = """
     showCtx(e.clientX,e.clientY,items);
   });
 
-  function findNext(back){ const q=findQ.value; if(!q) return;
-    try{ api.find(q,false,!back); }catch(e){} }
-  findQ.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();findNext(e.shiftKey);} else if(e.key==='Escape'){findBar.classList.remove('on');} e.stopPropagation(); });
+  function findMatch(q,back){ if(!q) return;
+    try{ window.find(q, false, !!back, true); }catch(e){} }
+  function findCount(q){ if(!q) return 0; try{
+    var t=document.body.innerText||document.body.textContent||'';
+    var lo=t.toLowerCase(), lq=q.toLowerCase(), n=0, i=0;
+    while((i=lo.indexOf(lq,i))!==-1){ n++; i+=lq.length; }
+    return n;
+  }catch(e){ return 0; } }
+  function findNext(back){
+    const q=findQ.value; if(!q) return;
+    findMatch(q, !!back);
+    const n=findCount(q);
+    document.getElementById('pwb-findct').textContent=n>0?String(n):'';
+  }
+  findQ.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault(); findNext(e.shiftKey); }
+    else if(e.key==='Escape'){ findBar.classList.remove('on'); }
+    else if(e.key==='ArrowLeft'){ e.preventDefault(); findNext(true); }
+    else if(e.key==='ArrowRight'){ e.preventDefault(); findNext(false); }
+    e.stopPropagation();
+  });
+  findQ.addEventListener('input',()=>findNext(false));
+  document.getElementById('pwb-findprev').addEventListener('click',()=>findNext(true));
+  document.getElementById('pwb-findnext').addEventListener('click',()=>findNext(false));
   function openFind(){ findBar.classList.add('on'); findQ.focus(); findQ.select(); }
 
   // target=_blank / Ctrl+点击 / window.open → 应用内新标签（避免 pywebview 默认交给系统浏览器）

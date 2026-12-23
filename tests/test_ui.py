@@ -51,6 +51,32 @@ def test_css_has_focus_visible_and_contrast_vars():
     assert "#pwb.dark{" in css
 
 
+def test_find_bar_html_has_match_counter_and_buttons():
+    css = ui._CSS
+    assert "#pwb-findprev" in css
+    assert "#pwb-findnext" in css
+    assert "#pwb-findct" in css
+    assert "border-radius:4px" in css
+    assert "font-size:11px" in css
+
+    html = ui._HTML
+    assert 'id="pwb-findprev"' in html
+    assert 'id="pwb-findnext"' in html
+    assert 'id="pwb-findct"' in html
+
+
+def test_find_js_uses_window_find_and_match_count():
+    js = ui.chrome_js()
+    assert "window.find(q, false, !!back, true)" in js
+    assert "function findCount(q)" in js
+    assert "document.getElementById('pwb-findct').textContent=n>0?String(n):''" in js
+    assert "ArrowLeft" in js
+    assert "ArrowRight" in js
+    assert "findQ.addEventListener('input'" in js
+    assert 'document.getElementById(\'pwb-findprev\').addEventListener' in js
+    assert 'document.getElementById(\'pwb-findnext\').addEventListener' in js
+
+
 def test_tab_middle_click_close():
     js = ui.chrome_js()
     assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.close_tab(i); } };" in js
