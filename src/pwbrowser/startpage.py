@@ -76,19 +76,18 @@ HTML = """<!doctype html>
     });
     a.get_history(200).then(function(list){
       var rec = document.getElementById('recent'); rec.innerHTML = '';
-      var counts = {}, last = {}, order = [];
+      var counts = {}, last = {}, titles = {}, order = [];
       (list || []).forEach(function(h){
         if(!h || !h.url || h.url.indexOf('/newtab') >= 0) return;
         if(!counts[h.url]){ counts[h.url]=0; order.push(h.url); }
-        counts[h.url]++; last[h.url]=h.ts||0;
+        counts[h.url]++; last[h.url]=h.ts||0; titles[h.url]=h.title||titles[h.url]||'';
       });
       order.sort(function(u1,u2){ return (counts[u2]-counts[u1]) || ((last[u2]||0)-(last[u1]||0)); });
       var n = 0;
       order.slice(0,8).forEach(function(u){
         if(n>=8) return; n++;
-        var h = {url:u, title: list.filter(function(x){return x&&x.url===u;})[0]||{}, ts:last[u]};
         var el = document.createElement('a'); el.href = '#';
-        var t = document.createElement('span'); t.textContent = (h.title&&h.title.title) || u; t.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px'; el.appendChild(t);
+        var t = document.createElement('span'); t.textContent = titles[u] || u; t.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px'; el.appendChild(t);
         if(h.ts){ var tm = document.createElement('small'); var d=new Date(h.ts*1000), n=new Date(); var same=d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate(); tm.textContent = same ? (String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')) : ((d.getMonth()+1)+'-'+d.getDate()); el.appendChild(tm); }
         el.title = u;
         el.onclick = function(ev){ ev.preventDefault(); a.navigate(u); };

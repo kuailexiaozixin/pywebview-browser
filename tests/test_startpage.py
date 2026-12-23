@@ -32,6 +32,7 @@ def test_html_has_recent_history_section():
     assert "get_history" in startpage.HTML
     assert "counts[" in startpage.HTML  # 按频次排序
     assert "counts[u2]-counts[u1]" in startpage.HTML  # 频次优先、其次时间
+    assert "list.filter" not in startpage.HTML  # 单遍建表，禁止循环内 O(n) 回扫
 
 
 def test_html_has_recent_closed_and_time():
