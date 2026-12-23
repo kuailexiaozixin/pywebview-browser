@@ -279,6 +279,12 @@ class Controller:
         self._persist()
         return self.data["settings"]
 
+    def toggle_private(self) -> dict:
+        return self.save_settings({"private": not self.data["settings"].get("private", False)})
+
+    def toggle_fullscreen(self):
+        return self._native("fullscreen")
+
     def open_downloads(self) -> None:
         d = store.downloads_dir()
         if os.path.isdir(d):

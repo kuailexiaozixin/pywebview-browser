@@ -78,6 +78,12 @@ def test_addr_autocomplete_suggestions():
     assert "role='option'" in js or 'role="option"' in js or "setAttribute('role','option')" in js
 
 
+def test_fullscreen_and_private_shortcuts():
+    js = ui.chrome_js()
+    assert "e.key==='F11'" in js and "api.toggle_fullscreen()" in js
+    assert "e.shiftKey&&k==='n'" in js and "api.toggle_private()" in js
+
+
 def test_tab_duplicate_context_menu():
     js = ui.chrome_js()
     assert "复制标签页" in js and "api.duplicate_tab(i)" in js

@@ -526,3 +526,10 @@
 - **复制标签页**：右键标签 →「复制标签页」；追加同 URL 副本并激活副本，虚拟标签模型下无需重载原标签。
 - **实现**：`controller.duplicate_tab(i)`（越界 no-op）→ `new_tab(url)`；`ui.py` 右键菜单首项。
 - **测试**：`test_controller.py::test_duplicate_tab_creates_active_copy`、`test_ui.py::test_tab_duplicate_context_menu`；`tools/eval.py::E22-tab-duplicate` 验证追加/激活/URL，截图 `docs/images/63-tab-duplicate.png`。
+
+## 64. 全屏（F11）+ 隐私窗口（Ctrl+Shift+N，Edge 对齐）
+
+- **全屏**：`F11` → `controller.toggle_fullscreen` → 原生动作 `window.toggle_fullscreen()`；Esc 仍可关闭查找栏/面板（WebView2 全屏下由系统处理退出）。
+- **隐私窗口**：`Ctrl+Shift+N` → `controller.toggle_private` 翻转 `settings.private` 并即时刷新 UI；隐私模式跳过历史、隐藏收藏栏。
+- **实现**：`ui.py` 快捷键分支；`controller.toggle_private/toggle_fullscreen`；`app._toggle_fullscreen` 注册原生动作。
+- **测试**：`test_controller.py::test_toggle_private_flips_setting` / `test_fullscreen_dispatches_native`、`test_ui.py::test_fullscreen_and_private_shortcuts`。

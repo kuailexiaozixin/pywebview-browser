@@ -266,6 +266,17 @@ def _screenshot(window, ctl: Controller):
     return str(out)
 
 
+def _toggle_fullscreen(window) -> bool:
+    def ui() -> None:
+        try:
+            window.toggle_fullscreen()
+        except Exception:
+            pass
+
+    _ui_invoke(window, ui)
+    return True
+
+
 def _print_page(window) -> bool:
     from Microsoft.Web.WebView2.Core import CoreWebView2PrintDialogKind
 
@@ -685,6 +696,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
             ctl._native_actions = {
                 "screenshot": lambda: _screenshot(window, ctl),
                 "print": lambda: _print_page(window),
+                "fullscreen": lambda: _toggle_fullscreen(window),
                 "split": lambda: _toggle_split(window, ctl),
                 "back": lambda: _native_nav(core, window, "back"),
                 "forward": lambda: _native_nav(core, window, "forward"),

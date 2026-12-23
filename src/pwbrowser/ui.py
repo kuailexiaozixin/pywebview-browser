@@ -819,6 +819,8 @@ _JS = """
     if(e.ctrlKey&&e.shiftKey&&k==='o'){e.preventDefault();openBookmarksPanel();return;}
     if(e.ctrlKey&&k==='r'){e.preventDefault();api.reload();return;}
     if(e.ctrlKey&&k==='tab'){e.preventDefault(); if(state.tabs.length>1){ const n=(state.active+(e.shiftKey?-1:1)+state.tabs.length)%state.tabs.length; api.activate_tab(n); } return;}
+    if(e.key==='F11'){e.preventDefault();api.toggle_fullscreen();return;}
+    if(e.ctrlKey&&e.shiftKey&&k==='n'){e.preventDefault();api.toggle_private().then(s=>{state=Object.assign(state,s);render();});return;}
     if(e.key==='F5'){e.preventDefault();api.reload();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='t'){e.preventDefault();api.reopen_tab();return;}
     if(e.ctrlKey&&k==='t'){e.preventDefault();api.new_tab();return;}

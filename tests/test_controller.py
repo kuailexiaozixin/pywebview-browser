@@ -558,6 +558,21 @@ def test_low_mem_setting_persists(ctl, tmp_path):
     assert c2.get_settings()["low_mem"] is True
 
 
+def test_toggle_private_flips_setting(ctl):
+    assert ctl.get_settings()["private"] is False
+    assert ctl.toggle_private()["private"] is True
+    assert ctl.toggle_private()["private"] is False
+
+
+def test_fullscreen_dispatches_native(ctl):
+    calls = []
+    ctl._native_actions = {"fullscreen": lambda: calls.append(1) or True}
+    assert ctl.toggle_fullscreen() is True
+    assert calls == [1]
+    ctl._native_actions = {}
+    assert ctl.toggle_fullscreen() is None
+
+
 def test_duplicate_tab_creates_active_copy(ctl):
     ctl.new_tab("https://a.com")
     before = len(ctl.get_state()["tabs"])
