@@ -94,7 +94,9 @@ if (mode === 'command') {
     await waitFor(`document.getElementById('pwb-panel').style.display==='block'&&document.getElementById('pwb-title').textContent.startsWith('命令栏')`, 8000);
     out.command_opened = await ev(`(function(){var p=document.getElementById('pwb-panel');var t=document.getElementById('pwb-title');return !!(p&&p.style.display==='block'&&t&&t.textContent.indexOf('命令栏')===0);})()`, false);
     await send('Input.insertText', { text: 'cmd=a' });
-    await sleep(800);
+    await sleep(300);
+    await ev(`(function(){var f=document.getElementById('pwb-filter');if(f)f.dispatchEvent(new Event('input',{bubbles:true}));return 1;})()`, false);
+    await sleep(500);
     out.command_rows = await ev(`(function(){return Array.prototype.filter.call(document.querySelectorAll('#pwb-panel .pwb-row'),function(r){return r.textContent.indexOf('cmd=a')>=0;}).length;})()`, false);
     await sleep(200);
     await key('rawKeyDown', 'ArrowDown', 'ArrowDown', 40);
