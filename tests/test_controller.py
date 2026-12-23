@@ -558,6 +558,16 @@ def test_low_mem_setting_persists(ctl, tmp_path):
     assert c2.get_settings()["low_mem"] is True
 
 
+def test_duplicate_tab_creates_active_copy(ctl):
+    ctl.new_tab("https://a.com")
+    before = len(ctl.get_state()["tabs"])
+    st = ctl.duplicate_tab(before - 1)
+    assert len(st["tabs"]) == before + 1
+    assert st["tabs"][-1]["url"] == "https://a.com"
+    assert st["active"] == before
+    assert ctl.duplicate_tab(9)["active"] == before  # 越界 no-op
+
+
 def test_set_tab_pinned_and_muted_persist(ctl, tmp_path):
     ctl.new_tab("https://a.com")
     st = ctl.set_tab_pinned(0, True)

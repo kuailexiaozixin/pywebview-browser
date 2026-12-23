@@ -273,7 +273,8 @@ _JS = """
       x.onclick=(e)=>{ e.stopPropagation(); api.close_tab(i); };
       el.oncontextmenu=(e)=>{
         e.preventDefault(); e.stopPropagation();
-        const items=[{label:'关闭标签', fn:()=>api.close_tab(i)},
+        const items=[{label:'复制标签页', fn:async()=>{ state=await api.duplicate_tab(i); render(); }},
+                     {label:'关闭标签', fn:()=>api.close_tab(i)},
                      {label:'复制标签页地址', fn:()=>copy(t.url)},
                      {label:'关闭其他标签页', fn:()=>api.close_other_tabs(i)}];
         if(t.pinned) items.push({label:'取消固定标签', fn:async()=>{ state=await api.set_tab_pinned(i,false); render(); }});

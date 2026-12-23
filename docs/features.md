@@ -520,3 +520,9 @@
 - **静音标签**：右键标签 →「静音标签 / 取消静音」；标签显示 🔇；当前活动标签调用 WebView2 `CoreWebView2.IsMuted`（失败回退 `SetIsMuted`），非活动标签仅记录状态（虚拟标签模型）。
 - **实现**：`tabs.Tab.pinned/muted` + `state()/from_state()`；`controller.set_tab_pinned/set_tab_muted`；`ui.render` 固定优先排序与图标；`app._native_mute` 注册原生动作。
 - **测试**：`test_tabs.py::test_pinned_and_muted_roundtrip`、`test_controller.py::test_set_tab_pinned_and_muted_persist`、`test_ui.py::test_tab_pin_and_mute_ui`；`tools/eval.py::E21-tab-pin-mute` 验证持久化 + DOM 图标，截图 `docs/images/62-tab-pin-mute.png`。
+
+## 63. 复制标签页（Edge/Chrome 对齐）
+
+- **复制标签页**：右键标签 →「复制标签页」；追加同 URL 副本并激活副本，虚拟标签模型下无需重载原标签。
+- **实现**：`controller.duplicate_tab(i)`（越界 no-op）→ `new_tab(url)`；`ui.py` 右键菜单首项。
+- **测试**：`test_controller.py::test_duplicate_tab_creates_active_copy`、`test_ui.py::test_tab_duplicate_context_menu`；`tools/eval.py::E22-tab-duplicate` 验证追加/激活/URL，截图 `docs/images/63-tab-duplicate.png`。

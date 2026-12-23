@@ -139,6 +139,8 @@ def main() -> int:
         out.update({k: v for k, v in cmd.items() if k.startswith("command_")})
         pm = run_probe("pinmute")
         out.update({k: v for k, v in pm.items() if k.startswith("pinmute_")})
+        dup = run_probe("duplicate")
+        out.update({k: v for k, v in dup.items() if k.startswith("duplicate_")})
 
         check("E4-engine-version", "Edg/" in str(out.get("engine")), out.get("engine"))
         check("E5-cdp-domains", not out.get("domains_missing"),
@@ -176,6 +178,8 @@ def main() -> int:
               f"active={out.get('command_active')} err={out.get('command_err')}")
         check("E21-tab-pin-mute", out.get("pinmute_ok"),
               f"err={out.get('pinmute_err')}")
+        check("E22-tab-duplicate", out.get("duplicate_ok"),
+              f"err={out.get('duplicate_err')}")
         report = {
             "date": time.strftime("%Y-%m-%d %H:%M:%S"),
             "mode": "exe" if args.exe else "dev",

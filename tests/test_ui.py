@@ -78,6 +78,11 @@ def test_addr_autocomplete_suggestions():
     assert "role='option'" in js or 'role="option"' in js or "setAttribute('role','option')" in js
 
 
+def test_tab_duplicate_context_menu():
+    js = ui.chrome_js()
+    assert "复制标签页" in js and "api.duplicate_tab(i)" in js
+
+
 def test_tab_pin_and_mute_ui():
     js = ui.chrome_js()
     assert "t.pinned" in js and "t.muted" in js

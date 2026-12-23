@@ -150,6 +150,12 @@ class Controller:
         if self.tabs.active():
             self._show_url(self.tabs.active().url)
 
+    def duplicate_tab(self, i: int | None = None) -> dict:
+        idx = self.tabs.index if i is None else i
+        if 0 <= idx < len(self.tabs.tabs):
+            self.new_tab(self.tabs.tabs[idx].url)
+        return self.get_state()
+
     # --- 状态（js_api）---
     def get_state(self) -> dict:
         t = self.tabs.active()

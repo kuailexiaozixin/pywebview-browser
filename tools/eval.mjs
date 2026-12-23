@@ -141,6 +141,30 @@ if (mode === 'pinmute') {
   process.exit(0);
 }
 
+if (mode === 'duplicate') {
+  // 13) 复制标签页：追加副本、激活副本、UI 同步 + 截图
+  try {
+    await waitFor(READY, 15000);
+    const st0 = await apiCall('window.pywebview.api.get_state()');
+    await ev(`(function(){window.pywebview.api.duplicate_tab(${st0.tabs.length - 1});return 1;})()`, false);
+    await sleep(500);
+    await ev(`(async function(){window.__pwb_sync(await window.pywebview.api.get_state());return 1;})()`, true);
+    await sleep(500);
+    const st1 = await apiCall('window.pywebview.api.get_state()');
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(fileURLToPath(new URL('../docs/images/63-tab-duplicate.png', import.meta.url)), Buffer.from(shot.data, 'base64'));
+    const src = st0.tabs[st0.tabs.length - 1];
+    out.duplicate_ok = st1.tabs.length === st0.tabs.length + 1
+      && st1.active === st0.tabs.length && st1.tabs[st1.active].url === src.url;
+  } catch (e) {
+    out.duplicate_ok = false;
+    out.duplicate_err = e.message;
+  }
+  console.log('EVAL ' + JSON.stringify(out));
+  ws.close();
+  process.exit(0);
+}
+
 // 1) 引擎版本 + CDP domain 能力
 try {
   const ver = await send('Browser.getVersion');
