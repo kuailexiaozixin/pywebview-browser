@@ -30,7 +30,8 @@ def test_handler_serves_newtab_and_204_else():
 def test_html_has_recent_history_section():
     assert "id=\"recent\"" in startpage.HTML
     assert "get_history" in startpage.HTML
-    assert "seen[" in startpage.HTML
+    assert "counts[" in startpage.HTML  # 按频次排序
+    assert "counts[u2]-counts[u1]" in startpage.HTML  # 频次优先、其次时间
 
 
 def test_html_has_recent_closed_and_time():

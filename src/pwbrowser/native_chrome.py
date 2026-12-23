@@ -394,17 +394,41 @@ def _navigate_view(view, url):
         core.Navigate(url)
 
 
-def record_nav(ctl, url, title=""):
-    """原生模式导航历史/会话记录（与注入模式 on_nav 同口径：起始页/隐私/重复跳过）。"""
-    tab = ctl.tabs.active()
-    if tab and url and ctl.start_url and url != ctl.start_url \
-            and not ctl.data["settings"].get("private") and url != getattr(ctl, "_last_hist_url", None):
+def new_window_target(uri, fallback):
+    """NewWindowRequested 落地策略（纯逻辑）：仅 http(s) 在应用内打开，否则回退主页。"""
+    u = str(uri or "").strip()
+    if u.lower().startswith(("http://", "https://")):
+        return u
+    return str(fallback or "")
+
+
+def should_suspend_tab(*, active, playing_audio=False, suspended=False):
+    """后台挂起资格（纯逻辑）：活动标签/播放音频/已挂起的不挂起。"""
+    return (not active) and (not playing_audio) and (not suspended)
+
+
+def record_tab_nav(ctl, tab, url, title=""):
+    """按指定 Tab 记录导航（背景标签事件不会误写活动标签）；返回是否写入历史。"""
+    if tab is None:
+        return False
+    wrote = False
+    if url and ctl.start_url and url != ctl.start_url \
+            and not ctl.data["settings"].get("private") \
+            and url != getattr(ctl, "_last_hist_url", None):
         store.record_history(ctl.data, url, title or tab.title or "")
         ctl._last_hist_url = url
-    if tab:
+        wrote = True
+    if url:
         tab.url = url
-        tab.title = title or tab.title
+    if title:
+        tab.title = title
     ctl._persist()
+    return wrote
+
+
+def record_nav(ctl, url, title=""):
+    """原生模式导航历史/会话记录（与注入模式 on_nav 同口径：起始页/隐私/重复跳过）。"""
+    return record_tab_nav(ctl, ctl.tabs.active(), url, title)
 
 
 def open_context_menu(window, ctl, state):
@@ -714,46 +738,181 @@ def _active_view(state, ctl):
     return state["tabs"].items.get(ctl.tabs.index)
 
 
-def _mk_tab_view(window, ctl, state, url):
+def _tab_index(ctl, tab):
+    for i, t in enumerate(ctl.tabs.tabs):
+        if t is tab:
+            return i
+    return -1
+
+
+def _apply_mem_target(core, low):
+    try:
+        from Microsoft.Web.WebView2.Core import CoreWebView2MemoryUsageTargetLevel as L
+        core.MemoryUsageTargetLevel = L.Low if low else L.Normal
+    except Exception:
+        pass
+
+
+def _is_playing_audio(core):
+    try:
+        return bool(core.IsDocumentPlayingAudio)
+    except Exception:
+        return False
+
+
+def _is_suspended(core):
+    try:
+        return bool(core.IsSuspended)
+    except Exception:
+        return False
+
+
+def _sync_addr(state, ctl):
+    try:
+        tab = ctl.tabs.active()
+        if tab is not None and state.get("addr") is not None:
+            state["addr"].Text = tab.url or ""
+    except Exception:
+        pass
+
+
+def _refresh_active(state, ctl, tab):
+    if _tab_index(ctl, tab) == ctl.tabs.index:
+        _sync_addr(state, ctl)
+        refresh_tab_buttons(None, ctl, state)
+
+
+def _bind_core(window, ctl, state, tab, view, core):
+    """每标签事件：标题/URL 只写回所属 Tab；NewWindowRequested 在应用内新建标签。"""
+    def on_title(sender=None, args=None):
+        try:
+            title = str(sender.DocumentTitle or "")
+            if title and title != tab.title:
+                tab.title = title
+                _refresh_active(state, ctl, tab)
+                ctl._persist()
+        except Exception:
+            pass
+
+    def on_source(sender=None, args=None):
+        try:
+            url = str(sender.Source or "")
+            if not url:
+                return
+            record_tab_nav(ctl, tab, url, str(sender.DocumentTitle or ""))
+            _refresh_active(state, ctl, tab)
+        except Exception:
+            pass
+
+    def on_new_window(sender=None, args=None):
+        try:
+            try:
+                uri = str(args.Uri or "")
+            except Exception:
+                uri = str(args.get_Uri() or "")
+        except Exception:
+            uri = ""
+        try:
+            args.Handled = True
+        except Exception:
+            try:
+                args.set_Handled(True)
+            except Exception:
+                pass
+        try:
+            fallback = _resolve(ctl, ctl.data["settings"].get("home") or ctl.start_url)
+            add_tab(window, ctl, state, new_window_target(uri, fallback))
+        except Exception:
+            pass
+
+    def on_nav_completed(sender=None, args=None):
+        try:
+            url = str(sender.Source or "")
+            if url:
+                record_tab_nav(ctl, tab, url, str(sender.DocumentTitle or ""))
+                _refresh_active(state, ctl, tab)
+        except Exception:
+            pass
+
+    core.DocumentTitleChanged += on_title
+    core.SourceChanged += on_source
+    core.NewWindowRequested += on_new_window
+    core.NavigationCompleted += on_nav_completed
+
+
+def _mk_tab_view(window, ctl, state, tab, url):
+    """为单个标签创建子 WebView2；优先共享主视图 Environment（同 Profile/CDP/扩展）。"""
     import webview.platforms.edgechromium as ec
+    from System.Windows.Forms import DockStyle
 
     view = ec.WebView2()
-    props = ec.CoreWebView2CreationProperties()
-    props.UserDataFolder = str(Path(ctl.data_path).parent / "EBWebView_tabs")
-    view.CreationProperties = props
-    view.Dock = __import__("System.Windows.Forms", fromlist=["DockStyle"]).DockStyle.Fill
+    env = None
+    try:
+        main_core = _core(state.get("main_view"))
+        if main_core is not None:
+            env = main_core.Environment
+    except Exception:
+        env = None
+    if env is None:
+        props = ec.CoreWebView2CreationProperties()
+        props.UserDataFolder = str(Path(ctl.data_path).parent / "EBWebView_tabs")
+        view.CreationProperties = props
+    view.Dock = DockStyle.Fill
+    view.Visible = False
     state["host"].Controls.Add(view)
 
     def on_ready(sender, args):
         try:
-            if args.IsSuccess:
-                sender.CoreWebView2.DocumentTitleChanged += lambda s, a: _sync_title(state, ctl, sender)
+            if not args.IsSuccess:
+                return
+            core = sender.CoreWebView2
+            _bind_core(window, ctl, state, tab, sender, core)
+            if url:
                 _navigate_view(sender, url)
         except Exception:
             pass
 
     view.CoreWebView2InitializationCompleted += on_ready
-    view.EnsureCoreWebView2Async(None)
+    try:
+        view.EnsureCoreWebView2Async(env)
+    except Exception:
+        view.EnsureCoreWebView2Async(None)
     return view
 
 
-def _sync_title(state, ctl, core_view):
-    try:
-        title = str(core_view.DocumentTitle or "")
-        tab = ctl.tabs.active()
-        if tab is not None:
-            tab.title = title
-            record_nav(ctl, tab.url, title)
-    except Exception:
-        pass
+def _activate_view(state, ctl, index):
+    """显示活动子视图并恢复内存等级；隐藏视图降级并（非音频）挂起。"""
+    state["tabs"].show_only(index)
+    for i, view in list(state["tabs"].items.items()):
+        core = _core(view)
+        if core is None:
+            continue
+        if i == index:
+            try:
+                core.Resume()
+            except Exception:
+                pass
+            _apply_mem_target(core, False)
+            try:
+                view.Focus()
+            except Exception:
+                pass
+        else:
+            _apply_mem_target(core, True)
+            if should_suspend_tab(active=False, playing_audio=_is_playing_audio(core), suspended=_is_suspended(core)):
+                try:
+                    core.TrySuspendAsync()
+                except Exception:
+                    pass
 
 
 def add_tab(window, ctl, state, url):
     """真正新建标签：tabs.add + 创建子 WebView + 激活 + 刷新标签条。"""
-    ctl.tabs.add(url)
-    view = _mk_tab_view(window, ctl, state, url)
+    tab = ctl.tabs.add(url)
+    view = _mk_tab_view(window, ctl, state, tab, url)
     state["tabs"].attach(ctl.tabs.index, view)
-    state["tabs"].show_only(ctl.tabs.index)
+    _activate_view(state, ctl, ctl.tabs.index)
+    _sync_addr(state, ctl)
     ctl._persist()
     refresh_tab_buttons(window, ctl, state)
 
@@ -765,11 +924,12 @@ def open_url(window, ctl, state, url):
         tab = ctl.tabs.add(url)
     view = _active_view(state, ctl)
     if view is None:
-        view = _mk_tab_view(window, ctl, state, url)
+        view = _mk_tab_view(window, ctl, state, tab, url)
         state["tabs"].attach(ctl.tabs.index, view)
-    state["tabs"].show_only(ctl.tabs.index)
+    _activate_view(state, ctl, ctl.tabs.index)
     _navigate_view(view, url)
-    record_nav(ctl, url, tab.title or "")
+    record_tab_nav(ctl, tab, url, tab.title or "")
+    _sync_addr(state, ctl)
     refresh_tab_buttons(window, ctl, state)
 
 
@@ -778,23 +938,44 @@ def activate(window, ctl, state, i):
     if not (0 <= i < len(ctl.tabs.tabs)):
         return
     ctl.tabs.activate(i)
-    if _active_view(state, ctl) is None:
-        view = _mk_tab_view(window, ctl, state, ctl.tabs.active().url)
+    tab = ctl.tabs.active()
+    if _active_view(state, ctl) is None and tab is not None:
+        view = _mk_tab_view(window, ctl, state, tab, tab.url)
         state["tabs"].attach(i, view)
-    state["tabs"].show_only(i)
-    try:
-        state["addr"].Text = ctl.tabs.active().url or ""
-    except Exception:
-        pass
+    _activate_view(state, ctl, i)
+    _sync_addr(state, ctl)
     ctl._persist()
     refresh_tab_buttons(window, ctl, state)
-    try:
-        for c in state["tabs"].others(i):
-            core = _core(c)
-            if core is not None:
+
+
+def suspend_all(window, ctl, state):
+    """窗口最小化：隐藏并挂起所有非音频子视图（播放音频保持唤醒）。"""
+    if state is None:
+        return
+    state["minimized"] = True
+    for view in list(state["tabs"].items.values()):
+        core = _core(view)
+        if core is None or _is_playing_audio(core):
+            continue
+        try:
+            view.Visible = False
+        except Exception:
+            pass
+        _apply_mem_target(core, True)
+        if not _is_suspended(core):
+            try:
                 core.TrySuspendAsync()
-    except Exception:
-        pass
+            except Exception:
+                pass
+
+
+def restore_all(window, ctl, state):
+    """窗口恢复：重新显示活动标签（WebView2 自动恢复）并恢复 Normal 内存等级。"""
+    if state is None:
+        return
+    state["minimized"] = False
+    _activate_view(state, ctl, ctl.tabs.index)
+    _sync_addr(state, ctl)
 
 
 def close_tab(window, ctl, state, i):

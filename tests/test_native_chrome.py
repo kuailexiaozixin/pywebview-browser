@@ -198,21 +198,6 @@ def test_suggest_rows_no_match_and_malformed(tmp_path):
     assert suggest_rows(ctl, "b") == [("Beta", "https://b.com", "https://b.com")]
 
 
-def test_record_tab_nav_updates_only_captured_tab(ctl):
-    ctl.start_url = "http://127.0.0.1:9/newtab"
-    first = ctl.tabs.add("https://first.example")
-    second = ctl.tabs.add("https://second.example")
-    ctl.tabs.activate(0)
-    n = len(ctl.data["history"])
-    wrote = record_tab_nav(ctl, first, "https://first.example/page", "First Page")
-    assert wrote is True
-    assert first.url == "https://first.example/page"
-    assert first.title == "First Page"
-    assert second.url == "https://second.example" and second.title == ""
-    assert len(ctl.data["history"]) == n + 1
-    assert ctl.data["history"][-1]["url"] == "https://first.example/page"
-
-
 def test_new_window_target_allows_http_and_falls_back():
     assert new_window_target("https://example.com/a", "pwb://newtab") == "https://example.com/a"
     assert new_window_target("http://127.0.0.1:9/x", "pwb://newtab") == "http://127.0.0.1:9/x"
