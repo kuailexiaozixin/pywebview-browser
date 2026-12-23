@@ -545,3 +545,12 @@
 - **关闭按钮悬停**：`#pwb-tab b` 默认 `opacity:0`，悬停或活动标签时显示（Edge 行为）。
 - **实现**：`ui.py` CSS + `render()` 内联滚动检测 + 按钮 click；HTML `#pwb-tabstrip` 包裹 `#pwb-tabs`。
 - **测试**：`test_ui.py::test_tab_scroll_buttons_and_close_on_hover`；`tools/eval.py::E26-tab-scroll-buttons` 在 21 标签下验证 overflow 检测与按钮状态。
+
+## 66. 窗口尺寸持久化（对标 Edge）
+
+- **启动恢复**：首次启动或重启时，若 `settings.window` 中记录了合法宽高（100–4000px，默认 1100×760），则还原窗口至上次关闭/最小化时的尺寸；否则使用默认值 1100×760。
+- **关闭/最小化保存**：关闭窗口或最小化时，通过 WinForms UI 线程读取 `window.native.Width/Height` 并写入 `settings.window`（`store.save_window_size` 进行校验、防止异常值）。该行为是幂等的，多次保存只更新当前值。
+- **实现**：`app._save_window_size`（UI 线程回调）挂在 `window.events.closing` / `window.events.minimized`；`store.save_window_size` 完成数据校验与持久化；`create_app` 已读取 `settings.window` 并传入 `webview.create_window` 的 `width/`/`height=`。
+- **测试**：`tests/test_store.py::test_save_window_size_basic / test_save_window_size_clamps_to_defaults` / `tests/test_app.py::test_save_window_size_captures_native_dimensions` / `test_save_window_size_clamps_to_defaults`，跨 Controller 重启验证（`test_controller.py` 风格）。
+
+---
