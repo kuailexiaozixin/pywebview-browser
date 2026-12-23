@@ -472,7 +472,10 @@ class Controller:
         return self._native("print")
 
     def find(self, text: str, case_sensitive=False, forward=True):
-        return self._native("find", text, bool(case_sensitive), bool(forward))
+        fn = self._native_actions.get("find")
+        if callable(fn):
+            return fn(text, case_sensitive, forward)
+        return False
 
     def toggle_split(self):
         return self._native("split")

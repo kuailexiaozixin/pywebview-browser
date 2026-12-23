@@ -199,6 +199,17 @@ def test_native_actions_dispatch(ctl):
     assert calls == ["s", "p"]
 
 
+def test_find_turns_on_and_invokes_native(ctl):
+    calls = []
+    ctl._native_actions = {"find": lambda t, cs, fw: calls.append((t, cs, fw)) or True}
+    assert ctl.find("python") is True
+    assert ctl.find("PY", case_sensitive=True, forward=False) is True
+    assert calls == [("python", False, True), ("PY", True, False)]
+
+    ctl._native_actions = {}
+    assert ctl.find("python") is False
+
+
 def test_get_downloads_returns_list(ctl):
     from pwbrowser.store import record_download
 
