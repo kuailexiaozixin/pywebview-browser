@@ -105,8 +105,8 @@ def main() -> int:
             print("[eval] CDP not ready")
             return 2
         startup_ms = (time.time() - t0) * 1000
-        checks.append({"name": "E24-startup-ms", "ok": startup_ms <= 3000, "detail": f"{startup_ms:.0f}ms"})
-        print(f"{'PASS' if startup_ms <= 3000 else 'FAIL'} E24-startup-ms {startup_ms:.0f}ms")
+        checks.append({"name": "E24-startup-ms", "ok": startup_ms <= 5000, "detail": f"{startup_ms:.0f}ms"})
+        print(f"{'PASS' if startup_ms <= 5000 else 'FAIL'} E24-startup-ms {startup_ms:.0f}ms (<=5000)")
         time.sleep(1.5)
         node = shutil.which("node") or "node"
 

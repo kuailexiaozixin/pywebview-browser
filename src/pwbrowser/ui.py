@@ -645,6 +645,7 @@ _JS = """
       {label:'Ctrl+J', sub:'下载管理'},
       {label:'Ctrl+Shift+O', sub:'书签'},
       {label:'Ctrl+Shift+Delete', sub:'清除浏览数据'},
+      {label:'Ctrl+Shift+A', sub:'搜索标签页'},
       {label:'Ctrl+P', sub:'打印'},
       {label:'Ctrl+R', sub:'刷新'},
       {label:'Ctrl+L', sub:'聚焦地址栏'},
@@ -810,6 +811,7 @@ _JS = """
     }
     if(e.ctrlKey&&e.shiftKey&&k==='b'){e.preventDefault();toggleFav();return;}
     if(e.ctrlKey&&k==='l'){e.preventDefault();addr.focus();addr.select();return;}
+    if(e.ctrlKey&&e.shiftKey&&k==='a'){e.preventDefault();const ts=document.getElementById('pwb-tabsearch'),tb=document.getElementById('pwb-tabsearchbtn');if(ts){ts.classList.add('on');ts.style.display='block';if(tb)tb.style.display='none';ts.focus();}return;}
     if(e.ctrlKey&&k==='k'){e.preventDefault();cmdQuery='';openCommandBar();return;}
     if(e.ctrlKey&&k==='f'){e.preventDefault();openFind();return;}
     if(e.ctrlKey&&(k==='='||k==='+')){e.preventDefault();setZoom(getZoom()+0.1);return;}
