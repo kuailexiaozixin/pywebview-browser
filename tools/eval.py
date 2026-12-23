@@ -100,9 +100,13 @@ def main() -> int:
     cmd = [str(ROOT / "dist" / "PyWebView Browser" / "PyWebView Browser.exe")] if args.exe else [sys.executable, str(ROOT / "main.py")]
     proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
+        t0 = time.time()
         if not wait_cdp():
             print("[eval] CDP not ready")
             return 2
+        startup_ms = (time.time() - t0) * 1000
+        checks.append({"name": "E24-startup-ms", "ok": startup_ms <= 3000, "detail": f"{startup_ms:.0f}ms"})
+        print(f"{'PASS' if startup_ms <= 3000 else 'FAIL'} E24-startup-ms {startup_ms:.0f}ms")
         time.sleep(1.5)
         node = shutil.which("node") or "node"
 
