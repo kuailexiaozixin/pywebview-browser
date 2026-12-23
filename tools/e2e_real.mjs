@@ -170,12 +170,20 @@ await typeText(base + '/index.html');
 await key('Enter');
 check('addr-enter-navigate', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 15000));
 
-// 7) 查找栏 Ctrl+F → 输入 → Esc
+// 7) 查找栏 Ctrl+F → 输入 → 匹配计数 → 按钮 → Esc
 await key('f', { ctrl: true });
 let findOpened = await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000);
 if (!findOpened) { await key('f', { ctrl: true }); findOpened = await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000); }
 check('key-ctrl-f-open', findOpened);
 await typeText('PyWebView');
+await sleep(300);
+const findCt = await ev(`document.getElementById('pwb-findct').textContent`, false);
+check('find-match-count', findCt && parseInt(findCt) > 0, 'count=' + findCt);
+const hasPrev = await ev(`!!document.getElementById('pwb-findprev')`, false);
+const hasNext = await ev(`!!document.getElementById('pwb-findnext')`, false);
+check('find-prev-next-buttons', hasPrev && hasNext);
+await key('ArrowRight');
+await key('ArrowLeft');
 await key('Escape');
 check('find-esc-close', await waitFor(`!document.getElementById('pwb-find').classList.contains('on')`, 3000));
 
