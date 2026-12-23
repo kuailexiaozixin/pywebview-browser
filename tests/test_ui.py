@@ -97,6 +97,18 @@ def test_tab_scroll_buttons_and_close_on_hover():
     assert "opacity:0;padding:0 2px" in css and "#pwb-tab.on b{opacity:.7" in css
 
 
+def test_tab_group_rendered_in_header():
+    js = ui.chrome_js()
+    assert "pwb-ghdr" in js
+    assert "标签组" in js
+    assert "移出分组" in js
+    assert "加入新分组" in js
+
+def test_tab_group_collapse_context_menu():
+    js = ui.chrome_js()
+    assert "关闭组" in js and "取消分组" in js
+
+
 def test_middle_click_link_opens_new_tab():
     js = ui.chrome_js()
     assert "e.button===1" in js and "api.new_tab(href)" in js

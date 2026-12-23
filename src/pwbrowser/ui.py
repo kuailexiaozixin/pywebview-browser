@@ -25,6 +25,10 @@ cursor:default;white-space:nowrap;flex:none}
 #pwb-tab b:hover{background:rgba(0,0,0,.1);opacity:1}
 #pwb-tab img{width:14px;height:14px;border-radius:2px;flex:none}
 .pwb-g{font-style:normal;font-size:10px;padding:1px 5px;border-radius:8px;color:#fff;margin-right:2px}
+.pwb-ghdr{display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border-radius:8px;color:#fff;cursor:pointer;
+font-size:11px;flex:none;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.92}
+.pwb-ghdr:hover{opacity:1;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.pwb-ghdr i{font-style:normal;font-size:9px}
 #pwb-new{width:28px;height:28px;border:none;background:none;color:var(--fg);cursor:pointer;font-size:16px;border-radius:6px;flex:none}
 #pwb-new:hover{background:var(--tabhover)}
 #pwb-bar{display:flex;align-items:center;gap:2px;padding:6px 8px}
@@ -266,7 +270,29 @@ _JS = """
   }
   function render(){
     tabsEl.innerHTML='';
+    const collapsed={}; try{ Object.assign(collapsed, JSON.parse(localStorage.getItem('pwb_tgcollapsed')||'{}')); }catch(e){}
+    const seenGroups={};
     [...state.tabs].map((t,i)=>({t,i})).sort((a,b)=>(b.t.pinned?1:0)-(a.t.pinned?1:0)).forEach(({t,i})=>{
+      if(t.group && collapsed[t.group] && i===state.active) delete collapsed[t.group];  // 活动标签所在组自动展开
+      if(!t.pinned && t.group && !seenGroups[t.group]){
+        seenGroups[t.group]=1;
+        const hdr=document.createElement('div'); hdr.className='pwb-ghdr';
+        hdr.style.background=t.color||'#888';
+        const nm=document.createElement('span'); nm.textContent=t.group; hdr.appendChild(nm);
+        const ar=document.createElement('i'); ar.textContent=collapsed[t.group]?'▸':'▾'; hdr.appendChild(ar);
+        const n=state.tabs.filter(x=>x.group===t.group).length;
+        hdr.title=t.group+'（'+n+' 个标签页，点击折叠/展开）';
+        hdr.setAttribute('aria-label','标签组 '+t.group+'，'+n+' 个标签页');
+        hdr.onclick=()=>{ collapsed[t.group]=!collapsed[t.group]; try{ localStorage.setItem('pwb_tgcollapsed', JSON.stringify(collapsed)); }catch(e){} render(); };
+        hdr.oncontextmenu=(e)=>{ e.preventDefault(); e.stopPropagation();
+          const gi=state.tabs.map((x,xi)=>({x,xi})).filter(({x})=>x.group===t.group).sort((a,b)=>b.xi-a.xi);
+          showCtx(e.clientX,e.clientY,[
+            {label:'关闭组“'+t.group+'”', fn:async()=>{ for(const {xi} of gi){ await api.close_tab(xi); } render(); }},
+            {label:'取消分组', fn:async()=>{ for(const {x} of gi){ await api.set_group(state.tabs.indexOf(x),'',''); } render(); }},
+          ]); };
+        tabsEl.appendChild(hdr);
+      }
+      if(!t.pinned && t.group && collapsed[t.group]) return;
       const el=document.createElement('div');
       el.id='pwb-tab'; el.setAttribute('role','tab'); el.tabIndex=0;
       el.setAttribute('aria-selected', i===state.active?'true':'false');
