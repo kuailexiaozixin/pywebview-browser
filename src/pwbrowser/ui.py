@@ -376,7 +376,17 @@ _JS = """
   function movePanelSel(delta){
     const rows=[...panelItems.querySelectorAll('.pwb-row')];
     if(!rows.length) return;
-    panelSel = panelSel < 0 ? (delta > 0 ? 0 : rows.length - 1) : (panelSel + delta + rows.length) % rows.length;
+    const clickable=rows.filter(r=>!r.classList.contains('pwb-header'));
+    if(!clickable.length) return;
+    let idx;
+    if(panelSel<0){
+      idx = delta>0 ? 0 : clickable.length-1;
+    } else {
+      const cur = clickable.indexOf(rows[panelSel]);
+      idx = cur<0 ? 0 : cur;
+      idx = (idx+delta+clickable.length)%clickable.length;
+    }
+    panelSel=rows.indexOf(clickable[idx]);
     rows.forEach((el,i)=>el.classList.toggle('sel', i===panelSel));
     try{ rows[panelSel].scrollIntoView({block:'nearest'}); }catch(e){}
   }
@@ -387,7 +397,7 @@ _JS = """
     if(!rows.length){ const d=document.createElement('div'); d.className='pwb-item'; d.textContent='（空）'; panelItems.appendChild(d); }
     rows.forEach(r=>{
       if(r.header){
-        const h=document.createElement('div'); h.className='pwb-item';
+        const h=document.createElement('div'); h.className='pwb-item pwb-header';
         h.style.cssText='cursor:default;color:var(--mut);font-size:12px;font-weight:600;padding-top:8px';
         h.textContent=r.header; panelItems.appendChild(h); return;
       }
