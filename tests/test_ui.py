@@ -82,6 +82,7 @@ def test_fullscreen_and_private_shortcuts():
     js = ui.chrome_js()
     assert "e.key==='F11'" in js and "api.toggle_fullscreen()" in js
     assert "e.shiftKey&&k==='n'" in js and "api.toggle_private()" in js
+    assert "e.shiftKey&&k==='delete'" in js and "api.clear_browsing_data()" in js
 
 
 def test_tab_duplicate_context_menu():

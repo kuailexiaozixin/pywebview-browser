@@ -642,6 +642,7 @@ _JS = """
       {label:'Ctrl+H', sub:'历史记录'},
       {label:'Ctrl+J', sub:'下载管理'},
       {label:'Ctrl+Shift+O', sub:'书签'},
+      {label:'Ctrl+Shift+Delete', sub:'清除浏览数据'},
       {label:'Ctrl+P', sub:'打印'},
       {label:'Ctrl+R', sub:'刷新'},
       {label:'Ctrl+L', sub:'聚焦地址栏'},
@@ -817,6 +818,7 @@ _JS = """
     if(e.ctrlKey&&k==='h'){e.preventDefault();openHistoryPanel();return;}
     if(e.ctrlKey&&k==='j'){e.preventDefault();openDownloadsPanel();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='o'){e.preventDefault();openBookmarksPanel();return;}
+    if(e.ctrlKey&&e.shiftKey&&k==='delete'){e.preventDefault();api.clear_browsing_data();panelNote('清除浏览数据','已清除 Cookie / 缓存 / 站点存储');return;}
     if(e.ctrlKey&&k==='r'){e.preventDefault();api.reload();return;}
     if(e.ctrlKey&&k==='tab'){e.preventDefault(); if(state.tabs.length>1){ const n=(state.active+(e.shiftKey?-1:1)+state.tabs.length)%state.tabs.length; api.activate_tab(n); } return;}
     if(e.key==='F11'){e.preventDefault();api.toggle_fullscreen();return;}
