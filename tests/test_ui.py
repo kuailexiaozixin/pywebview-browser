@@ -85,6 +85,11 @@ def test_fullscreen_and_private_shortcuts():
     assert "e.shiftKey&&k==='delete'" in js and "api.clear_browsing_data()" in js
 
 
+def test_middle_click_link_opens_new_tab():
+    js = ui.chrome_js()
+    assert "e.button===1" in js and "api.new_tab(href)" in js
+
+
 def test_tab_duplicate_context_menu():
     js = ui.chrome_js()
     assert "复制标签页" in js and "api.duplicate_tab(i)" in js

@@ -715,7 +715,7 @@ _JS = """
     var a=e.target&&e.target.closest?e.target.closest('a[href]'):null;
     if(!a) return;
     var t=(a.getAttribute('target')||'').toLowerCase();
-    if(!(t==='_blank'||e.ctrlKey||e.metaKey)) return;
+    if(!(t==='_blank'||e.ctrlKey||e.metaKey||e.button===1)) return;
     var href=a.href;
     if(!/^https?:/i.test(href)) return;
     e.preventDefault(); e.stopPropagation();

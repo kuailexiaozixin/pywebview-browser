@@ -219,7 +219,7 @@
 - 背景：pywebview 默认 `OPEN_EXTERNAL_LINKS_IN_BROWSER=True`，`target=_blank` 与 `window.open`
   会 `webbrowser.open` 交给系统浏览器，不符合浏览器行为。
 - 实现：注入外壳在文档起始重写 `window.open`（相对地址 `new URL(u, location.href)` 规范化）并
-  监听冒泡阶段 click（`target=_blank` 或 Ctrl/Meta+点击且未 `defaultPrevented`）→ `api.new_tab(href)`；
+  监听冒泡阶段 click（`target=_blank`、Ctrl/Meta+点击或**中键**且未 `defaultPrevented`）→ `api.new_tab(href)`；
   `app.main()` 设 `webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"]=False` 作兜底（未拦截场景改为当前窗加载，不弹外部浏览器）。
 - 测试：e2e `blank-opens-new-tab` / `blank-tab-added`（2→3）/ `window-open-new-tab` / `window-open-tab-added`（3→4）
   + `22-blank-new-tab.png`。
