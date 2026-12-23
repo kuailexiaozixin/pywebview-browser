@@ -513,3 +513,10 @@
 - **实现**：`ui.py` `openCommandBar` + 快捷键分支 `ctrlKey&&k==='k'`；快捷键面板「快捷键一览」已列 `Ctrl+K`。
 - **测试**：`test_ui.py::test_command_bar_*`（字符串 + node 内联执行守护）；`tools/eval.py::E20-command-bar-real-keys` 经 CDP 真实键盘 `Ctrl+K` → `insertText` → ↓×2 → Enter，验证打开、过滤行数、选中重复标签并切换。截图 `docs/images/61-command-bar.png`。
 - **回归**：地址栏自动补全点击页面空白处即隐藏（`document mousedown`），不再依赖窗口焦点下的 `blur()`；`E19` 已改为真实鼠标点击验证。
+
+## 62. 标签固定 + 标签静音（Edge/Chrome 对齐）
+
+- **固定标签**：右键标签 →「固定标签 / 取消固定标签」；固定标签自动排到标签条最前并显示 📌；状态写入会话，恢复后保持。
+- **静音标签**：右键标签 →「静音标签 / 取消静音」；标签显示 🔇；当前活动标签调用 WebView2 `CoreWebView2.IsMuted`（失败回退 `SetIsMuted`），非活动标签仅记录状态（虚拟标签模型）。
+- **实现**：`tabs.Tab.pinned/muted` + `state()/from_state()`；`controller.set_tab_pinned/set_tab_muted`；`ui.render` 固定优先排序与图标；`app._native_mute` 注册原生动作。
+- **测试**：`test_tabs.py::test_pinned_and_muted_roundtrip`、`test_controller.py::test_set_tab_pinned_and_muted_persist`、`test_ui.py::test_tab_pin_and_mute_ui`；`tools/eval.py::E21-tab-pin-mute` 验证持久化 + DOM 图标，截图 `docs/images/62-tab-pin-mute.png`。

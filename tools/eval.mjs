@@ -118,6 +118,29 @@ if (mode === 'command') {
   process.exit(0);
 }
 
+if (mode === 'pinmute') {
+  // 12) 标签固定/静音：状态持久化 + 注入 UI 图标 + 截图
+  try {
+    await waitFor(READY, 15000);
+    const st0 = await apiCall('window.pywebview.api.get_state()');
+    await apiCall('window.pywebview.api.set_tab_pinned(0, true)');
+    await apiCall('window.pywebview.api.set_tab_muted(0, true)');
+    await ev(`(async function(){window.__pwb_sync(await window.pywebview.api.get_state());return 1;})()`, true);
+    await sleep(300);
+    const st1 = await apiCall('window.pywebview.api.get_state()');
+    const dom = await ev(`(function(){var a=document.querySelector('#pwb-tabs [id=pwb-tab]');return !!(a&&a.textContent.indexOf('📌')>=0&&a.textContent.indexOf('🔇')>=0);})()`, false);
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(fileURLToPath(new URL('../docs/images/62-tab-pin-mute.png', import.meta.url)), Buffer.from(shot.data, 'base64'));
+    out.pinmute_ok = st1.tabs[0].pinned === true && st1.tabs[0].muted === true && dom === true;
+  } catch (e) {
+    out.pinmute_ok = false;
+    out.pinmute_err = e.message;
+  }
+  console.log('EVAL ' + JSON.stringify(out));
+  ws.close();
+  process.exit(0);
+}
+
 // 1) 引擎版本 + CDP domain 能力
 try {
   const ver = await send('Browser.getVersion');

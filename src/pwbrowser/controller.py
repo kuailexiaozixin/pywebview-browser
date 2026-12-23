@@ -156,7 +156,8 @@ class Controller:
         nav = self.nav_state or {}
         nav_url = nav.get("url") or (t.url if t else "")
         return {
-            "tabs": [{"url": x.url, "title": x.title or x.url, "group": x.group, "color": x.color} for x in self.tabs.tabs],
+            "tabs": [{"url": x.url, "title": x.title or x.url, "group": x.group, "color": x.color,
+                     "pinned": x.pinned, "muted": x.muted} for x in self.tabs.tabs],
             "active": self.tabs.index,
             "can_back": nav.get("can_back", self.tabs.can_back()),
             "can_forward": nav.get("can_forward", self.tabs.can_forward()),
@@ -430,6 +431,24 @@ class Controller:
     def set_group(self, i: int, name: str, color: str = "") -> dict:
         self.tabs.set_group(i, name, color)
         self._persist()
+        return self.get_state()
+
+    def set_tab_pinned(self, i: int, pinned: bool) -> dict:
+        if 0 <= i < len(self.tabs.tabs):
+            self.tabs.tabs[i].pinned = bool(pinned)
+            self._persist()
+        return self.get_state()
+
+    def set_tab_muted(self, i: int, muted: bool) -> dict:
+        if 0 <= i < len(self.tabs.tabs):
+            self.tabs.tabs[i].muted = bool(muted)
+            fn = self._native_actions.get("mute")
+            if callable(fn):
+                try:
+                    fn(i, bool(muted))
+                except Exception:
+                    pass
+            self._persist()
         return self.get_state()
 
     def translate_page(self):

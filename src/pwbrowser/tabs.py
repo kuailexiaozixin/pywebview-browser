@@ -16,6 +16,8 @@ class Tab:
     forward: list = field(default_factory=list)
     group: str = ""
     color: str = ""
+    pinned: bool = False
+    muted: bool = False
 
 
 class TabManager:
@@ -97,7 +99,7 @@ class TabManager:
         return {
             "tabs": [
                 {"url": t.url, "title": t.title, "back": t.back, "forward": t.forward,
-                 "group": t.group, "color": t.color}
+                 "group": t.group, "color": t.color, "pinned": t.pinned, "muted": t.muted}
                 for t in self.tabs
             ],
             "index": self.index,
@@ -110,6 +112,6 @@ class TabManager:
             if not isinstance(t, dict) or not t.get("url"):
                 continue
             tabs.append(Tab(t["url"], t.get("title", ""), list(t.get("back", [])), list(t.get("forward", [])),
-                         t.get("group", ""), t.get("color", "")))
+                         t.get("group", ""), t.get("color", ""), bool(t.get("pinned", False)), bool(t.get("muted", False))))
         idx = min(max(int(s.get("index", 0)), 0), len(tabs) - 1) if tabs else 0
         return cls(tabs, idx)

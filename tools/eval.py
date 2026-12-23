@@ -137,6 +137,8 @@ def main() -> int:
         mem20 = sample_median()                          # 21 标签
         cmd = run_probe("command")
         out.update({k: v for k, v in cmd.items() if k.startswith("command_")})
+        pm = run_probe("pinmute")
+        out.update({k: v for k, v in pm.items() if k.startswith("pinmute_")})
 
         check("E4-engine-version", "Edg/" in str(out.get("engine")), out.get("engine"))
         check("E5-cdp-domains", not out.get("domains_missing"),
@@ -172,6 +174,8 @@ def main() -> int:
         check("E20-command-bar-real-keys", out.get("command_ok"),
               f"opened={out.get('command_opened')} rows={out.get('command_rows')} "
               f"active={out.get('command_active')} err={out.get('command_err')}")
+        check("E21-tab-pin-mute", out.get("pinmute_ok"),
+              f"err={out.get('pinmute_err')}")
         report = {
             "date": time.strftime("%Y-%m-%d %H:%M:%S"),
             "mode": "exe" if args.exe else "dev",

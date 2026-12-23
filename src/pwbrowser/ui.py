@@ -257,14 +257,16 @@ _JS = """
   }
   function render(){
     tabsEl.innerHTML='';
-    state.tabs.forEach((t,i)=>{
+    [...state.tabs].map((t,i)=>({t,i})).sort((a,b)=>(b.t.pinned?1:0)-(a.t.pinned?1:0)).forEach(({t,i})=>{
       const el=document.createElement('div');
       el.id='pwb-tab'; el.setAttribute('role','tab'); el.tabIndex=0;
       el.setAttribute('aria-selected', i===state.active?'true':'false');
       if(i===state.active) el.className='on';
+      if(t.pinned){ const p=document.createElement('span'); p.textContent='📌'; p.title='已固定'; p.setAttribute('aria-label','已固定'); el.appendChild(p); }
       if(t.group){ const g=document.createElement('i'); g.className='pwb-g'; g.style.background=t.color||'#888'; g.textContent=t.group; el.appendChild(g); }
       if(i===state.active && state.favicon){ const im=document.createElement('img'); im.src=state.favicon; im.alt=''; el.appendChild(im); }
       if(i===state.active && state.audio){ const au=document.createElement('span'); au.textContent='🔊'; au.title='正在播放音频'; el.appendChild(au); }
+      if(t.muted){ const mu=document.createElement('span'); mu.textContent='🔇'; mu.title='已静音'; mu.setAttribute('aria-label','已静音'); el.appendChild(mu); }
       const sp=document.createElement('span'); sp.textContent=t.title||t.url; el.appendChild(sp);
       const x=document.createElement('b'); x.textContent='×'; x.setAttribute('aria-label','关闭标签页'); x.title='关闭标签页'; el.appendChild(x);
       sp.onclick=()=>api.activate_tab(i);
@@ -274,6 +276,9 @@ _JS = """
         const items=[{label:'关闭标签', fn:()=>api.close_tab(i)},
                      {label:'复制标签页地址', fn:()=>copy(t.url)},
                      {label:'关闭其他标签页', fn:()=>api.close_other_tabs(i)}];
+        if(t.pinned) items.push({label:'取消固定标签', fn:async()=>{ state=await api.set_tab_pinned(i,false); render(); }});
+        else items.push({label:'固定标签', fn:async()=>{ state=await api.set_tab_pinned(i,true); render(); }});
+        items.push({label:t.muted?'取消静音':'静音标签', fn:async()=>{ state=await api.set_tab_muted(i,!t.muted); render(); }});
         if(t.group) items.push({label:'移出分组“'+t.group+'”', fn:async()=>{ state=await api.set_group(i,'',''); render(); }});
         else items.push({label:'加入新分组', fn:async()=>{ const g=nextGroup(); state=await api.set_group(i,g.name,g.color); render(); }});
         showCtx(e.clientX,e.clientY,items);

@@ -414,6 +414,22 @@ def _set_zoom(window, factor: float) -> bool:
         return False
 
 
+def _native_mute(window, ctl: Controller, i: int, muted: bool) -> None:
+    def ui() -> None:
+        if ctl.tabs.index != i:
+            return
+        core = window.native.browser.webview.CoreWebView2
+        try:
+            core.IsMuted = bool(muted)
+        except Exception:
+            try:
+                core.SetIsMuted(bool(muted))
+            except Exception:
+                pass
+
+    _ui_invoke(window, ui)
+
+
 def _save_pdf(window, ctl: Controller):
     """原生 PrintToPdfAsync 保存当前页为 PDF；返回路径或 None。"""
     d = Path(ctl.data_path).parent / "pdf"
@@ -679,6 +695,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "clear_data": lambda: _clear_site_data(window, ctl),
                 "ext_toggle": lambda eid, enable: _ext_toggle(window, ctl, eid, enable),
                 "ext_reload": lambda: _ext_reload(window, ctl),
+                "mute": lambda i, m: _native_mute(window, ctl, i, m),
             }
             _apply_mem_level(core, True)  # 默认内存优先提示（Low），配合最小化挂起
             _install_download_hook(core, ctl, window)

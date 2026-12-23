@@ -143,6 +143,15 @@ def test_set_group_empty_clears_color():
     assert m.tabs[0].group == "" and m.tabs[0].color == ""
 
 
+def test_pinned_and_muted_roundtrip():
+    m = TabManager()
+    m.add("https://a.com")
+    m.tabs[0].pinned = True
+    m.tabs[0].muted = True
+    m2 = TabManager.from_state(m.state())
+    assert m2.tabs[0].pinned is True and m2.tabs[0].muted is True
+
+
 def test_back_stack_is_capped():
     from pwbrowser.tabs import STACK_CAP
 

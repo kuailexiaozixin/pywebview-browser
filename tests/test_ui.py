@@ -78,6 +78,14 @@ def test_addr_autocomplete_suggestions():
     assert "role='option'" in js or 'role="option"' in js or "setAttribute('role','option')" in js
 
 
+def test_tab_pin_and_mute_ui():
+    js = ui.chrome_js()
+    assert "t.pinned" in js and "t.muted" in js
+    assert "set_tab_pinned" in js and "set_tab_muted" in js
+    assert "固定标签" in js and "静音标签" in js
+    assert "b.t.pinned?1:0" in js  # 固定标签排前
+
+
 def test_addr_suggest_hides_on_outside_click():
     js = ui.chrome_js()
     assert "document.addEventListener('mousedown'" in js
