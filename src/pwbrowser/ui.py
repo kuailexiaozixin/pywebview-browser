@@ -80,6 +80,7 @@ font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-sugg div small{color:var(--mut);margin-left:8px;font-size:11px}
 #pwb-sugg div.sel{background:var(--tabhover)}
 #pwb mark{background:#ffd54a;color:#1b1b1b;padding:0 1px;border-radius:2px}
+#pwb button:focus,#pwb [tabindex]:focus,#pwb a:focus,#pwb input:focus,#pwb select:focus{outline:2px solid var(--hi);outline-offset:1px}
 #pwb button:focus-visible,#pwb [tabindex]:focus-visible,#pwb a:focus-visible,#pwb input:focus-visible,#pwb select:focus-visible{outline:2px solid var(--hi);outline-offset:1px}
 .pwb-item.sel{background:var(--tabhover);outline:1px solid var(--hi);outline-offset:-1px}
 #pwb-main{position:relative}
