@@ -618,6 +618,26 @@ def _download_do(window, ctl: Controller, path: str, action: str) -> bool:
     return holder.get("ok", False)
 
 
+def _maybe_install_downloaded_crx(ctl: Controller, path: str, mime: str) -> bool:
+    """下载完成的 CRX（MIME application/x-chrome-extension）自动解包并热加载扩展。"""
+    if mime != "application/x-chrome-extension":
+        return False
+    from pwbrowser.extensions import unpack_crx
+
+    dest = Path(extensions_dir(os.path.dirname(ctl.data_path))) / (Path(path).stem or "store-ext")
+    if dest.is_dir():
+        shutil.rmtree(dest, ignore_errors=True)
+    if not unpack_crx(path, dest):
+        return False
+    fn = ctl._native_actions.get("ext_reload")
+    if callable(fn):
+        try:
+            fn()
+        except Exception:
+            return False
+    return True
+
+
 def _install_download_hook(core, ctl: Controller, window=None) -> None:
     """订阅 DownloadStarting（pywebview 保存对话框之后触发），记录下载并支持进度与暂停/继续/取消。"""
     ops = getattr(ctl, "_download_ops", None)
@@ -630,6 +650,7 @@ def _install_download_hook(core, ctl: Controller, window=None) -> None:
         try:
             op = args.DownloadOperation
             path = str(args.ResultFilePath)
+            mime = str(getattr(op, "MimeType", "") or "")
             ops[path] = op
             store.record_download(
                 ctl.data, str(op.Uri), path, "in_progress",
@@ -653,6 +674,8 @@ def _install_download_hook(core, ctl: Controller, window=None) -> None:
                     if state != "in_progress":
                         ops.pop(path, None)
                     ctl._persist()
+                    if state == "completed" and mime == "application/x-chrome-extension":
+                        _maybe_install_downloaded_crx(ctl, path, mime)
                 except Exception:
                     pass
 
@@ -691,6 +714,10 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 nc.open_url(window, ctl, state, initial_url(ctl))
                 return
             core = window.native.browser.webview.CoreWebView2
+            try:
+                ctl.browser_version = core.BrowserVersionString
+            except Exception:
+                pass
             core.AddScriptToExecuteOnDocumentCreatedAsync(inject_js(ctl))
             ctl._docstart_added = True
             ctl._native_actions = {

@@ -5,7 +5,7 @@ import pytest
 from pathlib import Path
 
 import pwbrowser.app as app_mod
-from pwbrowser.app import _add_doc_start, initial_url, inject_js
+from pwbrowser.app import _add_doc_start, _maybe_install_downloaded_crx, initial_url, inject_js
 from pwbrowser.controller import Controller
 
 
@@ -65,6 +65,33 @@ def _wire_native(win):
 
     win.native = FakeNative()
     return core
+
+
+def test_maybe_install_downloaded_crx_unpacks_and_reloads(tmp_path):
+    import io
+    import zipfile
+
+    from pwbrowser.controller import Controller
+
+    crx = tmp_path / "demo.crx"
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("manifest.json", '{"manifest_version":3,"name":"Demo","version":"1"}')
+    header = b"\x12\x02id"
+    crx.write_bytes(b"Cr24\x03\x00\x00\x00" + len(header).to_bytes(4, "little") + header + buf.getvalue())
+
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    reloads = []
+    ctl._native_actions = {"ext_reload": lambda: reloads.append(1)}
+    assert app_mod._maybe_install_downloaded_crx(ctl, str(crx), "application/x-chrome-extension") is True
+    assert reloads == [1]
+    ext_dir = tmp_path / "extensions" / "demo"
+    assert (ext_dir / "manifest.json").is_file()
+    # 非 CRX MIME 或坏文件不安装
+    assert app_mod._maybe_install_downloaded_crx(ctl, str(crx), "application/zip") is False
+    bad = tmp_path / "bad.crx"
+    bad.write_bytes(b"nope")
+    assert app_mod._maybe_install_downloaded_crx(ctl, str(bad), "application/x-chrome-extension") is False
 
 
 def test_add_doc_start_installs_script_and_navigates(tmp_path, ui_invoke):

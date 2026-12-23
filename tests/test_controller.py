@@ -680,12 +680,16 @@ def test_install_extension_store_downloads_and_unpacks(ctl, tmp_path, monkeypatc
             d, self._d = self._d, b""
             return d
 
-    monkeypatch.setattr(C.urllib.request, "urlopen", lambda url, timeout=None: FakeResp(open(tmp_path / "demo.crx", "rb").read()))
+    urls = []
+    monkeypatch.setattr(C.urllib.request, "urlopen",
+                        lambda url, timeout=None: (urls.append(url), FakeResp(open(tmp_path / "demo.crx", "rb").read()))[1])
+    ctl.browser_version = "159.0.4402.72"
     reloads = []
     ctl._native_actions["ext_reload"] = lambda: reloads.append(1)
     out = ctl.install_extension_store("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "chrome")
     assert len(out) >= 1 and reloads == [1]
     assert any(e["dir"].endswith("aaaaaaaa") for e in out)
+    assert urls and "prodversion=159.0.4402.72" in urls[0]
     # 非法 ID 不触发下载
     calls = []
     monkeypatch.setattr(C.urllib.request, "urlopen", lambda *a, **k: calls.append(1))

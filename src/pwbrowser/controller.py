@@ -28,6 +28,7 @@ class Controller:
         self.zoom = 1.0
         self._ext_objs: dict = {}
         self._last_hist_url = None
+        self.browser_version = "120.0.0.0"
         self._loaded_url: str | None = None
         self.loading = False
         self.tabs = TabManager.from_state(self.data.get("session") or {"tabs": [], "index": 0})
@@ -593,7 +594,7 @@ class Controller:
             return []
         tmp = Path(tempfile.gettempdir()) / f"pwb-{ext_id}.crx"
         try:
-            with urllib.request.urlopen(store_crx_url(ext_id, store), timeout=30) as r, \
+            with urllib.request.urlopen(store_crx_url(ext_id, store, self.browser_version), timeout=30) as r, \
                     open(tmp, "wb") as f:
                 shutil.copyfileobj(r, f)
         except Exception:

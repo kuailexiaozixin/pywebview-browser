@@ -467,8 +467,10 @@
   `Controller.install_extension_file_b64` → `extensions.unpack_crx`（CRX3：`Cr24\x03` 魔数 + header 长度 + zip 载荷，纯标准库）
   → 解包到 `data/extensions/<name>/` → 原生热刷新 `AddBrowserExtensionAsync`。
 - **商店按 ID 安装**：面板输入 32 位 `a-p` 扩展 ID → `Controller.install_extension_store(id, 'chrome'|'edge')` →
-  官方 CRX 端点下载（Chrome：`clients2.google.com/service/update2/crx`；Edge：`edge.microsoft.com/extensionwebstorebase/v1/crx`）
+  官方 CRX 端点下载（Chrome：`clients2.google.com/service/update2/crx`，`prodversion` 取实际 WebView2 版本；Edge：
+  `edge.microsoft.com/extensionwebstorebase/v1/crx`）
   → 同上解包安装。ID 经 `valid_store_id`（`[a-p]{32}`）校验，防任意 URL 注入。
+- **商店页面直接下载自动安装**：WebView2 下载 MIME `application/x-chrome-extension` 完成时，`app._maybe_install_downloaded_crx` 自动解包到扩展目录并热加载（对标 SimpleBrowser `_on_download_starting`）。
 - 测试：`test_extensions.py`（CRX3 构造/解包/坏文件拒绝/ID 校验/双商店 URL）、`test_controller.py`
   （本地安装+热刷新、商店下载+解包+非法 ID 不发请求、base64 过桥+坏输入拒绝，共 200 pytest）。
 - UI 截图：扩展面板新增行（`docs/images/16-extensions-panel.png`，由 e2e 自动生成）。
