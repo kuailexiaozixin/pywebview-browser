@@ -245,7 +245,7 @@
   持久化）；“清除全部历史”保留。
 - **首次加载记历史**：修复初始页（URL 与标签初始 URL 相同）不写历史的问题 — 导航钩子改为
   “首次或 URL 变化即记录、连续重复去重、起始页/隐私模式跳过”。
-- **NTP 最近访问**：本地新标签页增加 `#recent` 区（`api.get_history(200)` 按 URL 访问频次降序、同频按最近时间，最多 8 条，过滤 NTP 自身，点击导航；Edge「最常访问」语义）。
+- **NTP 最近访问**：本地新标签页增加 `#recent` 区（`api.get_history(200)` 按 URL 访问频次降序、同频按最近时间，最多 8 条，过滤 NTP 自身，点击导航；Edge「最常访问」语义）。实现为单遍建表（`counts`/`last`/`titles`），标题取该 URL 最新非空记录，禁止循环内 `list.filter` 回扫。
 - **可访问性**：面板行内按钮（下载暂停/继续/取消、删除书签/历史、扩展启停）统一带 `title` 与 `aria-label`。
 - 测试：`test_store.py::test_remove_history_single_and_by_url`、`test_controller.py::test_get_history_query_filter`/
   `test_remove_history_persists`、`test_startpage.py::test_html_has_recent_history_section`、
