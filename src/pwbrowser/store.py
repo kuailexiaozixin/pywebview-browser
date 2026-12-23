@@ -76,6 +76,27 @@ def save_data(path: str | os.PathLike, data: dict) -> None:
         raise
 
 
+def save_window_size(data: dict, w: int, h: int) -> dict:
+    """将窗口宽高保存入 data["settings"]["window"]，返回已更新的 data dict。
+
+    校验：宽高必须是整数、≥ 100、且 ≤ 4000；否则使用默认值 1100×760。
+    若传入的 dict 为空/无效则不改变 data。
+    """
+    if not isinstance(data, dict):
+        return data
+    s = data.setdefault("settings", {})
+    ws = s.setdefault("window", {})
+    # 校验：必须为整数且在有效范围内
+    if isinstance(w, int) and isinstance(h, int) and 100 <= w <= 4000 and 100 <= h <= 4000:
+        ws["width"] = w
+        ws["height"] = h
+    else:
+        # 回退默认值
+        ws["width"] = 1100
+        ws["height"] = 760
+    return data
+
+
 def record_history(data: dict, url: str, title: str) -> None:
     hist = data.get("history")
     if not isinstance(hist, list):

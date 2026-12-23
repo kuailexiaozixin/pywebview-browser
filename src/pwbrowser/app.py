@@ -697,6 +697,21 @@ def _ui_invoke(window, fn) -> None:
     window.native.Invoke(Func[Type](fn))
 
 
+def _save_window_size(window, ctl) -> None:
+    """UI 线程读取窗口尺寸写入 settings（关闭/最小化时调用，跨启动恢复）。"""
+    def ui() -> None:
+        try:
+            w, h = int(window.native.Width), int(window.native.Height)
+            store.save_window_size(ctl.data, w, h)
+        except Exception:
+            pass
+
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+
+
 def _add_doc_start(window, ctl: Controller) -> None:
     """在 UI 线程挂载文档起始脚本并注册扩展，随后导航到真实首页。"""
     if getattr(ctl, "_docstart_added", False):
@@ -774,6 +789,7 @@ def attach_events(window, ctl: Controller) -> None:
         _add_doc_start(window, ctl)
 
     def _closing() -> bool:
+        _save_window_size(window, ctl)
         ctl._persist()
         try:
             if ctl.data["settings"].get("private"):
@@ -783,6 +799,7 @@ def attach_events(window, ctl: Controller) -> None:
         return True
 
     def _minimized(*_a) -> None:
+        _save_window_size(window, ctl)
         if getattr(ctl, "_native_chrome_on", False):
             try:
                 from pwbrowser import native_chrome as nc

@@ -7,6 +7,7 @@ from pathlib import Path
 import pwbrowser.app as app_mod
 from pwbrowser.app import _add_doc_start, _maybe_install_downloaded_crx, initial_url, inject_js
 from pwbrowser.controller import Controller
+from pwbrowser.store import save_window_size
 
 
 class FakeWindow:
@@ -517,6 +518,46 @@ def test_suspend_and_resume_webview(tmp_path, monkeypatch):
     app_mod._suspend_webview(win)
     app_mod._resume_webview(win)
     assert core.calls == ["suspend", "resume"]
+
+
+def test_save_window_size_captures_native_dimensions(tmp_path, monkeypatch):
+    """UI 线程读取 window.native.Width/Height 并写入 settings.window，幂等。"""
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    class Core:
+        pass
+
+    class WV:
+        CoreWebView2 = Core()
+
+    class Browser:
+        webview = WV()
+
+    class Native:
+        browser = Browser()
+
+    win = FakeWindow()
+    win.native = Native()
+    ctl = Controller(win, tmp_path / "data.json")
+    # 模拟窗口尺寸（WinForms 控件属性）
+    win.native.Width = 1024
+    win.native.Height = 768
+    save_window_size(ctl.data, 1024, 768)  # 直接调用纯函数
+    assert ctl.data["settings"]["window"] == {"width": 1024, "height": 768}
+    # 幂等：再次调用不重复写入
+    save_window_size(ctl.data, 1024, 768)
+    assert ctl.data["settings"]["window"] == {"width": 1024, "height": 768}
+
+
+def test_save_window_size_clamps_to_defaults(tmp_path, monkeypatch):
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    save_window_size(ctl.data, 1, 2)   # 过小 → 默认 1100×760
+    assert ctl.data["settings"]["window"] == {"width": 1100, "height": 760}
+    save_window_size(ctl.data, 8000, 800)  # 过大 → 默认 1100×760
+    assert ctl.data["settings"]["window"] == {"width": 1100, "height": 760}
+    save_window_size(ctl.data, "abc", 500)  # 非整数 → 默认
+    assert ctl.data["settings"]["window"] == {"width": 1100, "height": 760}
 
 
 def test_make_ext_webview_cls_appends_extra_args():

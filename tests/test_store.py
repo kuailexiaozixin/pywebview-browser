@@ -16,6 +16,7 @@ from pwbrowser.store import (
     remove_bookmark,
     remove_history,
     reorder_bookmark,
+    save_window_size,
 )
 
 
@@ -287,6 +288,40 @@ def test_load_data_coerces_settings_window(tmp_path):
     p.write_text('{"settings": {"window": {"width": 800}}}', encoding="utf-8")
     assert load_data(p)["settings"]["window"]["width"] == 800
     assert load_data(p)["settings"]["window"]["height"] == 760  # 默认合并
+
+
+def test_save_window_size_basic(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    out = save_window_size(data, 1280, 900)
+    assert out["settings"]["window"] == {"width": 1280, "height": 900}
+    save_data(tmp_path / "data.json", out)
+    assert load_data(tmp_path / "data.json")["settings"]["window"] == {"width": 1280, "height": 900}
+
+
+def test_save_window_size_same_memory(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    assert save_window_size(data, 1200, 800) is data
+
+
+def test_save_window_size_rejects_invalid(tmp_path):
+    data = load_data(tmp_path / "data.json")
+    save_window_size(data, 1, 2)  # 过小 → 默认
+    assert data["settings"]["window"] == {"width": 1100, "height": 760}
+    save_window_size(data, "big", 800)  # 非整数 → 默认
+    assert data["settings"]["window"] == {"width": 1100, "height": 760}
+    save_window_size(data, 8000, 800)  # 过大 → 默认
+    assert data["settings"]["window"] == {"width": 1100, "height": 760}
+
+
+def test_save_window_size_non_dict_data(tmp_path):
+    assert save_window_size("not a dict", 800, 600) == "not a dict"
+    assert save_window_size(None, 800, 600) is None
+
+
+def test_save_window_size_missing_window_key(tmp_path):
+    data = {"settings": {}}
+    save_window_size(data, 1024, 768)
+    assert data["settings"]["window"] == {"width": 1024, "height": 768}
 
 
 def test_remove_bookmark_filters_malformed(tmp_path):
