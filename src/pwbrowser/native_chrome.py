@@ -232,6 +232,7 @@ def show_suggestions(window, ctl, state):
         form.Controls.Add(menu)
         menu.BringToFront()
         form.KeyDown += on_key
+        form.MouseClick += on_click_out          # 点击面板外部即关闭
         state["popup_win"] = menu
 
     ui_invoke(window, ui)
@@ -666,7 +667,8 @@ def build(window, ctl, ui_invoke):
         addr.Anchor = AnchorStyles.Left | AnchorStyles.Right
         addr.KeyDown += lambda e: go() if e.KeyCode == 13 else None  # Enter
         bar.Controls.Add(addr)
-        search_btn = _mk_button("🔍", lambda s, e: show_suggestions(window, ctl, state),
+        search_btn = _mk_button("🔍",
+                                lambda s, e: show_suggestions(window, ctl, state),
                                 (34, 26))
         bar.Controls.Add(search_btn)
         bar.Controls.Add(_mk_button("➤", go, (40, 28)))
