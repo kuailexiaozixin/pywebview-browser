@@ -47,11 +47,13 @@ a = Analysis(
     noarchive=False,
 )
 # 体积裁剪：
-# 1) 去 pythonnet XML 文档；
-# 2) 去 pwbrowser 源码数据副本（模块已编译进 PYZ，main.py 运行时 sys.path 注入仅 dev 模式生效）。
+# 1) 去 pythonnet XML 文档（datas）；
+# 2) 去 pwbrowser 源码数据副本（datas，模块已编译进 PYZ，main.py 运行时 sys.path 注入仅 dev 模式生效）。
+# 3) 去 Python 运行时 libcrypto/libssl 大 DLL（binaries；实测本应用无此运行时需求；pywebview Edge 支持通过检查目录存在而非导入使用）。
 a.datas = [d for d in a.datas
           if "Python.Runtime.xml" not in d[0]
           and not d[0].startswith(os.path.join(specpath, "src"))]
+
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
