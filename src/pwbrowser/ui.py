@@ -10,13 +10,18 @@ _CSS = """
 --chrome:#f3f3f3;--surface:#ffffff;--fg:#1b1b1b;--mut:#616161;--line:#e0e0e0;--hi:#0f6cbd;--tabhover:#e8e8e8;
 background:var(--chrome);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #pwb.dark{--chrome:#202020;--surface:#2b2b2b;--fg:#f3f3f3;--mut:#a0a0a0;--line:#3d3d3d;--hi:#4da3ff;--tabhover:#333333}
-#pwb-tabs{display:flex;align-items:center;gap:2px;padding:6px 8px 0;overflow-x:auto}
+#pwb-tabstrip{display:flex;align-items:center;gap:2px;padding:6px 4px 0 8px}
+#pwb-tabscroll{display:none;width:22px;height:28px;border:none;background:none;color:var(--mut);cursor:pointer;border-radius:6px;flex:none;font-size:15px}
+#pwb-tabscroll:hover{background:var(--tabhover);color:var(--fg)}
+#pwb-tabscroll.on{display:inline-flex;align-items:center;justify-content:center}
+#pwb-tabs{flex:1;display:flex;align-items:center;gap:2px;padding:0 4px;overflow-x:auto}
 #pwb-tab{display:inline-flex;align-items:center;gap:6px;max-width:200px;padding:6px 10px;border-radius:8px 8px 0 0;
 cursor:default;white-space:nowrap;flex:none}
 #pwb-tab:hover{background:var(--tabhover)}
 #pwb-tab.on{background:var(--surface);box-shadow:0 -1px 2px rgba(0,0,0,.07);color:var(--fg)}
 #pwb-tab span{overflow:hidden;text-overflow:ellipsis}
-#pwb-tab b{cursor:pointer;font-weight:400;opacity:.7;padding:0 2px;border-radius:4px}
+#pwb-tab b{cursor:pointer;font-weight:400;opacity:0;padding:0 2px;border-radius:4px;transition:opacity .1s}
+#pwb-tab:hover b,#pwb-tab.on b{opacity:.7}
 #pwb-tab b:hover{background:rgba(0,0,0,.1);opacity:1}
 #pwb-tab img{width:14px;height:14px;border-radius:2px;flex:none}
 .pwb-g{font-style:normal;font-size:10px;padding:1px 5px;border-radius:8px;color:#fff;margin-right:2px}
@@ -116,7 +121,11 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 _HTML = """
 <div id="pwb">
   <div id="pwb-loadbar"></div>
-  <div id="pwb-tabs"></div>
+  <div id="pwb-tabstrip">
+    <button id="pwb-tabscroll-l" aria-label="向左滚动标签" title="向左滚动">‹</button>
+    <div id="pwb-tabs"></div>
+    <button id="pwb-tabscroll-r" aria-label="向右滚动标签" title="向右滚动">›</button>
+  </div>
   <div id="pwb-toast"></div>
   <div id="pwb-main">
   <div id="pwb-bar">
@@ -295,6 +304,8 @@ _JS = """
     });
     const actEl=tabsEl.querySelector('.on');
     if(actEl&&actEl.scrollIntoView){ try{ actEl.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){} }
+    const sl=document.getElementById('pwb-tabscroll-l'), sr=document.getElementById('pwb-tabscroll-r');
+    if(sl&&sr){ const over=tabsEl.scrollWidth>tabsEl.clientWidth+2; sl.classList.toggle('on',over&&tabsEl.scrollLeft>2); sr.classList.toggle('on',over&&tabsEl.scrollLeft+tabsEl.clientWidth<tabsEl.scrollWidth-2); }
     const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)'; plus.setAttribute('aria-label','新建标签页');
     plus.onclick=()=>api.new_tab();
     tabsEl.appendChild(plus);
@@ -327,6 +338,9 @@ _JS = """
     syncPad();
     const lb=document.getElementById('pwb-loadbar'); if(lb) lb.classList.toggle('on', !!state.loading);
   }
+  const slBtn=document.getElementById('pwb-tabscroll-l'), srBtn=document.getElementById('pwb-tabscroll-r');
+  if(slBtn) slBtn.onclick=()=>{ tabsEl.scrollBy({left:-220,behavior:'smooth'}); };
+  if(srBtn) srBtn.onclick=()=>{ tabsEl.scrollBy({left:220,behavior:'smooth'}); };
   window.__pwb_sync=s=>{Object.assign(state,s);render();};
 
   let panelSel=-1;

@@ -88,6 +88,15 @@ def test_fullscreen_and_private_shortcuts():
     assert "k==='u'" in js and "view-source:" in js
 
 
+def test_tab_scroll_buttons_and_close_on_hover():
+    js = ui.chrome_js()
+    css = ui._CSS
+    assert "pwb-tabscroll-l" in js and "pwb-tabscroll-r" in js
+    assert "tabsEl.scrollWidth>tabsEl.clientWidth" in js
+    assert "scrollBy({left:-220" in js and "scrollBy({left:220" in js
+    assert "opacity:0;padding:0 2px" in css and "#pwb-tab.on b{opacity:.7" in css
+
+
 def test_middle_click_link_opens_new_tab():
     js = ui.chrome_js()
     assert "e.button===1" in js and "api.new_tab(href)" in js

@@ -137,6 +137,7 @@ def main() -> int:
         mem5 = sample_median()                           # 5 标签
         t20 = run_probe("tabs", 16)
         out["tabs_after_20"] = t20.get("tabs_after")
+        out.update({k: v for k, v in t20.items() if k.startswith("tab_scroll")})
         time.sleep(0.8)
         mem20 = sample_median()                          # 21 标签
         cmd = run_probe("command")
@@ -181,6 +182,9 @@ def main() -> int:
         check("E10-virtual-tabs-memory", out.get("tabs_after_5", 0) >= 5
               and out.get("tabs_after_20", 0) >= 21 and delta <= 60,
               f"tabs5={out.get('tabs_after_5')} tabs20={out.get('tabs_after_20')} delta={delta}MB ({mem1}->{mem20})")
+        tsb = out.get("tab_scroll_buttons") or {}
+        check("E26-tab-scroll-buttons", tsb.get("overflow") is True,
+              f"overflow={tsb.get('overflow')} l={tsb.get('l')} r={tsb.get('r')}")
         check("E20-command-bar-real-keys", out.get("command_ok"),
               f"opened={out.get('command_opened')} rows={out.get('command_rows')} "
               f"active={out.get('command_active')} err={out.get('command_err')}")

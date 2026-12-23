@@ -68,6 +68,7 @@ if (mode === 'tabs') {
   }
   await waitFor(`(function(){try{return window.pywebview.api.get_state().tabs.length>=${want};}catch(e){return false;}})()`, 12000);
   out.tabs_after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+  out.tab_scroll_buttons = await ev(`(function(){var t=document.querySelector('#pwb-tabs');if(!t)return {overflow:false};var l=document.getElementById('pwb-tabscroll-l'),r=document.getElementById('pwb-tabscroll-r');return {overflow:t.scrollWidth>t.clientWidth+2, l:!!(l&&l.classList.contains('on')), r:!!(r&&r.classList.contains('on'))};})()`, false);
   await waitFor(READY, 8000);
   console.log('EVAL ' + JSON.stringify(out));
   ws.close();
