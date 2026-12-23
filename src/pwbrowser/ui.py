@@ -561,13 +561,13 @@ _JS = """
     try{ api.set_zoom && api.set_zoom(z); }catch(e){}
   }
   let cmdQuery='';
-  function cmdMatch(t){ const q=cmdQuery.trim().toLowerCase(); return !q||q in String(t||'').toLowerCase(); }
+  function cmdMatch(t){ const q=cmdQuery.trim().toLowerCase(); return !q||String(t||'').toLowerCase().includes(q); }
   function openCommandBar(){
     const rows=[{input:'搜索：标签 · 书签 · 历史 · 操作', value:cmdQuery,
-      onInput:(q)=>{ cmdQuery=q; openCommandBar(); setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0); }}];
+      onInput:(q)=>{ cmdQuery=q; openCommandBar(); }}];
     const seen=new Set();
-    const tabRows=(state.tabs||[]).filter((t,i)=>{ if(!cmdMatch(t.title||t.url))return false; if(t.url&&seen.has(t.url))return false; if(t.url)seen.add(t.url); return true; })
-      .map((t,i)=>({label:(t.title||t.url||'未命名').slice(0,40), sub:(t.url||'').slice(0,60), value:t.url||'', act:'tab', idx:i}));
+    const tabRows=[];
+    (state.tabs||[]).forEach((t,i)=>{ if(!cmdMatch((t.title||'')+' '+(t.url||'')))return; tabRows.push({label:(t.title||t.url||'未命名').slice(0,40), sub:(t.url||'').slice(0,60), value:t.url||'', act:'tab', idx:i}); });
     if(tabRows.length) rows.push({header:'正在浏览'});
     tabRows.forEach(r=>rows.push(r));
     const bmRows=bookmarks.filter(b=>{ if(!b.url||seen.has(b.url))return false; if(!cmdMatch((b.title||'')+' '+(b.url||'')))return false; seen.add(b.url); return true; });
@@ -578,7 +578,7 @@ _JS = """
     histRows.forEach(h=>rows.push({label:h.title||h.url, sub:(h.url||'').slice(0,60), value:h.url}));
     rows.push({header:'快速操作'});
     [{label:'＋ 新建标签页', act:'cmdNew'},{label:'⟳ 刷新当前页', act:'cmdReload'},{label:'🔖 收藏当前页', act:'cmdFav'},
-     {label:'⌫ 后退', act:'cmdBack'},{label:'⌂ 主页', act:'cmdHome'},{label:'⎋ 关闭标签页', act:'cmdClose'}].forEach(a=>rows.push(a));
+     {label:'⌫ 后退', act:'cmdBack'},{label:'⌂ 主页', act:'cmdHome'},{label:'⎋ 关闭标签页', act:'cmdClose'}].filter(a=>cmdMatch(a.label)).forEach(a=>rows.push(a));
     openPanel('命令栏  Ctrl+K', rows, async r=>{
       closePanel();
       if(r.act==='cmdNew'){ api.new_tab(); return; }
@@ -590,6 +590,7 @@ _JS = """
       if(r.act==='tab'){ api.activate_tab(r.idx); return; }
       api.navigate(r.value);
     });
+    setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0);
   }
 
   function getZoom(){ try{ return parseFloat(localStorage.getItem('pwb_zoom'))||1; }catch(e){ return 1; } }
@@ -685,6 +686,7 @@ _JS = """
     if(e.key==='Escape'){ sugg.style.display='none'; }
   });
   addr.addEventListener('blur',()=>{ sugg.style.display='none'; });
+  document.addEventListener('mousedown',e=>{ if(e.target!==addr&&!sugg.contains(e.target)) sugg.style.display='none'; },true);
   addr.addEventListener('contextmenu',e=>{
     if(e.defaultPrevented) return;
     e.preventDefault();
@@ -782,6 +784,14 @@ _JS = """
     if(panel.style.display==='block'){
       const tag=((e.target&&e.target.tagName)||'').toUpperCase();
       const typing=(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT');
+      const cmd=typing&&document.getElementById('pwb-title').textContent.startsWith('命令栏');
+      if(cmd&&e.key==='ArrowDown'){e.preventDefault();movePanelSel(1);return;}
+      if(cmd&&e.key==='ArrowUp'){e.preventDefault();movePanelSel(-1);return;}
+      if(cmd&&e.key==='Enter'){
+        const rows=[...panelItems.querySelectorAll('.pwb-row')];
+        if(panelSel>=0&&rows[panelSel]){e.preventDefault();rows[panelSel].click();return;}
+        if(rows[0]){e.preventDefault();rows[0].click();return;}
+      }
       if(!typing&&e.key==='ArrowDown'){e.preventDefault();movePanelSel(1);return;}
       if(!typing&&e.key==='ArrowUp'){e.preventDefault();movePanelSel(-1);return;}
       if(!typing&&e.key==='Enter'){

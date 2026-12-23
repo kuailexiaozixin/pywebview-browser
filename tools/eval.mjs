@@ -1,5 +1,8 @@
 // 评测探针（CDP）：引擎/域能力、注入 UI 无障碍、隐私行为、虚拟标签内存负载
 // 用法: node tools/eval.mjs <port> <pageUrl>
+import { writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
 const port = Number(process.argv[2]);
 const pageUrl = process.argv[3];
 const mode = process.argv[4] || 'audit';
@@ -66,6 +69,50 @@ if (mode === 'tabs') {
   await waitFor(`(function(){try{return window.pywebview.api.get_state().tabs.length>=${want};}catch(e){return false;}})()`, 12000);
   out.tabs_after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
   await waitFor(READY, 8000);
+  console.log('EVAL ' + JSON.stringify(out));
+  ws.close();
+  process.exit(0);
+}
+
+if (mode === 'command') {
+  // 11) 命令栏真实键盘链路：Ctrl+K 打开 → 输入过滤 → ↓ 选择 → Enter 执行
+  const key = (type, keyName, code, vk, modifiers = 0) =>
+    send('Input.dispatchKeyEvent', { type, key: keyName, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
+  try {
+    await waitFor(READY, 15000);
+    const st0 = await ev(`window.pywebview.api.get_state()`, true);
+    const urls = [`${base}/index.html?cmd=a`, `${base}/index.html?cmd=a`, `${base}/index.html?cmd=b`];
+    for (let i = 0; i < urls.length; i++) {
+      await ev(`(function(){window.pywebview.api.new_tab(${JSON.stringify(urls[i])});return 1;})()`, false);
+      await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=${st0.tabs.length + i + 1}`, 10000);
+    }
+    await sleep(500);
+    await ev(`(async function(){window.__pwb_sync(await window.pywebview.api.get_state());return 1;})()`, true);
+    await key('rawKeyDown', 'k', 'KeyK', 75, 2);
+    await key('keyUp', 'k', 'KeyK', 75, 2);
+    await waitFor(`document.getElementById('pwb-panel').style.display==='block'&&document.getElementById('pwb-title').textContent.startsWith('命令栏')`, 8000);
+    out.command_opened = await ev(`(function(){var p=document.getElementById('pwb-panel');var t=document.getElementById('pwb-title');return !!(p&&p.style.display==='block'&&t&&t.textContent.indexOf('命令栏')===0);})()`, false);
+    await send('Input.insertText', { text: 'cmd=a' });
+    await sleep(500);
+    out.command_rows = await ev(`(function(){return Array.prototype.filter.call(document.querySelectorAll('#pwb-panel .pwb-row'),function(r){return r.textContent.indexOf('cmd=a')>=0;}).length;})()`, false);
+    await key('rawKeyDown', 'ArrowDown', 'ArrowDown', 40);
+    await key('keyUp', 'ArrowDown', 'ArrowDown', 40);
+    await key('rawKeyDown', 'ArrowDown', 'ArrowDown', 40);
+    await key('keyUp', 'ArrowDown', 'ArrowDown', 40);
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(fileURLToPath(new URL('../docs/images/61-command-bar.png', import.meta.url)), Buffer.from(shot.data, 'base64'));
+    await key('rawKeyDown', 'Enter', 'Enter', 13);
+    await key('keyUp', 'Enter', 'Enter', 13);
+    await sleep(600);
+    const st1 = await apiCall('window.pywebview.api.get_state()');
+    out.command_active = st1.active;
+    out.command_url = st1.url;
+    out.command_ok = out.command_opened === true && out.command_rows >= 2
+      && st1.active === st0.tabs.length + 1 && /cmd=a$/.test(st1.url || '');
+  } catch (e) {
+    out.command_ok = false;
+    out.command_err = e.message;
+  }
   console.log('EVAL ' + JSON.stringify(out));
   ws.close();
   process.exit(0);
@@ -159,7 +206,8 @@ try {
   await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="http://localhost:8765/index.html">Index Page</A></DL>')`);
   await ev(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.value='index';a.dispatchEvent(new Event('input',{bubbles:true}));return 1;})()`, false);
   await waitFor(`getComputedStyle(document.getElementById('pwb-sugg')).display==='block'`, 4000);
-  await ev(`(function(){document.getElementById('pwb-addr').blur();return 1;})()`, false);
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 640, y: 400, button: 'left', clickCount: 1 });
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 640, y: 400, button: 'left', clickCount: 1 });
   await sleep(400);
   out.sugg_hidden_on_blur = await ev(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
 } catch (e) { out.sugg_hidden_on_blur = false; out.sugg_err = e.message; }

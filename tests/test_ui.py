@@ -77,6 +77,12 @@ def test_addr_autocomplete_suggestions():
     assert "api.get_history(80)" in js
     assert "role='option'" in js or 'role="option"' in js or "setAttribute('role','option')" in js
 
+
+def test_addr_suggest_hides_on_outside_click():
+    js = ui.chrome_js()
+    assert "document.addEventListener('mousedown'" in js
+    assert "!sugg.contains(e.target)" in js
+
 def test_addr_autocomplete_dedupes_by_url():
     js = ui.chrome_js()
     assert "const seen=new Set()" in js
@@ -174,3 +180,34 @@ def test_command_bar_ranks_tabs_bookmarks_history():
 def test_command_bar_actions_section():
     js = ui.chrome_js()
     assert "快速操作" in js or "cmdActions" in js
+
+
+def test_command_bar_match_executes_in_javascript():
+    node = shutil.which("node")
+    if not node:
+        return
+    js = ui.chrome_js()
+    fn = js[js.index("function cmdMatch(t){"):js.index("\n  function openCommandBar()")]
+    script = "let cmdQuery='exa'; " + fn + " if(!cmdMatch('Example')||cmdMatch('Other'))process.exit(1);"
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_command_bar_preserves_original_tab_indices():
+    js = ui.chrome_js()
+    assert ".map((t,i)=>({" not in js[js.index("function openCommandBar()"):js.index("\n  function getZoom()")]
+    assert "idx:i" in js
+
+
+def test_command_bar_input_uses_arrow_and_enter():
+    js = ui.chrome_js()
+    assert "panel.style.display==='block'" in js
+    assert "typing&&document.getElementById('pwb-title').textContent.startsWith('命令栏')" in js
+
+
+def test_command_bar_focuses_filter_and_matches_tab_url():
+    js = ui.chrome_js()
+    assert "cmdMatch((t.title||'')+' '+(t.url||''))" in js
+    body = js[js.index("function openCommandBar()"):js.index("\n  function getZoom()")]
+    assert "f.focus()" in body
+    assert ".filter(a=>cmdMatch(a.label))" in body
