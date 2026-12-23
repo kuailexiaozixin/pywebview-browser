@@ -563,4 +563,12 @@
 - **实现**：`ui.py` CSS `.pwb-ghdr`/`.pwb-g` + `render()` 内 `seenGroups` 去重头部、`collapsed` 读 localStorage。
 - **测试**：`test_ui.py::test_tab_group_rendered_in_header`、`test_tab_group_collapse_context_menu`。
 
+## 68. Alt+1~9 直达标签页（Edge 对齐）
+
+- **行为**：`Alt+1`~`Alt+8` 切换到第 1~8 个标签页，`Alt+9` 切换到最后一个标签页（Edge 语义）；索引越界时不动作。与既有 `Ctrl+Tab`/`Ctrl+Shift+Tab` 循环切换互补。
+- **实现**：`ui.py` keydown 分支 `e.altKey&&k>='1'&&k<='9'` → `api.activate_tab(idx)`。
+- **测试**：`test_ui.py::test_alt_number_jumps_tab`、`test_ctrl_tab_cycles_tabs`。
+
+---
+
 ---

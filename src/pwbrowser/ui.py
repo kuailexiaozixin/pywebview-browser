@@ -877,6 +877,10 @@ _JS = """
     if(e.altKey&&e.key==='ArrowLeft'){api.go_back();return;}
     if(e.altKey&&e.key==='ArrowRight'){api.go_forward();return;}
     if(e.altKey&&e.key==='Home'){api.home();return;}
+    if(e.altKey&&k>='1'&&k<='9'){
+      const idx=parseInt(k,10)-1;
+      if(idx>=0 && idx<state.tabs.length){ e.preventDefault(); api.activate_tab(idx); return; }
+    }
     if(e.ctrlKey&&k==='u'){e.preventDefault();api.navigate('view-source:'+location.href);return;}
   },true);
 

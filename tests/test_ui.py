@@ -109,6 +109,16 @@ def test_tab_group_collapse_context_menu():
     assert "关闭组" in js and "取消分组" in js
 
 
+def test_alt_number_jumps_tab():
+    js = ui.chrome_js()
+    assert "e.altKey&&k>='1'&&k<='9'" in js
+
+
+def test_ctrl_tab_cycles_tabs():
+    js = ui.chrome_js()
+    assert "k==='tab'" in js and "activate_tab" in js
+
+
 def test_middle_click_link_opens_new_tab():
     js = ui.chrome_js()
     assert "e.button===1" in js and "api.new_tab(href)" in js
