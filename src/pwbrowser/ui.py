@@ -584,7 +584,8 @@ _JS = """
     histRows.forEach(h=>rows.push({label:h.title||h.url, sub:(h.url||'').slice(0,60), value:h.url}));
     rows.push({header:'快速操作'});
     [{label:'＋ 新建标签页', act:'cmdNew'},{label:'⟳ 刷新当前页', act:'cmdReload'},{label:'🔖 收藏当前页', act:'cmdFav'},
-     {label:'⌫ 后退', act:'cmdBack'},{label:'⌂ 主页', act:'cmdHome'},{label:'⎋ 关闭标签页', act:'cmdClose'}].filter(a=>cmdMatch(a.label)).forEach(a=>rows.push(a));
+     {label:'⌫ 后退', act:'cmdBack'},{label:'⌂ 主页', act:'cmdHome'},{label:'⎋ 关闭标签页', act:'cmdClose'},
+     {label:'↩ 重新打开关闭的标签页', act:'cmdReopen'}].filter(a=>cmdMatch(a.label)).forEach(a=>rows.push(a));
     openPanel('命令栏  Ctrl+K', rows, async r=>{
       closePanel();
       if(r.act==='cmdNew'){ api.new_tab(); return; }
@@ -593,6 +594,7 @@ _JS = """
       if(r.act==='cmdBack'){ api.go_back(); return; }
       if(r.act==='cmdHome'){ api.home(); return; }
       if(r.act==='cmdClose'){ api.close_tab(); return; }
+      if(r.act==='cmdReopen'){ api.reopen_tab(); return; }
       if(r.act==='tab'){ api.activate_tab(r.idx); return; }
       api.navigate(r.value);
     });

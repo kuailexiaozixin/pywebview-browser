@@ -509,7 +509,7 @@
 
 ## 61. 命令栏（Ctrl+K，Meridian 对齐）
 
-- **命令栏**（`openCommandBar`，复用既有 `openPanel` 过滤输入 + 键盘导航）：`Ctrl+K` 打开并立即聚焦过滤框；顶部实时过滤框（标签按标题 + URL、书签/历史按标题 + URL、操作按标签统一子串匹配；重复标签保留，序号取原始索引）；分区「正在浏览 / 书签 / 历史记录 / 快速操作」；←→ 过滤输入时 ↑↓ 选择、Enter 执行；标签项 `activate_tab`（不产生重复历史），书签/历史项 `navigate`，快速操作项触发 `new_tab/reload/toggle_bookmark/go_back/home/close_tab`。Esc 关闭。对标 meridian `tabsearch.html`（combobox 打分 + Open tabs/Bookmarks/History/Actions 分区）。
+- **命令栏**（`openCommandBar`，复用既有 `openPanel` 过滤输入 + 键盘导航）：`Ctrl+K` 打开并立即聚焦过滤框；顶部实时过滤框（标签按标题 + URL、书签/历史按标题 + URL、操作按标签统一子串匹配；重复标签保留，序号取原始索引）；分区「正在浏览 / 书签 / 历史记录 / 快速操作」；←→ 过滤输入时 ↑↓ 选择、Enter 执行；标签项 `activate_tab`（不产生重复历史），书签/历史项 `navigate`，快速操作项触发 `new_tab/reload/toggle_bookmark/go_back/home/close_tab/reopen_tab`。Esc 关闭。对标 meridian `tabsearch.html`（combobox 打分 + Open tabs/Bookmarks/History/Actions 分区）。
 - **实现**：`ui.py` `openCommandBar` + 快捷键分支 `ctrlKey&&k==='k'`；快捷键面板「快捷键一览」已列 `Ctrl+K`。
 - **测试**：`test_ui.py::test_command_bar_*`（字符串 + node 内联执行守护）；`tools/eval.py::E20-command-bar-real-keys` 经 CDP 真实键盘 `Ctrl+K` → `insertText` → ↓×2 → Enter，验证打开、过滤行数、选中重复标签并切换。截图 `docs/images/61-command-bar.png`。
 - **回归**：地址栏自动补全点击页面空白处即隐藏（`document mousedown`），不再依赖窗口焦点下的 `blur()`；`E19` 已改为真实鼠标点击验证。

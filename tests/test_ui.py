@@ -200,6 +200,7 @@ def test_command_bar_ranks_tabs_bookmarks_history():
 def test_command_bar_actions_section():
     js = ui.chrome_js()
     assert "快速操作" in js or "cmdActions" in js
+    assert "cmdReopen" in js and "api.reopen_tab()" in js
 
 
 def test_command_bar_match_executes_in_javascript():
