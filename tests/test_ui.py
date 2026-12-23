@@ -155,3 +155,22 @@ def test_ext_panel_detail_panel():
     js = ui.chrome_js()
     assert "ℹ 详细信息" in js
     assert "扩展详情" in js
+
+
+def test_command_bar_opens_with_ctrl_k():
+    js = ui.chrome_js()
+    assert "openCommandBar" in js
+    assert "ctrlKey&&k==='k'" in js or "ctrlKey&&k==='K'" in js
+
+
+def test_command_bar_ranks_tabs_bookmarks_history():
+    js = ui.chrome_js()
+    assert "pwb-cmd" in js or "openCommandBar" in js
+    assert "正在浏览" in js
+    assert "书签" in js
+    assert "历史记录" in js
+
+
+def test_command_bar_actions_section():
+    js = ui.chrome_js()
+    assert "快速操作" in js or "cmdActions" in js

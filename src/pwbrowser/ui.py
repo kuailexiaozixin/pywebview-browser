@@ -560,6 +560,38 @@ _JS = """
     try{ localStorage.setItem('pwb_zoom',String(z)); }catch(e){}
     try{ api.set_zoom && api.set_zoom(z); }catch(e){}
   }
+  let cmdQuery='';
+  function cmdMatch(t){ const q=cmdQuery.trim().toLowerCase(); return !q||q in String(t||'').toLowerCase(); }
+  function openCommandBar(){
+    const rows=[{input:'搜索：标签 · 书签 · 历史 · 操作', value:cmdQuery,
+      onInput:(q)=>{ cmdQuery=q; openCommandBar(); setTimeout(()=>{ const f=document.getElementById('pwb-filter'); if(f){ f.focus(); try{ f.setSelectionRange(f.value.length,f.value.length); }catch(e){} } },0); }}];
+    const seen=new Set();
+    const tabRows=(state.tabs||[]).filter((t,i)=>{ if(!cmdMatch(t.title||t.url))return false; if(t.url&&seen.has(t.url))return false; if(t.url)seen.add(t.url); return true; })
+      .map((t,i)=>({label:(t.title||t.url||'未命名').slice(0,40), sub:(t.url||'').slice(0,60), value:t.url||'', act:'tab', idx:i}));
+    if(tabRows.length) rows.push({header:'正在浏览'});
+    tabRows.forEach(r=>rows.push(r));
+    const bmRows=bookmarks.filter(b=>{ if(!b.url||seen.has(b.url))return false; if(!cmdMatch((b.title||'')+' '+(b.url||'')))return false; seen.add(b.url); return true; });
+    if(bmRows.length) rows.push({header:'书签'});
+    bmRows.forEach(b=>rows.push({label:b.title||b.url, sub:(b.url||'').slice(0,60), value:b.url}));
+    const histRows=hist.filter(h=>{ if(!h.url||seen.has(h.url))return false; if(!cmdMatch((h.title||'')+' '+(h.url||'')))return false; seen.add(h.url); return true; }).slice(0,20);
+    if(histRows.length) rows.push({header:'历史记录'});
+    histRows.forEach(h=>rows.push({label:h.title||h.url, sub:(h.url||'').slice(0,60), value:h.url}));
+    rows.push({header:'快速操作'});
+    [{label:'＋ 新建标签页', act:'cmdNew'},{label:'⟳ 刷新当前页', act:'cmdReload'},{label:'🔖 收藏当前页', act:'cmdFav'},
+     {label:'⌫ 后退', act:'cmdBack'},{label:'⌂ 主页', act:'cmdHome'},{label:'⎋ 关闭标签页', act:'cmdClose'}].forEach(a=>rows.push(a));
+    openPanel('命令栏  Ctrl+K', rows, async r=>{
+      closePanel();
+      if(r.act==='cmdNew'){ api.new_tab(); return; }
+      if(r.act==='cmdReload'){ api.reload(); return; }
+      if(r.act==='cmdFav'){ await api.toggle_bookmark(); await refreshBookmarks(); return; }
+      if(r.act==='cmdBack'){ api.go_back(); return; }
+      if(r.act==='cmdHome'){ api.home(); return; }
+      if(r.act==='cmdClose'){ api.close_tab(); return; }
+      if(r.act==='tab'){ api.activate_tab(r.idx); return; }
+      api.navigate(r.value);
+    });
+  }
+
   function getZoom(){ try{ return parseFloat(localStorage.getItem('pwb_zoom'))||1; }catch(e){ return 1; } }
   function toggleFav(){ try{ localStorage.setItem('pwb_favbar', favOn()?'0':'1'); }catch(e){} renderFav(); syncPad(); const ft=$('#pwb-favtoggle'); if(ft) ft.checked=favOn(); }
   function vtOn(){ try{ return localStorage.getItem('pwb_vtabs')==='1'; }catch(e){ return false; } }
@@ -606,6 +638,7 @@ _JS = """
       {label:'Ctrl+P', sub:'打印'},
       {label:'Ctrl+R', sub:'刷新'},
       {label:'Ctrl+L', sub:'聚焦地址栏'},
+      {label:'Ctrl+K', sub:'命令栏（搜索标签 / 书签 / 历史 / 操作）'},
       {label:'Ctrl+F', sub:'页内查找（Enter 下一个 / Shift+Enter 上一个）'},
       {label:'F5', sub:'刷新'},
       {label:'Ctrl+D', sub:'收藏当前页面'},
@@ -758,6 +791,7 @@ _JS = """
     }
     if(e.ctrlKey&&e.shiftKey&&k==='b'){e.preventDefault();toggleFav();return;}
     if(e.ctrlKey&&k==='l'){e.preventDefault();addr.focus();addr.select();return;}
+    if(e.ctrlKey&&k==='k'){e.preventDefault();cmdQuery='';openCommandBar();return;}
     if(e.ctrlKey&&k==='f'){e.preventDefault();openFind();return;}
     if(e.ctrlKey&&(k==='='||k==='+')){e.preventDefault();setZoom(getZoom()+0.1);return;}
     if(e.ctrlKey&&k==='-'){e.preventDefault();setZoom(getZoom()-0.1);return;}
