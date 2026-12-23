@@ -479,9 +479,8 @@ def _save_mhtml(window, ctl: Controller):
         task = holder["task"]
         if not task.Wait(15000) or task.IsFaulted:
             return None
-        import json as _json
 
-        data = _json.loads(str(task.Result)).get("data", "")
+        data = json.loads(str(task.Result)).get("data", "")
         if not data:
             return None
         out.write_text(data, encoding="utf-8")

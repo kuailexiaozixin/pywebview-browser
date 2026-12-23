@@ -329,16 +329,6 @@ class Controller:
             for e in scan_extensions(d)
         ]
 
-    def get_downloads(self) -> list:
-        out = []
-        for d in self.data.get("downloads", []):
-            if isinstance(d, dict):
-                item = dict(d)
-                item["size_text"] = _fmt_size(d.get("total") or 0)
-                item["received_text"] = _fmt_size(d.get("received") or 0)
-                out.append(item)
-        return out
-
     def reload_extensions(self) -> list:
         fn = self._native_actions.get("ext_reload")
         if callable(fn):
@@ -368,8 +358,6 @@ class Controller:
         return self.get_extensions()
 
     def remove_extension(self, name: str) -> list:
-        import re
-        import shutil
         from pwbrowser.extensions import extensions_dir
 
         if re.fullmatch(r"[A-Za-z0-9_.-]+", name or ""):

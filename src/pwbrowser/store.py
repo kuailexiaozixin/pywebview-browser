@@ -86,8 +86,9 @@ def save_window_size(data: dict, w: int, h: int) -> dict:
         return data
     s = data.setdefault("settings", {})
     ws = s.setdefault("window", {})
-    # 校验：必须为整数且在有效范围内
-    if isinstance(w, int) and isinstance(h, int) and 100 <= w <= 4000 and 100 <= h <= 4000:
+    # 校验：必须为整数且在有效范围内，且排除 bool（bool 是 int 的子类）
+    if (isinstance(w, int) and not isinstance(w, bool) and isinstance(h, int) and not isinstance(h, bool)
+            and 100 <= w <= 4000 and 100 <= h <= 4000):
         ws["width"] = w
         ws["height"] = h
     else:

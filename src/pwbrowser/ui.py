@@ -921,7 +921,3 @@ def doc_start_js(scripts: list) -> str:
     parts += [f"(function(){{{s}}})()" for s in scripts]
     return "\n".join(parts)
 
-
-def injection_js(state: dict, scripts: list) -> str:
-    """run_js 兜底注入（与 doc_start_js 同义；保留供非 WebView2 后端或测试）。"""
-    return doc_start_js(scripts)

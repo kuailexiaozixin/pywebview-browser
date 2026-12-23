@@ -22,8 +22,6 @@ DEFAULT_ENGINE = "bing"
 def engine_url(name: str, query: str) -> str:
     return ENGINES.get(name, ENGINES[DEFAULT_ENGINE]).format(q=quote_plus(query))
 
-_URL_RE = re.compile(r"^(?:[a-z][a-z0-9+.-]*:)?//|^[\w.-]+(?:[/:?@#&=.,%~+\-]|$)")
-
 
 def looks_like_url(raw: str) -> bool:
     if not raw:

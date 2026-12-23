@@ -71,9 +71,6 @@ def unpack_crx(crx_path, dest_dir) -> bool:
     return read_manifest(dest / "manifest.json") is not None
 
 
-_EXT_ID_RE = None
-
-
 def valid_store_id(ext_id: str) -> bool:
     """Chrome/Edge 商店扩展 ID：32 位小写 a-p。"""
     import re
