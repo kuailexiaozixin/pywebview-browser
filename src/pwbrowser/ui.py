@@ -747,7 +747,8 @@ _JS = """
     showCtx(e.clientX,e.clientY,items);
   });
 
-  function findNext(back){ if(!findQ.value) return; try{ api.find(findQ.value, false, !!back); }catch(e){} }
+  function findNext(back){ const q=findQ.value; if(!q) return;
+    try{ api.find(q,false,!back); }catch(e){} }
   findQ.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();findNext(e.shiftKey);} else if(e.key==='Escape'){findBar.classList.remove('on');} e.stopPropagation(); });
   function openFind(){ findBar.classList.add('on'); findQ.focus(); findQ.select(); }
 

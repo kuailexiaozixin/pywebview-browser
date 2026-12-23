@@ -347,6 +347,32 @@ def _toggle_split(window, ctl: Controller) -> bool:
     return ctl._split_view is not None
 
 
+def _find_in_page(core, window, text: str, case_sensitive: bool, forward: bool):
+    """通过 CDP FindInPage.findInPage 执行搜索（Edge WebView2 原生 CDP 能力）。"""
+    holder = {}
+
+    def ui() -> None:
+        try:
+            import json as _j
+            holder["task"] = core.CallDevToolsProtocolMethodAsync("FindInPage.findInPage",
+                    _j.dumps({"text": text, "startOffset": 0, "startMatchingEnd": forward,
+                              "matchCase": bool(case_sensitive), "searchMode": "plain",
+                              "findNext": not forward}))
+        except Exception:
+            pass
+
+    _ui_invoke(window, ui)
+    task = holder.get("task")
+    if task is not None:
+        try:
+            if not task.Wait(5000) or task.IsFaulted:
+                return False
+            return True
+        except Exception:
+            return False
+    return False
+
+
 def _native_nav(core, window, method: str):
     """在 UI 线程调用 CoreWebView2.GoBack/GoForward/Reload；可执行返回 True。"""
     holder = {}
@@ -749,6 +775,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "ext_toggle": lambda eid, enable: _ext_toggle(window, ctl, eid, enable),
                 "ext_reload": lambda: _ext_reload(window, ctl),
                 "mute": lambda i, m: _native_mute(window, ctl, i, m),
+                "find": lambda t, cs, fw: _find_in_page(core, window, t, cs, fw),
             }
             _apply_mem_level(core, True)  # 默认内存优先提示（Low），配合最小化挂起
             _install_download_hook(core, ctl, window)

@@ -461,15 +461,18 @@ class Controller:
             self.new_tab(url)
         return url
 
-    def _native(self, action: str):
+    def _native(self, action: str, *args):
         fn = self._native_actions.get(action)
-        return fn() if callable(fn) else None
+        return fn(*args) if callable(fn) else None
 
     def screenshot(self):
         return self._native("screenshot")
 
     def print_page(self):
         return self._native("print")
+
+    def find(self, text: str, case_sensitive=False, forward=True):
+        return self._native("find", text, bool(case_sensitive), bool(forward))
 
     def toggle_split(self):
         return self._native("split")
