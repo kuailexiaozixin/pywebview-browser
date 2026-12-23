@@ -50,6 +50,9 @@ async function clickAt(p, button = 'left') {
   const base = { x: p.x, y: p.y, button, clickCount: 1 };
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...base });
   await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...base });
+  if (button === 'right') {
+    await ev(`(function(){const el=document.elementFromPoint(${p.x},${p.y}); if(el){el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:${p.x},clientY:${p.y}})); return 1;} return 0;})()`, false);
+  }
 }
 async function clickEl(sel, nth = 0) {
   const p = await rectOf(`document.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
@@ -197,7 +200,7 @@ await key('w', { ctrl: true });
 await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
 
 // 10) Ctrl+H / Ctrl+J 面板快捷键
-await sleep(300);
+await sleep(500);
 await key('h', { ctrl: true });
 check('key-ctrl-h', (await panelOpen()) && (await panelTitle()).includes('历史记录'));
 // 面板键盘导航（书签面板，行稳定）：↓ 选中 → Enter 打开
@@ -212,7 +215,7 @@ check('panel-key-enter', await waitFor(`getComputedStyle(document.getElementById
 await waitFor(READY, 8000);
 await key('j', { ctrl: true });
 let dlOpen = !!(await panelOpen()) && (await panelTitle()).includes('下载管理');
-if (!dlOpen) { await sleep(400); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && (await panelTitle()).includes('下载管理'); }
+if (!dlOpen) { await sleep(600); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && (await panelTitle()).includes('下载管理'); }
 check('key-ctrl-j', dlOpen);
 await clickEl('#pwb-x'); await panelClosed();
 

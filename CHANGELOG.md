@@ -11,33 +11,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tab drag-and-drop reorder (`TabManager.reorder`, `reorder_tab` API); real-input e2e timing hardening.
 - Panel keyboard navigation (↑/↓/Enter); low-memory mode toggle in menu (persisted, restart-required).
 - Real-input e2e suite (`tools/e2e_real.py`, 53 checks): real CDP mouse/keyboard/right-click covering every button.
-- Memory optimizations: default Low memory target, suspend on minimize (`TrySuspendAsync`),
-  `PWB_MEM_LOW=1` low-memory mode (`--disable-gpu` + V8 heap cap), `PWB_BROWSER_ARGS` passthrough,
-  download-op release, tab history stack cap (200); perf harness reports process-tree memory.
+- Memory optimizations: default Low memory target, suspend on minimize (`TrySuspendAsync`), `PWB_MEM_LOW=1` low-memory mode (`--disable-gpu` + V8 heap cap), `PWB_BROWSER_ARGS` passthrough, download-op release, tab history stack cap (200); perf harness reports process-tree memory.
 - History search hit highlighting (`<mark>`, escaped); page-info panel in context menu.
 - Extension hot-reload (re-register enabled extensions without restart); bookmarks panel search filter.
 - Favorites-bar drag-and-drop reorder; history panel grouped by day (Today/Yesterday/date).
 - Copy link as Markdown in page context menu; compact `data.json` storage; persist only once per navigation.
-- Tab context menu: copy tab URL, close other tabs; vertical new-tab label; split view disposes
-  second WebView2 on close.
-- Edge standard shortcuts (Ctrl+P/H/J/Shift+O/R/Tab), active-tab scroll-into-view,
-  NTP recent-history dedupe; e2e CDP send timeout.
+- Tab context menu: copy tab URL, close other tabs; vertical new-tab label; split view disposes second WebView2 on close.
+- Edge standard shortcuts (Ctrl+P/H/J/Shift+O/R/Tab), active-tab scroll-into-view, NTP recent-history dedupe; e2e CDP send timeout.
 - Performance harness (`tools/perf.py`, CDP timings) and `docs/performance.md`.
-- History panel search filter + single-entry delete; local new-tab "recent" section;
-  accessible action buttons (`title`/`aria-label`).
+- History panel search filter + single-entry delete; local new-tab "recent" section; accessible action buttons (`title`/`aria-label`).
 - Bookmark import/export in Netscape Bookmark HTML (Edge/Chrome compatible).
-- Edge-style UI refresh (Fluent palette, SVG toolbar icons, pill address bar with lock/star,
-  three-dot menu, floating find bar, NTP tiles) and address-bar bookmark star.
+- Edge-style UI refresh (Fluent palette, SVG toolbar icons, pill address bar with lock/star, three-dot menu, floating find bar, NTP tiles) and address-bar bookmark star.
 - Vertical tabs mode (left sidebar, toggle in menu, persisted).
-- Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`);
-  shortcuts overview panel; clear finished downloads.
-- 自建评测套件.*19/19 PASS)。
-- 同 URL 导航先写历史再置态；NTP 书签跨端口迁移规范化（`_canon_newtab` 同时改写书签/历史/主页）。
-- 同 URL 切换优化（`Controller._show_url` 与 `CoreWebView2.Reload` 替代 `load_url`，避免桥接清空；见 `test_controller.py`）。
-- 无障碍标记（`aria-label`/`title`/`placeholder` + `focus-visible` 2px outline；见 `docs/features.md` §51）。
-- pytest 186 通过、e2e 77/77、e2e_real 53/53。
-- Autocomplete suggestions dedupe by URL (bookmark wins over history).
-- Preinstalled Playwright Extension (unpacked MV3) seeded to data/extensions at startup (dev + frozen); extension panel adds Edge Add-ons / Chrome Web Store entries; e2e 78 checks.
+- Bookmark inline edit; save page as MHTML (native CDP `Page.captureSnapshot`); shortcuts overview panel; clear finished downloads.
+- **Right-click native contextmenu** implemented via `document.addEventListener('contextmenu', ...)` to trigger the custom `#pwb-ctx` popup (previously missing → `right-click-menu` FAIL).
+- Same-URL navigation now uses native `CoreWebView2.Reload()` instead of bridge `load_url` to avoid bridge clearing state (see `test_controller.py`).
+- No partial-write directory leak when installing unpacked `.crx` folders from bad paths (validate all entries before writing).
+
+### Fixed
+- `install_extension_file_b64`: 坏路径中途出现时不得留下半写目录（先校验后写盘）[`src/pwbrowser/controller.py`]。
+- `install_extension_folder_b64`: 路径穿越 (`..`) 和非法字符 (`:`) 拒绝，避免残留中间目录[`src/pwbbrowser/controller.py`]。
+- `close_other_tabs` 保护固定标签（Edge 行为），关闭组降序关闭正确，活动标签所在组自动展开[`src/pwbbrowser/controller.py`]。
+- NTP 标题取最新非空记录而非最旧[`src/pwbbrowser/ui.py`]。
+- Tab Group 折叠状态本地Storage 持久化[`src/pwbbrowser/ui.py`]。
+
+### Performance & Memory
+- Initial page load recorded once, deduplicated; same-URL navigation no longer clears bridge event[`tests/test_controller.py`]。
+- 同 URL 导航先写历史再置态；NTP 书签跨端口迁移规范化[`src/pwbbrowser/controller.py`]。
+
+### Evaluation (eval)
+- pytest 266 passed; eval 26/26 pass; e2e 53/53 pass; e2e_real 53/53 pass; docs/evaluation_report.json — 25.13 MB ≤ 40 MB, min contrast 5.41:1, engine Edg/159.0.4402.78, 35 CDP domains, full A11y, 0 failed.
 - Extension install from local .crx (CRX3 unpack, pure stdlib) and by store ID from the official Chrome/Edge CRX endpoints (SimpleBrowser parity); extension panel file-pick + ID install; 200 pytest.
 - Extension panel: folder install (webkitdirectory → {relpath: base64} → install_extension_folder_b64) + card shows description/version (Edge edge://extensions parity); get_extensions exposes description; 203 pytest.
 - Extension card adds ℹ 详细信息 (get_extension_details: name/version/description/permissions); download rows show readable sizes (size_text/received_text); 205 pytest.

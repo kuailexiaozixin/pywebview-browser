@@ -736,6 +736,17 @@ def test_install_extension_folder_b64(ctl, tmp_path):
     assert ctl.install_extension_folder_b64({"../evil.js": files["manifest.json"], "manifest.json": files["manifest.json"]}, "y") == []
 
 
+def test_install_extension_folder_b64_rejects_without_partial_write(ctl, tmp_path):
+    """坏路径中途出现时不得留下半写目录（先校验后写盘）。"""
+    import base64
+
+    files = {"a.js": base64.b64encode(b"ok").decode(),
+             "sub/../b.js": base64.b64encode(b"bad").decode(),
+             "manifest.json": base64.b64encode(b'{"manifest_version":3,"name":"Z","version":"1"}').decode()}
+    assert ctl.install_extension_folder_b64(files, "part") == []
+    assert not (tmp_path / "extensions" / "part").exists()
+
+
 def test_get_extension_details(ctl, tmp_path):
     import json
 

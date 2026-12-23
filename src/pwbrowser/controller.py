@@ -598,6 +598,10 @@ class Controller:
                     open(tmp, "wb") as f:
                 shutil.copyfileobj(r, f)
         except Exception:
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
             return []
         dest = os.path.join(str(extensions_dir(os.path.dirname(self.data_path))), ext_id[:9])
         if os.path.isdir(dest):
@@ -649,18 +653,21 @@ class Controller:
             return []
         if not re.fullmatch(r"[A-Za-z0-9_.-]+", name or ""):
             return []
-        dest = Path(extensions_dir(os.path.dirname(self.data_path))) / name
-        if dest.is_dir():
-            shutil.rmtree(dest, ignore_errors=True)
-        dest.mkdir(parents=True, exist_ok=True)
+        entries = []
         for rel, b64 in files.items():
             rel = str(rel or "").replace("\\", "/")
-            if not rel or rel.startswith("/") or ".." in rel.split("/") or ":" in rel:
+            if not rel or rel.startswith("/") or any(part.startswith("..") for part in rel.split("/")) or ":" in rel:
                 return []
             try:
                 raw = _b64.b64decode(b64 or "")
             except Exception:
                 return []
+            entries.append((rel, raw))
+        dest = Path(extensions_dir(os.path.dirname(self.data_path))) / name
+        if dest.is_dir():
+            shutil.rmtree(dest, ignore_errors=True)
+        dest.mkdir(parents=True, exist_ok=True)
+        for rel, raw in entries:
             target = dest / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             with open(target, "wb") as f:

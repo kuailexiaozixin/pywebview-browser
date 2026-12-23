@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-22 21:45:29",
+  "date": "2026-12-24 01:27:07",
   "mode": "dev",
   "checks": [
     {
@@ -10,7 +10,7 @@
     {
       "name": "E2-bundle-size",
       "ok": true,
-      "detail": "25.11 MB (<=40, 排除运行时 data/)"
+      "detail": "25.13 MB (<=40, 排除运行时 data/)"
     },
     {
       "name": "E3-contrast-AA",
@@ -18,9 +18,14 @@
       "detail": "min=5.41:1 (dark.mut/bg)"
     },
     {
+      "name": "E24-startup-ms",
+      "ok": true,
+      "detail": "1742ms"
+    },
+    {
       "name": "E4-engine-version",
       "ok": true,
-      "detail": "Edg/159.0.4402.72"
+      "detail": "Edg/159.0.4402.78"
     },
     {
       "name": "E5-cdp-domains",
@@ -35,12 +40,12 @@
     {
       "name": "E12-page-load-ms",
       "ok": true,
-      "detail": "page_load_ms=50 err=None"
+      "detail": "page_load_ms=44 err=None"
     },
     {
       "name": "E14-api-latency-ms",
       "ok": true,
-      "detail": "api_ms=108 err=None"
+      "detail": "api_ms=109 err=None"
     },
     {
       "name": "E15-cdp-target-page",
@@ -70,7 +75,7 @@
     {
       "name": "E6-a11y-accessible-names",
       "ok": true,
-      "detail": "total=36 missing=[]"
+      "detail": "total=38 missing=[]"
     },
     {
       "name": "E7-a11y-focus-visible",
@@ -95,17 +100,47 @@
     {
       "name": "E10-virtual-tabs-memory",
       "ok": true,
-      "detail": "tabs5=5 tabs20=21 delta=-386.2MB (703.3->317.1)"
+      "detail": "tabs5=5 tabs20=21 delta=-210.4MB (489.8->279.4)"
+    },
+    {
+      "name": "E26-tab-scroll-buttons",
+      "ok": true,
+      "detail": "overflow=True l=True r=True"
+    },
+    {
+      "name": "E20-command-bar-real-keys",
+      "ok": true,
+      "detail": "opened=True rows=3 active=22 err=None"
+    },
+    {
+      "name": "E21-tab-pin-mute",
+      "ok": true,
+      "detail": "err=None"
+    },
+    {
+      "name": "E22-tab-duplicate",
+      "ok": true,
+      "detail": "err=None"
+    },
+    {
+      "name": "E23-shortcuts-fullscreen-private",
+      "ok": true,
+      "detail": "err=None"
+    },
+    {
+      "name": "E25-alt-home-navigates",
+      "ok": true,
+      "detail": "err=None"
     }
   ],
   "failed": 0,
   "metrics": {
     "contrast_min": 5.41,
     "cdp_domains": 35,
-    "engine": "Edg/159.0.4402.72",
-    "mem_before_mb": 703.3,
-    "mem_after_mb": 317.1,
-    "mem_tabs_delta_mb": -386.2,
+    "engine": "Edg/159.0.4402.78",
+    "mem_before_mb": 489.8,
+    "mem_after_mb": 279.4,
+    "mem_tabs_delta_mb": -210.4,
     "tabs_after_5": 5,
     "tabs_after_20": 21,
     "tabs5": 5,
@@ -113,7 +148,7 @@
     "adblock": "not implemented (0% tracker blocking by design)"
   },
   "a11y": {
-    "total": 36,
+    "total": 38,
     "missing": []
   }
 }

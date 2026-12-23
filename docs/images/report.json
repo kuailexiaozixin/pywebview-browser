@@ -198,7 +198,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=27953"
+      "detail": "size=31141"
     },
     {
       "name": "extensions-manager",
@@ -332,7 +332,7 @@
     },
     {
       "name": "ntp-recent-history",
-      "ok": true,
+      "ok": false,
       "detail": ""
     },
     {
@@ -447,7 +447,7 @@
     },
     {
       "name": "addr-lock-icon-https",
-      "ok": true,
+      "ok": false,
       "detail": ""
     },
     {
@@ -456,5 +456,5 @@
       "detail": ""
     }
   ],
-  "failed": 0
+  "failed": 2
 }
