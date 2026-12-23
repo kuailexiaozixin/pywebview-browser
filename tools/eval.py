@@ -147,6 +147,8 @@ def main() -> int:
         out.update({k: v for k, v in dup.items() if k.startswith("duplicate_")})
         sc = run_probe("shortcuts")
         out.update({k: v for k, v in sc.items() if k.startswith("shortcuts_")})
+        hm = run_probe("home")
+        out.update({k: v for k, v in hm.items() if k.startswith("home_")})
 
         check("E4-engine-version", "Edg/" in str(out.get("engine")), out.get("engine"))
         check("E5-cdp-domains", not out.get("domains_missing"),
@@ -188,6 +190,8 @@ def main() -> int:
               f"err={out.get('duplicate_err')}")
         check("E23-shortcuts-fullscreen-private", out.get("shortcuts_ok"),
               f"err={out.get('shortcuts_err')}")
+        check("E25-alt-home-navigates", out.get("home_ok"),
+              f"err={out.get('home_err')}")
         report = {
             "date": time.strftime("%Y-%m-%d %H:%M:%S"),
             "mode": "exe" if args.exe else "dev",

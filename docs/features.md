@@ -535,5 +535,6 @@
 - **隐私窗口**：`Ctrl+Shift+N` → `controller.toggle_private` 翻转 `settings.private` 并即时刷新 UI；隐私模式跳过历史、隐藏收藏栏。
 - **清除浏览数据**：`Ctrl+Shift+Delete` → `api.clear_browsing_data()` + Toast 反馈（Edge 对齐）。
 - **标签搜索**：`Ctrl+Shift+A` 聚焦标签搜索输入框（Edge 对齐）。
+- **主页/源码**：`Alt+Home` 回主页；`Ctrl+U` 查看源代码（`view-source:` 直达，WebView2 尽力渲染）。`tools/eval.py::E25-alt-home-navigates` 经真实键盘验证 Alt+Home 回到配置主页。
 - **实现**：`ui.py` 快捷键分支；`controller.toggle_private/toggle_fullscreen`；`app._toggle_fullscreen` 注册原生动作。
 - **测试**：`test_controller.py::test_toggle_private_flips_setting` / `test_fullscreen_dispatches_native`、`test_ui.py::test_fullscreen_and_private_shortcuts`；`tools/eval.py::E23-shortcuts-fullscreen-private` 验证原生全屏 API + 键盘事件隐私窗口，截图 `docs/images/64-fullscreen-private.png`。

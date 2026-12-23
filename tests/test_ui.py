@@ -84,6 +84,8 @@ def test_fullscreen_and_private_shortcuts():
     assert "e.shiftKey&&k==='n'" in js and "api.toggle_private()" in js
     assert "e.shiftKey&&k==='delete'" in js and "api.clear_browsing_data()" in js
     assert "e.shiftKey&&k==='a'" in js and "pwb-tabsearch" in js
+    assert "e.altKey&&e.key==='Home'" in js and "api.home()" in js
+    assert "k==='u'" in js and "view-source:" in js
 
 
 def test_middle_click_link_opens_new_tab():

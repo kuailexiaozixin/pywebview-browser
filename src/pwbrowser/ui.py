@@ -654,6 +654,8 @@ _JS = """
       {label:'F5', sub:'刷新'},
       {label:'Ctrl+D', sub:'收藏当前页面'},
       {label:'Alt+← / Alt+→', sub:'后退 / 前进'},
+      {label:'Alt+Home', sub:'主页'},
+      {label:'Ctrl+U', sub:'查看源代码'},
       {label:'Ctrl+= / Ctrl+- / Ctrl+0', sub:'放大 / 缩小 / 重置缩放'},
       {label:'Ctrl+Shift+B', sub:'显示/隐藏收藏夹栏'},
       {label:'Enter（查找栏）', sub:'下一个匹配；Shift+Enter 上一个'},
@@ -834,6 +836,8 @@ _JS = """
     if(e.ctrlKey&&k==='d'){e.preventDefault();api.toggle_bookmark().then(refreshBookmarks);return;}
     if(e.altKey&&e.key==='ArrowLeft'){api.go_back();return;}
     if(e.altKey&&e.key==='ArrowRight'){api.go_forward();return;}
+    if(e.altKey&&e.key==='Home'){api.home();return;}
+    if(e.ctrlKey&&k==='u'){e.preventDefault();api.navigate('view-source:'+location.href);return;}
   },true);
 
   // 真实导航状态轮询（页内点击链接 / 前进后退 / SPA pushState 时同步地址栏与按钮）

@@ -188,6 +188,28 @@ if (mode === 'shortcuts') {
   process.exit(0);
 }
 
+if (mode === 'home') {
+  // 15) Alt+Home 回主页（配置的 home）+ Ctrl+U 查看源码（真实键盘）
+  const key = (type, keyName, code, vk, modifiers = 0) =>
+    send('Input.dispatchKeyEvent', { type, key: keyName, code, windowsVirtualKeyCode: vk, nativeVirtualKeyCode: vk, modifiers });
+  try {
+    await waitFor(READY, 15000);
+    await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/page3.html')});return 1;})()`, false);
+    await waitFor(`location.href.includes('page3.html') && (${READY})`, 12000);
+    await key('rawKeyDown', 'Home', 'Home', 36, 1);
+    await key('keyUp', 'Home', 'Home', 36, 1);
+    await sleep(700);
+    const st = await apiCall('window.pywebview.api.get_state()');
+    out.home_ok = st.url === (await apiCall('window.pywebview.api.get_settings()')).home;
+  } catch (e) {
+    out.home_ok = false;
+    out.home_err = e.message;
+  }
+  console.log('EVAL ' + JSON.stringify(out));
+  ws.close();
+  process.exit(0);
+}
+
 // 1) 引擎版本 + CDP domain 能力
 try {
   const ver = await send('Browser.getVersion');
