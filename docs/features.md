@@ -553,4 +553,14 @@
 - **实现**：`app._save_window_size`（UI 线程回调）挂在 `window.events.closing` / `window.events.minimized`；`store.save_window_size` 完成数据校验与持久化；`create_app` 已读取 `settings.window` 并传入 `webview.create_window` 的 `width/`/`height=`。
 - **测试**：`tests/test_store.py::test_save_window_size_basic / test_save_window_size_clamps_to_defaults` / `tests/test_app.py::test_save_window_size_captures_native_dimensions` / `test_save_window_size_clamps_to_defaults`，跨 Controller 重启验证（`test_controller.py` 风格）。
 
+## 67. 标签组 UI 头部（Edge UI 对齐）
+
+- **分组头部**：标签条在每组首个标签前插入 `.pwb-ghdr`（组色底、组名、`▸`/`▾` 折叠箭头），`title`/`aria-label` 标注「组名（n 个标签页，点击折叠/展开）」。
+- **折叠/展开**：点击头部切换折叠状态，持久化到 `localStorage['pwb_tgcollapsed']`（跨重启保留）；活动标签所在组自动展开，避免隐藏当前页。
+- **头部右键菜单**：关闭组（降序关闭，避免索引移位关错）、取消分组。
+- **标签右键菜单**：加入新分组（`nextGroup` 取下一组色）/ 移出分组。
+- **固定标签**：固定标签不参与分组折叠（始终显示），固定+分组不丢失渲染。
+- **实现**：`ui.py` CSS `.pwb-ghdr`/`.pwb-g` + `render()` 内 `seenGroups` 去重头部、`collapsed` 读 localStorage。
+- **测试**：`test_ui.py::test_tab_group_rendered_in_header`、`test_tab_group_collapse_context_menu`。
+
 ---
