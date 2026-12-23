@@ -165,6 +165,29 @@ if (mode === 'duplicate') {
   process.exit(0);
 }
 
+if (mode === 'shortcuts') {
+  // 14) 快捷键处理链：原生全屏 API + 直接键盘事件触发隐私窗口（CDP 合成键在无 OS 焦点时不送达页面）
+  try {
+    await waitFor(READY, 15000);
+    await apiCall('window.pywebview.api.toggle_fullscreen()');
+    await sleep(400);
+    await ev(`(function(){document.dispatchEvent(new KeyboardEvent('keydown',{key:'n',ctrlKey:true,shiftKey:true,bubbles:true}));return 1;})()`, false);
+    await sleep(500);
+    const st = await apiCall('window.pywebview.api.get_state()');
+    const privVisible = await ev(`(function(){var e=document.getElementById('pwb-priv');return !!(e&&getComputedStyle(e).display!=='none');})()`, false);
+    const shot = await send('Page.captureScreenshot', { format: 'png' });
+    writeFileSync(fileURLToPath(new URL('../docs/images/64-fullscreen-private.png', import.meta.url)), Buffer.from(shot.data, 'base64'));
+    await apiCall('window.pywebview.api.toggle_fullscreen()');
+    out.shortcuts_ok = st.private === true && privVisible === true;
+  } catch (e) {
+    out.shortcuts_ok = false;
+    out.shortcuts_err = e.message;
+  }
+  console.log('EVAL ' + JSON.stringify(out));
+  ws.close();
+  process.exit(0);
+}
+
 // 1) 引擎版本 + CDP domain 能力
 try {
   const ver = await send('Browser.getVersion');
