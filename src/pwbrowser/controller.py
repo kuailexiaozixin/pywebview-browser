@@ -125,12 +125,12 @@ class Controller:
         if not (0 <= idx < len(self.tabs.tabs)):
             return
         keep = self.tabs.tabs[idx]
-        for k, t in enumerate(self.tabs.tabs):
-            if k != idx and t.url:
+        for t in self.tabs.tabs:
+            if t is not keep and t.url and not t.pinned:
                 self._closed.append((t.url, t.title))
         del self._closed[:-20]
-        self.tabs.tabs = [keep]
-        self.tabs.index = 0
+        self.tabs.tabs = [t for t in self.tabs.tabs if (t is keep) or t.pinned or not t.url]
+        self.tabs.index = next((i for i, t in enumerate(self.tabs.tabs) if t is keep), 0)
         self._after_navigate(keep.url)
 
     def reorder_tab(self, old: int, new: int) -> dict:

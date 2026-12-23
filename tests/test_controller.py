@@ -526,6 +526,17 @@ def test_close_other_tabs(ctl):
     assert len(ctl.get_state()["tabs"]) == 2
 
 
+def test_close_other_tabs_keeps_pinned(ctl):
+    """关闭其他标签页不得关闭固定标签（Edge 行为）。"""
+    ctl.set_tab_pinned(0, True)
+    ctl.new_tab("https://b.com")
+    ctl.close_other_tabs(1)
+    st = ctl.get_state()
+    urls = [t["url"] for t in st["tabs"]]
+    assert len(urls) == 2 and "https://b.com" in urls  # 固定标签 + 保留标签
+    assert st["tabs"][0]["pinned"] is True
+
+
 def test_reorder_bookmark_persists(ctl, tmp_path):
     for u in ("https://a.com", "https://b.com"):
         ctl.navigate(u)
