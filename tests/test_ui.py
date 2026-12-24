@@ -69,12 +69,20 @@ def test_find_js_uses_window_find_and_match_count():
     js = ui.chrome_js()
     assert "window.find(q, false, !!back, true)" in js
     assert "function findCount(q)" in js
-    assert "document.getElementById('pwb-findct').textContent=n>0?String(n):''" in js
+    assert "ct.textContent=n>0?String(n):'未找到'" in js
+    assert "findBar.classList.toggle('nofound'" in js
+    assert "_findTimer" in js
     assert "ArrowLeft" in js
     assert "ArrowRight" in js
     assert "findQ.addEventListener('input'" in js
     assert 'document.getElementById(\'pwb-findprev\').addEventListener' in js
     assert 'document.getElementById(\'pwb-findnext\').addEventListener' in js
+
+
+def test_find_bar_nofound_css():
+    css = ui._CSS
+    assert "#pwb-find.nofound #pwb-findq" in css
+    assert "#c42b1c" in css
 
 
 def test_tab_middle_click_close():

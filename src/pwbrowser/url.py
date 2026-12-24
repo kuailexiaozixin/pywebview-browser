@@ -30,7 +30,7 @@ def looks_like_url(raw: str) -> bool:
         return True
     head, sep, tail = raw.partition("/")
     if sep:
-        return bool(tail.strip(":/?@#&=.,%~+-_")) or True
+        return True
     return bool(head) and ("." in head or ":" in head)
 
 

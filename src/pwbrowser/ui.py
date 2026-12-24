@@ -60,6 +60,8 @@ border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0
 #pwb-findprev,#pwb-findnext{width:24px;height:24px;border:none;background:transparent;color:var(--fg);border-radius:4px;cursor:pointer;font-size:13px;line-height:1;flex-shrink:0}
 #pwb-findprev:hover,#pwb-findnext:hover{background:var(--tabhover)}
 #pwb-findct{font-size:11px;color:var(--mut);min-width:32px;text-align:center;user-select:none}
+#pwb-find.nofound #pwb-findq{border-color:#c42b1c}
+#pwb-find.nofound #pwb-findct{color:#c42b1c;font-weight:600}
 #pwb-menu{position:absolute;top:100%;right:8px;margin-top:4px;width:296px;background:var(--surface);border:1px solid var(--line);
 border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;display:none;max-height:78vh;overflow:auto;z-index:8}
 #pwb-menu.on{display:block}
@@ -768,15 +770,22 @@ _JS = """
     while((i=lo.indexOf(lq,i))!==-1){ n++; i+=lq.length; }
     return n;
   }catch(e){ return 0; } }
+  let _findTimer=null;
   function findNext(back){
-    const q=findQ.value; if(!q) return;
+    const q=findQ.value; if(!q){ findBar.classList.remove('nofound'); document.getElementById('pwb-findct').textContent=''; return; }
     findMatch(q, !!back);
-    const n=findCount(q);
-    document.getElementById('pwb-findct').textContent=n>0?String(n):'';
+    const ct=document.getElementById('pwb-findct');
+    ct.textContent='…';
+    if(_findTimer) clearTimeout(_findTimer);
+    _findTimer=setTimeout(()=>{
+      const n=findCount(q);
+      ct.textContent=n>0?String(n):'未找到';
+      findBar.classList.toggle('nofound',n===0);
+    },250);
   }
   findQ.addEventListener('keydown',e=>{
     if(e.key==='Enter'){ e.preventDefault(); findNext(e.shiftKey); }
-    else if(e.key==='Escape'){ findBar.classList.remove('on'); }
+    else if(e.key==='Escape'){ findBar.classList.remove('on'); findBar.classList.remove('nofound'); findQ.value=''; document.getElementById('pwb-findct').textContent=''; }
     else if(e.key==='ArrowLeft'){ e.preventDefault(); findNext(true); }
     else if(e.key==='ArrowRight'){ e.preventDefault(); findNext(false); }
     e.stopPropagation();

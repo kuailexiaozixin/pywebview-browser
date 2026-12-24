@@ -88,7 +88,7 @@ HTML = """<!doctype html>
         if(n>=8) return; n++;
         var el = document.createElement('a'); el.href = '#';
         var t = document.createElement('span'); t.textContent = titles[u] || u; t.style.cssText='overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px'; el.appendChild(t);
-        if(h.ts){ var tm = document.createElement('small'); var d=new Date(h.ts*1000), n=new Date(); var same=d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate(); tm.textContent = same ? (String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')) : ((d.getMonth()+1)+'-'+d.getDate()); el.appendChild(tm); }
+        if(last[u]){ var tm = document.createElement('small'); var d=new Date(last[u]*1000), n=new Date(); var same=d.getFullYear()===n.getFullYear()&&d.getMonth()===n.getMonth()&&d.getDate()===n.getDate(); tm.textContent = same ? (String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')) : ((d.getMonth()+1)+'-'+d.getDate()); el.appendChild(tm); }
         el.title = u;
         el.onclick = function(ev){ ev.preventDefault(); a.navigate(u); };
         rec.appendChild(el);

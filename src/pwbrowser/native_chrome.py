@@ -360,7 +360,6 @@ def _copy_to_clipboard(text):
     try:
         ctypes.windll.user32.OpenClipboard(None)
         ctypes.windll.user32.EmptyClipboard()
-        data = text.encode("utf-16-le") + b""
         buf = ctypes.create_unicode_buffer(text)
         h = ctypes.windll.user32.GlobalAlloc(0x0002, ctypes.sizeof(buf))
         if not h:
