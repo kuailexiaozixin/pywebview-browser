@@ -170,3 +170,12 @@ python tools/eval.py [--exe]   # 开发模式或冻结 EXE；产出 docs/evaluat
   1. `tabs.close()` 关闭后台标签会误切活动标签（Edge 从不这么做）—— 改为保持活动标签不变。
   2. 前端关闭标签后从不刷新 UI，之前靠 BUG1 误切换导致的整页重构掩盖。
 - **验证**：pytest 305 全绿、e2e 99/99、e2e_real 71/71（含新增 rename 5 项）。
+
+## 第六轮：关闭/新建标签即时重渲染修复复测（EXE）
+
+- **定位**：第五轮修复（new_tab/close_tab 返回 state → 前端立即 render）在 EXE 同样生效：`new_tab_ms 30ms`（修复前 ~630ms）。
+- **实测（冻结 EXE）**：`cdp 1625 / ready 1734 / page_load 165 / back 126 / new_tab 30 / menu 1 / panel 15 / api 2 ms`；
+  `mem 543.9MB（最小化 477.5MB）`，与历史基线持平。
+- **包体积**：25.1MB（onedir，≤40MB 约束达成）。
+- **本轮顺手修复**：轮询条件补充标签数/活动索引检测（关标签后 URL 不变也重渲染）；右键标签先收悬停卡片（避免与右键菜单重叠遮挡）；新增「关闭右侧标签页」（Edge/Chrome 对标）。
+- **验证**：pytest 全绿、e2e 99/99、e2e_real 72/72（6 连续轮全过）、eval 26/26。
