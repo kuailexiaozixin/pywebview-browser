@@ -37,12 +37,14 @@ async function apiCall(callExpr, timeout = 5000) {
     try{Promise.resolve(${callExpr}).then(v=>{window.__ev_val=v}).catch(e=>{window.__ev_err=String(e)});}
     catch(e){window.__ev_err=String(e)}return 1;})()`, false);
   const t0 = Date.now();
+  let wait = 5;  // 首查立即，未中再指数退避（原 sleep(100) 把 ~2ms 的往返虚增到 ~110ms）
   while (Date.now() - t0 < timeout) {
     const raw = await ev(`(function(){return JSON.stringify({v:window.__ev_val===undefined?null:window.__ev_val,e:window.__ev_err})})()`, false);
     const o = JSON.parse(raw);
     if (o.e) throw new Error(o.e);
     if (o.v !== null) return o.v;
-    await sleep(100);
+    await sleep(wait);
+    wait = Math.min(wait * 2, 100);
   }
   throw new Error('apiCall timeout');
 }
