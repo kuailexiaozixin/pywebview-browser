@@ -835,3 +835,29 @@ def test_set_tracking_prevention_validates_level(ctl):
     assert ctl.data["settings"]["tracking_prevention"] == "strict"
     assert ctl.set_profile_flag("tracking_prevention", "bogus") is False
     assert ctl.set_profile_flag("tracking_prevention", True) is False
+
+
+def test_rename_tab_sets_custom_title(ctl):
+    """重命名标签（dsurf ZenTabRenamer 对标）：页面标题同步不覆盖自定义名；空串恢复。"""
+    ctl.new_tab("https://a.example")
+    st = ctl.rename_tab(1, "My Tab")
+    assert st["tabs"][1]["title"] == "My Tab"
+    # 页面 set_title 不得覆盖自定义名（真实页标题只落在内部 title）
+    ctl.set_title("Page Title")
+    assert ctl.get_state()["tabs"][1]["title"] == "My Tab"
+    # 空串清除自定义名 → 回退到页面真实标题
+    st = ctl.rename_tab(1, "")
+    assert st["tabs"][1]["title"] == "Page Title"
+
+
+def test_rename_tab_persists_session(ctl, tmp_path):
+    ctl.new_tab("https://a.example")
+    ctl.rename_tab(1, "Kept Name")
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.get_state()["tabs"][1]["title"] == "Kept Name"
+
+
+def test_rename_tab_safe(ctl):
+    ctl.new_tab("https://a.example")
+    assert ctl.rename_tab(99, "x") is not None  # 越界索引不崩
+    assert ctl.rename_tab(-1, "x") is not None  # 越界索引不崩

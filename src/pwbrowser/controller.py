@@ -163,13 +163,13 @@ class Controller:
         nav = self.nav_state or {}
         nav_url = nav.get("url") or (t.url if t else "")
         return {
-            "tabs": [{"url": x.url, "title": x.title or x.url, "group": x.group, "color": x.color,
+            "tabs": [{"url": x.url, "title": x.custom_title or x.title or x.url, "group": x.group, "color": x.color,
                      "pinned": x.pinned, "muted": x.muted} for x in self.tabs.tabs],
             "active": self.tabs.index,
             "can_back": nav.get("can_back", self.tabs.can_back()),
             "can_forward": nav.get("can_forward", self.tabs.can_forward()),
             "url": nav_url,
-            "title": t.title if t else "",
+            "title": (t.custom_title or t.title) if t else "",
             "private": bool(self.data["settings"].get("private")),
             "split": getattr(self, "_split_view", None) is not None,
             "start": self.start_url,
@@ -431,6 +431,12 @@ class Controller:
 
     def set_group(self, i: int, name: str, color: str = "") -> dict:
         self.tabs.set_group(i, name, color)
+        self._persist()
+        return self.get_state()
+
+    def rename_tab(self, i: int, title: str) -> dict:
+        """重命名标签（dsurf ZenTabRenamer 对标）：持久化 title；空串恢复 url 代替页面标题。"""
+        self.tabs.set_title(i, title)
         self._persist()
         return self.get_state()
 

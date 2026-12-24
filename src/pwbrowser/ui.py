@@ -350,6 +350,7 @@ _JS = """
         items.push({label:t.muted?'取消静音':'静音标签', fn:async()=>{ state=await api.set_tab_muted(i,!t.muted); render(); }});
         if(t.group) items.push({label:'移出分组“'+t.group+'”', fn:async()=>{ state=await api.set_group(i,'',''); render(); }});
         else items.push({label:'加入新分组', fn:async()=>{ const g=nextGroup(); state=await api.set_group(i,g.name,g.color); render(); }});
+        items.push({label:'重命名标签', fn:async()=>{ const n=window.prompt('重命名标签', t.title||t.url); if(typeof n==='string'){ state=await api.rename_tab(i,n); render(); } }});
         showCtx(e.clientX,e.clientY,items);
       };
       el.onmouseenter=(e)=>showHover(e,t);

@@ -615,3 +615,12 @@
   - e2e 真实网络用例：uBlock Origin Lite（`ddkjiahejlhfcafbddmgiahcphecmpfh`，~9MB）下载 + 解包 + 出现在扩展列表 + 可移除。
 - **测试**：`tools/e2e_real.mjs` §16 三项断言（store-install-added/enabled/removable）；采用 fire-and-forget + apiCall 轮询模式——CRX 下载期间 `ext_reload` 会销毁页面执行上下文，直接 `await` 会报 "Execution context was destroyed"，改为非阻塞 `fire()` 安装 + 轮询 `get_extensions()` 结果（`window.__e2e_val` 中转）。
 
+
+
+## 73. 标签重命名（dsurf ZenTabRenamer / Edge 对标）
+
+- **用**：标签页右键菜单「重命名标签」→ `window.prompt` 输入新名称 → 标签即按新名称持久化。
+- **实现**：  - `tabs.py`：`Tab.custom_title`；`set_title(i,title)` 设自定义名（空串清除，回退页面真实标题/URL）；`effective_title()` 优先 custom_title。
+  - `controller.get_state()`：`tabs[i].title = custom_title or title or url`，顶层 `title` 同样优先。
+  - `controller.rename_tab(i, title)`：安全索引校验 + `_persist()` 持久化，返回 `get_state()`。
+- **测试**：`tests/test_controller.py` 3 例（自定义名不被页面标题覆盖；session 持久化；越界索引安全）、`tests/test_ui.py` 1 例（chrome_js 含重命名菜单项 + prompt 调用 + rename_tab 回传）。

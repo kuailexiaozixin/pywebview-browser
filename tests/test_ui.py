@@ -403,3 +403,11 @@ def test_profile_flag_js_wiring():
     assert "pwb-autofilltoggle" in js
     assert "pwb-trackingselect" in js
     assert "api.set_profile_flag" in js
+
+def test_tab_rename_context_menu_and_prompt():
+    """重命名标签（dsurf ZenTabRenamer / Edge 对标）：右键菜单项 + prompt 回传 + 空串取消不改名。"""
+    js = ui.chrome_js()
+    assert "'重命名标签'" in js
+    assert "window.prompt('重命名标签', t.title||t.url)" in js
+    assert "typeof n==='string'" in js
+    assert "api.rename_tab(i,n)" in js

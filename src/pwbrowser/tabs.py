@@ -18,6 +18,7 @@ class Tab:
     color: str = ""
     pinned: bool = False
     muted: bool = False
+    custom_title: str = ""  # 用户重命名（页面标题同步不覆盖；空串=未重命名）
 
 
 class TabManager:
@@ -75,6 +76,18 @@ class TabManager:
             self.tabs[i].group = name
             self.tabs[i].color = color if name else ""
 
+    def set_title(self, i: int, title: str) -> None:
+        """重命名标签：设 custom_title；空串清除（回退页面真实标题）。"""
+        if 0 <= i < len(self.tabs):
+            self.tabs[i].custom_title = str(title or "")
+
+    def effective_title(self, i: int) -> str:
+        """标签显示标题：custom_title 优先，否则页面 title/url。"""
+        if 0 <= i < len(self.tabs):
+            t = self.tabs[i]
+            return t.custom_title or t.title or t.url
+        return ""
+
     def reload(self) -> None:
         tab = self.active()
         if tab:
@@ -99,7 +112,8 @@ class TabManager:
         return {
             "tabs": [
                 {"url": t.url, "title": t.title, "back": t.back, "forward": t.forward,
-                 "group": t.group, "color": t.color, "pinned": t.pinned, "muted": t.muted}
+                 "group": t.group, "color": t.color, "pinned": t.pinned, "muted": t.muted,
+                 "custom_title": t.custom_title}
                 for t in self.tabs
             ],
             "index": self.index,
@@ -112,6 +126,7 @@ class TabManager:
             if not isinstance(t, dict) or not t.get("url"):
                 continue
             tabs.append(Tab(t["url"], t.get("title", ""), list(t.get("back", [])), list(t.get("forward", [])),
-                         t.get("group", ""), t.get("color", ""), bool(t.get("pinned", False)), bool(t.get("muted", False))))
+                         t.get("group", ""), t.get("color", ""), bool(t.get("pinned", False)), bool(t.get("muted", False)),
+                         str(t.get("custom_title", ""))))
         idx = min(max(int(s.get("index", 0)), 0), len(tabs) - 1) if tabs else 0
         return cls(tabs, idx)
