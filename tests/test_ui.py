@@ -67,7 +67,7 @@ def test_find_bar_html_has_match_counter_and_buttons():
 
 def test_find_js_uses_window_find_and_match_count():
     js = ui.chrome_js()
-    assert "window.find(q, false, !!back, true)" in js
+    assert "window.find(q, _findCS, !!back, true)" in js
     assert "function findCount(q)" in js
     assert "ct.textContent=n>0?String(n):'未找到'" in js
     assert "findBar.classList.toggle('nofound'" in js
@@ -77,6 +77,15 @@ def test_find_js_uses_window_find_and_match_count():
     assert "findQ.addEventListener('input'" in js
     assert 'document.getElementById(\'pwb-findprev\').addEventListener' in js
     assert 'document.getElementById(\'pwb-findnext\').addEventListener' in js
+
+
+def test_find_case_sensitivity_toggle():
+    js = ui.chrome_js()
+    assert "pwb-findcs" in js
+    assert "_findCS=!_findCS" in js
+    assert "findCs.classList.toggle('on',_findCS)" in js
+    html = ui._HTML
+    assert 'id="pwb-findcs"' in html
 
 
 def test_find_bar_nofound_css():

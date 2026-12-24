@@ -57,8 +57,10 @@ border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0
 #pwb-find.on{display:flex}
 #pwb-findq{width:240px;border:1px solid var(--line);border-radius:8px;padding:3px 9px;font-size:13px;background:var(--surface);color:var(--fg);outline:none}
 #pwb-findq:focus{border-color:var(--hi)}
-#pwb-findprev,#pwb-findnext{width:24px;height:24px;border:none;background:transparent;color:var(--fg);border-radius:4px;cursor:pointer;font-size:13px;line-height:1;flex-shrink:0}
-#pwb-findprev:hover,#pwb-findnext:hover{background:var(--tabhover)}
+#pwb-findprev,#pwb-findnext,#pwb-findcs{width:24px;height:24px;border:none;background:transparent;color:var(--fg);border-radius:4px;cursor:pointer;font-size:13px;line-height:1;flex-shrink:0}
+#pwb-findprev:hover,#pwb-findnext:hover,#pwb-findcs:hover{background:var(--tabhover)}
+#pwb-findcs{font-size:11px;font-weight:600}
+#pwb-findcs.on{background:var(--hi);color:#fff}
 #pwb-findct{font-size:11px;color:var(--mut);min-width:32px;text-align:center;user-select:none}
 #pwb-find.nofound #pwb-findq{border-color:#c42b1c}
 #pwb-find.nofound #pwb-findct{color:#c42b1c;font-weight:600}
@@ -153,7 +155,7 @@ _HTML = """
     <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   </div>
   <div id="pwb-fav"></div>
-  <div id="pwb-find"><button id="pwb-findprev" aria-label="上一个">↑</button><input id="pwb-findq" aria-label="页内查找" placeholder="在页面中查找"><span id="pwb-findct"></span><button id="pwb-findnext" aria-label="下一个">↓</button></div>
+  <div id="pwb-find"><button id="pwb-findprev" aria-label="上一个">↑</button><input id="pwb-findq" aria-label="页内查找" placeholder="在页面中查找"><span id="pwb-findct"></span><button id="pwb-findnext" aria-label="下一个">↓</button><button id="pwb-findcs" aria-label="区分大小写" title="区分大小写">Aa</button></div>
   <div id="pwb-menu">
     <a data-act="bm">☆ 书签</a>
     <a data-act="hist">⏱ 历史</a>
@@ -762,12 +764,17 @@ _JS = """
     showCtx(e.clientX,e.clientY,items);
   });
 
+  var _findCS=false;
   function findMatch(q,back){ if(!q) return;
-    try{ window.find(q, false, !!back, true); }catch(e){} }
+    try{ window.find(q, _findCS, !!back, true); }catch(e){} }
   function findCount(q){ if(!q) return 0; try{
     var t=document.body.innerText||document.body.textContent||'';
-    var lo=t.toLowerCase(), lq=q.toLowerCase(), n=0, i=0;
-    while((i=lo.indexOf(lq,i))!==-1){ n++; i+=lq.length; }
+    var n=0, i=0;
+    if(_findCS){ var lq=q;
+      while((i=t.indexOf(lq,i))!==-1){ n++; i+=lq.length; }
+    } else { var lo=t.toLowerCase(), lq=q.toLowerCase();
+      while((i=lo.indexOf(lq,i))!==-1){ n++; i+=lq.length; }
+    }
     return n;
   }catch(e){ return 0; } }
   let _findTimer=null;
@@ -783,6 +790,8 @@ _JS = """
       findBar.classList.toggle('nofound',n===0);
     },250);
   }
+  const findCs=document.getElementById('pwb-findcs');
+  findCs.addEventListener('click',()=>{ _findCS=!_findCS; findCs.classList.toggle('on',_findCS); findQ.dispatchEvent(new Event('input',{bubbles:true})); });
   findQ.addEventListener('keydown',e=>{
     if(e.key==='Enter'){ e.preventDefault(); findNext(e.shiftKey); }
     else if(e.key==='Escape'){ findBar.classList.remove('on'); findBar.classList.remove('nofound'); findQ.value=''; document.getElementById('pwb-findct').textContent=''; }
