@@ -490,6 +490,18 @@ class Controller:
         except Exception:
             return False
 
+    def set_profile_flag(self, key: str, enabled: bool) -> bool:
+        """设置 Profile 相关开关（持久化 settings[key]；native action 可选）。"""
+        if key in ("password_autosave", "general_autofill", "tracking_prevention"):
+            self.data["settings"][key] = bool(enabled)
+            self._persist()
+            fn = self._native_actions.get(key)
+            try:
+                return bool(fn()) if callable(fn) else True
+            except Exception:
+                return False
+        return False
+
     # --- 用户脚本（扩展能力替代）---
     def user_scripts(self) -> list:
         d = os.path.join(os.path.dirname(self.data_path), "user_scripts")

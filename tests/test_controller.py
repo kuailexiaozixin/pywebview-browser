@@ -799,3 +799,20 @@ def test_get_recent_closed(ctl):
     recent = ctl.get_recent_closed()
     # close_tab(1)=a, close_tab(0)=初始 newtab 标签；最近关闭按 LIFO
     assert recent[1][0] == "https://a.com"  # LIFO：最近关闭的在前
+
+
+def test_set_password_autosave_persists_and_invokes_native(ctl):
+    calls = []
+    ctl._native_actions = {"password_autosave": lambda: calls.append(1) or True}
+    assert ctl.set_profile_flag("password_autosave", True) is True
+    assert ctl.data["settings"]["password_autosave"] is True
+    assert ctl.set_profile_flag("password_autosave", False) is True
+    assert ctl.data["settings"]["password_autosave"] is False
+    assert calls == [1, 1]
+    ctl._native_actions = {}
+    assert ctl.set_profile_flag("general_autofill", True) is True  # 仅持久化也算成功
+    assert ctl.data["settings"]["general_autofill"] is True
+
+
+def test_set_profile_flag_rejects_unknown_key(ctl):
+    assert ctl.set_profile_flag("nonexistent_flag", True) is False
