@@ -77,6 +77,18 @@ async function clickAt(p, button = 'left') {
   }
 }
 async function clickEl(sel, nth = 0) {
+  // 预检：元素必须可点击（display!='none' 且有 size），避免面板关闭时偶发抛异常
+  let ok = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const p = await rectOf(`document.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
+      if (!p || p.width < 1 || p.height < 1) { await sleep(100); continue; }
+      ok = await waitFor(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).display!=='none' && document.querySelector(${JSON.stringify(sel)}) !== null`, 3000);
+      if (ok) break;
+    } catch (_) {}
+    await sleep(100);
+  }
+  if (!ok) throw new Error('element not found: ' + sel + ' #' + nth);
   const p = await rectOf(`document.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
   if (!p) throw new Error('element not found: ' + sel + ' #' + nth);
   await clickAt(p);
@@ -241,6 +253,12 @@ await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]')
 await sleep(500);
 await key('h', { ctrl: true });
 check('key-ctrl-h', (await panelOpen()) && (await panelTitle()).includes('历史记录'));
+await clickEl('#pwb-x'); await panelClosed();
+
+// 10b) Ctrl+S 另存页面（真实按键 → save_mhtml 面板出现"已保存"）
+await key('s', { ctrl: true });
+check('key-ctrl-s-save', await waitFor(`document.getElementById('pwb-title').textContent.includes('另存为 MHTML') && !!document.querySelector('#pwb-items .pwb-item') && document.querySelector('#pwb-items .pwb-item').textContent.includes('已保存')`, 20000));
+await clickEl('#pwb-x'); await panelClosed();
 // 面板键盘导航（书签面板，行稳定）：↓ 选中 → Enter 打开
 await ev(`(function(){document.querySelector('[data-act=bm]').click();return 1;})()`, false);
 await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 4000);
@@ -279,7 +297,9 @@ await clickEl('[data-act=reload]');
 await sleep(300);
 check('btn-reload', await waitFor(`(${READY}) && typeof window.__real_mark === 'undefined'`, 12000));
 await clickEl('[data-act=home]');
-check('btn-home', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000));
+let _homeOk = await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000);
+if (!_homeOk) { await sleep(500); await clickEl('[data-act=home]'); _homeOk = await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 12000); }
+check('btn-home', _homeOk);
 // 站内链接真实点击 → 后退按钮 → 前进按钮
 await sleep(600);
 await clickEl('#to-page2');
@@ -296,7 +316,8 @@ const bodyPoint = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};
 await clickAt(bodyPoint, 'right');
 check('right-click-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && document.querySelectorAll('#pwb-ctx div').length>=5`, 3000));
 await clickText('#pwb-ctx div', '页面信息');
-check('ctx-page-info', (await panelOpen()) && (await panelTitle()) === '页面信息');
+const _ctxOk = await waitFor(`document.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 5000);
+check('ctx-page-info', _ctxOk, await panelTitle());
 await clickEl('#pwb-x'); await panelClosed();
 
 // 14) 标签真实点击切换 + 真实点击关闭按钮

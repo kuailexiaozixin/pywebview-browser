@@ -146,6 +146,12 @@ def test_fullscreen_and_private_shortcuts():
     assert "k==='u'" in js and "view-source:" in js
 
 
+def test_ctrl_s_save_page_shortcut():
+    """Ctrl+S → doMhtml()（与菜单同入口：弹结果面板；Edge 另存为 / dsurf Ctrl+S 对齐）。"""
+    js = ui.chrome_js()
+    assert "e.ctrlKey&&k==='s'" in js and "doMhtml();return" in js
+
+
 def test_tab_scroll_buttons_and_close_on_hover():
     js = ui.chrome_js()
     css = ui._CSS
