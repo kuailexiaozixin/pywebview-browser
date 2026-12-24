@@ -480,6 +480,16 @@ class Controller:
     def toggle_split(self):
         return self._native("split")
 
+    def set_adblock(self, enabled: bool) -> bool:
+        """广告/追踪拦截开关（settings.adblock 持久化 + 原生 CDP 立即生效）。"""
+        self.data["settings"]["adblock"] = bool(enabled)
+        self._persist()
+        fn = self._native_actions.get("adblock")
+        try:
+            return bool(fn()) if callable(fn) else True
+        except Exception:
+            return False
+
     # --- 用户脚本（扩展能力替代）---
     def user_scripts(self) -> list:
         d = os.path.join(os.path.dirname(self.data_path), "user_scripts")

@@ -95,6 +95,14 @@ def test_bookmark_export_result_does_not_hijack_panel():
     assert "noteOrToast('清除浏览数据'" in js
 
 
+def test_adblock_toggle_in_menu():
+    js = ui.chrome_js()
+    html = ui._HTML
+    assert 'id="pwb-adblocktoggle"' in html
+    assert "api.set_adblock(abt.checked)" in js
+    assert "已开启广告/追踪拦截" in js
+
+
 def test_find_bar_nofound_css():
     css = ui._CSS
     assert "#pwb-find.nofound #pwb-findq" in css

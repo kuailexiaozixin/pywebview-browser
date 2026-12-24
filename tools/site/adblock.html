@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AdBlock Probe · PyWebView Browser</title>
+<body>
+  <h1>AdBlock Probe</h1>
+  <p id="r">pending</p>
+  <script>
+    // 对内置黑名单域发起探测请求：被 Network.setBlockedURLs 拦截时 fetch 会 reject
+    (function(){
+      fetch('https://www.doubleclick.net/favicon.ico', {mode:'no-cors'})
+        .then(function(){ document.getElementById('r').textContent='loaded'; })
+        .catch(function(){ document.getElementById('r').textContent='blocked'; });
+    })();
+  </script>
+</body>

@@ -178,6 +178,7 @@ _HTML = """
     <label><input type="checkbox" id="pwb-favtoggle" aria-label="显示收藏夹栏"> 显示收藏夹栏 (Ctrl+Shift+B)</label>
     <label><input type="checkbox" id="pwb-vtabstoggle" aria-label="垂直标签页"> 垂直标签页</label>
     <label><input type="checkbox" id="pwb-lowmemtoggle" aria-label="低内存模式"> 低内存模式（重启生效）</label>
+    <label><input type="checkbox" id="pwb-adblocktoggle" aria-label="广告拦截"> 广告/追踪拦截</label>
     <label>主页 <input type="text" id="pwb-home" aria-label="主页地址" style="width:70%"></label>
     <label>搜索 <select id="pwb-engine" aria-label="搜索引擎"></select></label>
   </div>
@@ -887,6 +888,7 @@ _JS = """
   const eng=$('#pwb-engine'); if(eng){eng.innerHTML=''; ['bing','google','baidu','duckduckgo','brave'].forEach(n=>{const o=document.createElement('option');o.value=o.textContent=n;if(n===s0.engine)o.selected=true;eng.appendChild(o);}); eng.onchange=()=>api.save_settings({engine:eng.value});}
   if(s0.dark)root.classList.add('dark');
   const lmt=$('#pwb-lowmemtoggle'); if(lmt){ lmt.checked=!!s0.low_mem; lmt.onchange=()=>api.save_settings({low_mem:lmt.checked}); }
+  const abt=$('#pwb-adblocktoggle'); if(abt){ abt.checked=!!s0.adblock; abt.onchange=()=>{ api.set_adblock(abt.checked).then(ok=>toast(ok?(abt.checked?'已开启广告/追踪拦截':'已关闭广告/追踪拦截'):'拦截通道不可用（已保存设置，重启生效）')); }; }
 
   document.addEventListener('keydown',e=>{
     const k=e.key.toLowerCase();

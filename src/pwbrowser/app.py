@@ -404,6 +404,37 @@ def _apply_mem_level(core, low: bool) -> None:
         pass
 
 
+def _apply_adblock(core, window, ctl: Controller) -> bool:
+    """广告/追踪拦截：CDP Network.setBlockedURLs（原生能力，零第三方依赖）。
+    settings.adblock 开启时生效；关闭或无规则时清空（空列表=解除全部拦截）。"""
+    from pwbrowser import adblock
+
+    if ctl.data["settings"].get("adblock"):
+        hosts, _ = adblock.load_hosts(Path(ctl.data_path).parent / "adblock")
+        pats = adblock.to_patterns(hosts)
+    else:
+        pats = []
+    calls = [("Network.enable", "{}")]
+    if pats:
+        calls.append(("Network.setBlockedURLs", json.dumps({"urls": pats})))
+    else:
+        calls.append(("Network.setBlockedURLs", json.dumps({"urls": []})))
+    holder = {}
+
+    def ui() -> None:
+        try:
+            holder["tasks"] = [core.CallDevToolsProtocolMethodAsync(m, p) for m, p in calls]
+            holder["ok"] = True
+        except Exception:
+            pass
+
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+    return bool(holder.get("ok"))
+
+
 def _suspend_webview(window) -> None:
     """窗口最小化：隐藏主 WebView 并挂起渲染（TrySuspend 要求 IsVisible=false）。"""
 
@@ -779,7 +810,9 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "ext_reload": lambda: _ext_reload(window, ctl),
                 "mute": lambda i, m: _native_mute(window, ctl, i, m),
                 "find": lambda t, cs, fw: _find_in_page(core, window, t, cs, fw),
+                "adblock": lambda: _apply_adblock(core, window, ctl),
             }
+            _apply_adblock(core, window, ctl)
             _apply_mem_level(core, True)  # 默认内存优先提示（Low），配合最小化挂起
             _install_download_hook(core, ctl, window)
             _install_nav_hook(core, ctl)

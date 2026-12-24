@@ -210,7 +210,16 @@ def test_find_turns_on_and_invokes_native(ctl):
     assert ctl.find("python") is False
 
 
-def test_get_downloads_returns_list(ctl):
+def test_set_adblock_persists_and_invokes_native(ctl):
+    calls = []
+    ctl._native_actions = {"adblock": lambda: calls.append(1) or True}
+    assert ctl.set_adblock(True) is True
+    assert ctl.data["settings"]["adblock"] is True
+    assert ctl.set_adblock(False) is True
+    assert ctl.data["settings"]["adblock"] is False
+    assert calls == [1, 1]
+    ctl._native_actions = {}
+    assert ctl.set_adblock(True) is True  # 仅持久化也算成功
     from pwbrowser.store import record_download
 
     record_download(ctl.data, "https://a/x.zip", "C:/dl/x.zip")

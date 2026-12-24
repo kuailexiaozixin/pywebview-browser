@@ -290,4 +290,20 @@ let _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').leng
 if (!_e) { await sleep(500); _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000); }
 check('tab-real-click-close', _e);
 
+// 15) 广告拦截（CDP Network.setBlockedURLs）：开启 → 黑名单域请求被拒；关闭恢复
+try {
+  const on = await ev(`window.pywebview.api.set_adblock(true)`, true);
+  check('adblock-enable', on === true);
+  await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/adblock.html')});return 1;})()`, false);
+  await waitFor(`location.href.includes('adblock.html')`, 10000);
+  await waitFor(`document.getElementById('r').textContent==='blocked'`, 10000);
+  check('adblock-blocks-tracker', await ev(`document.getElementById('r').textContent`, false) === 'blocked');
+  const off = await ev(`window.pywebview.api.set_adblock(false)`, true);
+  check('adblock-disable', off === true);
+  await ev(`(function(){window.pywebview.api.navigate('http://localhost:8765/index.html');return 1;})()`, false);
+  await waitFor(READY, 10000);
+} catch (e) {
+  check('adblock-e2e', false, e.message);
+}
+
 finish();
