@@ -181,9 +181,17 @@ const findCt = await ev(`document.getElementById('pwb-findct').textContent`, fal
 check('find-match-count', findCt && parseInt(findCt) > 0, 'count=' + findCt);
 const hasPrev = await ev(`!!document.getElementById('pwb-findprev')`, false);
 const hasNext = await ev(`!!document.getElementById('pwb-findnext')`, false);
+const hasCs = await ev(`!!document.getElementById('pwb-findcs')`, false);
 check('find-prev-next-buttons', hasPrev && hasNext);
+check('find-case-toggle-button', hasCs);
 await key('ArrowRight');
 await key('ArrowLeft');
+// 大小写切换按钮真实点击 → .on 类切换 → 再次点击还原
+await ev(`document.getElementById('pwb-findcs').click()`, false);
+let csOn = await waitFor(`document.getElementById('pwb-findcs').classList.contains('on')`, 2000);
+await ev(`document.getElementById('pwb-findcs').click()`, false);
+let csOff = await waitFor(`!document.getElementById('pwb-findcs').classList.contains('on')`, 2000);
+check('find-case-toggle-click', csOn && csOff);
 await key('Escape');
 check('find-esc-close', await waitFor(`!document.getElementById('pwb-find').classList.contains('on')`, 3000));
 
