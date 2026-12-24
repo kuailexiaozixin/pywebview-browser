@@ -1,5 +1,4 @@
 """端到端验证编排：起本地站点 + 隔离数据目录 + 启动应用(开 CDP) + 运行 tools/e2e.mjs。
-
 用法: python tools/e2e.py [--shots docs/images]
 产出: 各界面截图 <shots>/*.png 与 report.json
 """
@@ -21,7 +20,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "tools" / "site"
 DEMO_EXT = ROOT / "tools" / "demo_ext"
 E2E_DATA = ROOT / "_e2e_data"
-CDP_PORT = 9333
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -38,6 +36,17 @@ def start_site():
     return srv
 
 
+def free_port() -> int:
+    """向 OS 要一个空闲端口（bind 0 后立即释放；存在极小被抢用窗口，可接受）。"""
+    import socket
+
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
 def prepare_data(page_url):
     if E2E_DATA.exists():
         shutil.rmtree(E2E_DATA)
@@ -48,11 +57,11 @@ def prepare_data(page_url):
     )
 
 
-def wait_cdp(timeout=30.0) -> bool:
+def wait_cdp(port: int, timeout=30.0) -> bool:
     t0 = time.time()
     while time.time() - t0 < timeout:
         try:
-            with urllib.request.urlopen(f"http://localhost:{CDP_PORT}/json/list", timeout=1) as r:
+            with urllib.request.urlopen(f"http://localhost:{port}/json/list", timeout=1) as r:
                 if any(t.get("type") == "page" for t in json.loads(r.read())):
                     return True
         except Exception:
@@ -67,17 +76,18 @@ def main() -> int:
     args = ap.parse_args()
     srv = start_site()
     page_url = f"http://localhost:{srv.server_address[1]}/index.html"
+    cdp = free_port()
     prepare_data(page_url)
-    env = dict(os.environ, PWB_DATA_DIR=str(E2E_DATA), PWB_CDP_PORT=str(CDP_PORT),
+    env = dict(os.environ, PWB_DATA_DIR=str(E2E_DATA), PWB_CDP_PORT=str(cdp),
                PWB_E2E_URL=page_url)
     proc = subprocess.Popen([sys.executable, str(ROOT / "main.py")], cwd=str(ROOT), env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        if not wait_cdp():
+        if not wait_cdp(cdp):
             print("[e2e] CDP endpoint not ready")
             return 2
         node = shutil.which("node") or "node"
-        r = subprocess.run([node, str(ROOT / "tools" / "e2e.mjs"), str(CDP_PORT), args.shots])
+        r = subprocess.run([node, str(ROOT / "tools" / "e2e.mjs"), str(cdp), args.shots], env=env)
         return r.returncode
     finally:
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)

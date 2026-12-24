@@ -52,11 +52,11 @@ async function apiCall(callExpr, timeout = 5000) {
     while (Date.now() - t0 < timeout) {
       const raw = await evalJs(`(function(){return JSON.stringify({v:window.__e2e_val===undefined?null:window.__e2e_val,e:window.__e2e_err})})()`, false);
       const o = JSON.parse(raw);
-      if (o.e) throw new Error(o.e);
+      if (o.e) { lastErr = new Error(o.e); break; }  // 留给外层重试（桥接竞态/瞬时错误）
       if (o.v !== null) return o.v;
       await sleep(100);
     }
-    lastErr = new Error('apiCall timeout: ' + callExpr);
+    if (!lastErr) lastErr = new Error('apiCall timeout: ' + callExpr);
     await sleep(150);
   }
   throw lastErr;
@@ -80,11 +80,17 @@ const finish = () => {
 const T0 = Date.now();
 setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 180000);
 
+// 桥接就绪等待（pywebview js_api 在文档加载后才可用，CDP 就绪不等价）
+async function waitForBridge(timeout = 20000) {
+  return waitFor(`window.pywebview&&window.pywebview.api&&typeof window.pywebview.api.get_state==='function'`, timeout);
+}
+
 const READY = `(function(){var a=window.pywebview&&window.pywebview.api;
   return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function'&&document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
 
 // 1) 工具栏注入就绪
 check('toolbar-injected', await waitFor(READY, 20000));
+await waitForBridge();
 let st = await apiCall('window.pywebview.api.get_state()');
 check('state-has-tabs', st && st.tabs.length >= 1, JSON.stringify(st.tabs?.[0]?.url || ''));
 check('extension-content-script', await waitFor(`document.documentElement.getAttribute('data-pwb-ext')==='1'`, 5000));
