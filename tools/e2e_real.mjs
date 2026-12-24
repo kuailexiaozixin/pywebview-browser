@@ -11,7 +11,8 @@ if (!page) { console.log('no page'); process.exit(2); }
 const ws = new WebSocket(page.webSocketDebuggerUrl);
 await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
 let id = 0; const pend = new Map();
-ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } };
+const dialogEvents = [];
+ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } if (m.method === 'Page.javascriptDialogOpening') dialogEvents.push(m.params); };
 const send = (method, params = {}, ms = 10000) => new Promise((res, rej) => {
   const i = ++id;
   const timer = setTimeout(() => { pend.delete(i); rej(new Error('CDP timeout: ' + method)); }, ms);
@@ -98,7 +99,7 @@ async function clickText(baseSel, text) {
   if (!p) throw new Error('text not found: ' + text);
   await clickAt(p);
 }
-const VK = { Enter: 13, Escape: 27, Tab: 9, F5: 116, Backspace: 8 };
+const VK = { Enter: 13, Escape: 27, Tab: 9, F5: 116, F2: 113, Backspace: 8 };
 function vkOf(k) { if (VK[k]) return VK[k]; if (/^[a-zA-Z]$/.test(k)) return k.toUpperCase().charCodeAt(0); if (/^[0-9]$/.test(k)) return k.charCodeAt(0); return 0; }
 function codeOf(k) { if (VK[k]) return k; if (/^[a-zA-Z]$/.test(k)) return 'Key' + k.toUpperCase(); if (/^[0-9]$/.test(k)) return 'Digit' + k; if (k === '=' || k === '+') return 'Equal'; if (k === '-') return 'Minus'; return k; }
 async function key(k, opt = {}) {
@@ -110,11 +111,24 @@ async function key(k, opt = {}) {
   await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
 }
 const typeText = async text => { await send('Input.insertText', { text }); };
+// prompt 对话框（window.prompt）处理：等 Page.javascriptDialogOpening → 接受并返回值
+async function waitForDialog(timeout = 8000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < timeout) {
+    if (dialogEvents.length) return dialogEvents.shift();
+    await sleep(100);
+  }
+  throw new Error('no js dialog');
+}
+const handleDialog = async (params, value) => {
+  await send('Page.handleJavaScriptDialog', { accept: true, ...(params.type === 'prompt' ? { promptText: value || '' } : {}) });
+};
 const panelTitle = async () => String(await ev(`document.getElementById('pwb-title').textContent`, false));
 const panelOpen = async () => await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000);
 const panelClosed = async () => await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none'`, 3000);
 const menuOpen = async () => await waitFor(`document.getElementById('pwb-menu').classList.contains('on')`, 3000);
 const clickMenu = async act => { await clickEl('#pwb-menu [data-act=' + act + ']'); };
+try { await send('Page.enable'); } catch (_) {} // 收集 Page.javascriptDialogOpening 事件
 
 // ---------- 等待初始就绪 ----------
 check('ready', await waitFor(READY, 20000));
@@ -331,7 +345,39 @@ check('tab-real-click-activate', _d);
 await clickEl('#pwb-tabs [id=pwb-tab] b', nTabs - 1);
 let _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000);
 if (!_e) { await sleep(500); _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000); }
+if (!_e) console.log('DEBUG close: nTabs=' + nTabs + ' count=' + await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false) + ' ready=' + await ev(READY, false) + ' url=' + await ev(`location.href`, false) + ' onTab=' + await ev(`(document.querySelector('#pwb-tabs [id=pwb-tab].on span')||{}).textContent`, false));
 check('tab-real-click-close', _e);
+
+// 14b) 标签重命名（真实右键 → 菜单项 → prompt 对话框接受 + F2 快捷键）
+try {
+  const tabP = await rectOf(`document.querySelector('#pwb-tabs [id=pwb-tab]')`);
+  await clickAt(tabP, 'right');
+  check('rename-ctx-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && [...document.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.includes('重命名标签'))`, 3000));
+  const dlgP = clickText('#pwb-ctx div', '重命名标签'); // 不 await：prompt 阻塞调用栈
+  const dlg = await waitForDialog(6000);
+  await handleDialog(dlg, '我的工作台');
+  await dlgP;
+  let t1 = null;
+  fire(`(function(){window.pywebview.api.get_state().then(s=>{window.__e2e_rn=s});return 1;})()`);
+  const applied1 = await waitFor(`(function(){window.pywebview.api.get_state().then(s=>{window.__e2e_rn=s});return !!(window.__e2e_rn && window.__e2e_rn.tabs && window.__e2e_rn.tabs[window.__e2e_rn.active] && window.__e2e_rn.tabs[window.__e2e_rn.active].title==='我的工作台');})()`, 8000).then(async ok => { t1 = await apiCall(`window.pywebview.api.get_state()`); return ok; });
+  check('rename-ctx-applied', applied1 && t1 && t1.tabs[t1.active] && t1.tabs[t1.active].title === '我的工作台', t1 && `title=${t1.tabs[t1.active] && t1.tabs[t1.active].title}`);
+  check('rename-ctx-rendered', await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab] span') && document.querySelector('#pwb-tabs [id=pwb-tab] span').textContent.includes('我的工作台')`, 5000));
+  // F2 重命名活动标签（真实键盘事件）
+  const f2dlg = key('F2'); // 不 await
+  const dlg2 = await waitForDialog(6000);
+  check('rename-f2-opens-prompt', dlg2 && dlg2.type === 'prompt', dlg2 && dlg2.type);
+  await handleDialog(dlg2, 'F2改名');
+  await f2dlg;
+  const t2 = await apiCall(`window.pywebview.api.get_state()`);
+  check('rename-f2-applied', t2 && t2.tabs[t2.active] && t2.tabs[t2.active].title === 'F2改名', t2 && `title=${t2.tabs[t2.active] && t2.tabs[t2.active].title}`);
+  // 自定义名不被页面标题同步覆盖
+  await ev(`(function(){document.title='真实页面标题';return 1;})()`, false);
+  await sleep(2000);
+  const t3 = await apiCall(`window.pywebview.api.get_state()`);
+  check('rename-not-overridden', t3 && t3.tabs[t3.active] && t3.tabs[t3.active].title === 'F2改名', t3 && `title=${t3.tabs[t3.active] && t3.tabs[t3.active].title}`);
+} catch (e) {
+  check('rename-e2e', false, e.message);
+}
 
 // 15) 广告拦截（CDP Network.setBlockedURLs）：开启 → 黑名单域请求被拒；关闭恢复
 try {

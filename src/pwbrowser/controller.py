@@ -107,7 +107,7 @@ class Controller:
         self.tabs.add(url)
         self._show_url(url)
 
-    def close_tab(self, i: int | None = None) -> None:
+    def close_tab(self, i: int | None = None) -> dict:
         idx = self.tabs.index if i is None else i
         if 0 <= idx < len(self.tabs.tabs):
             closing = self.tabs.tabs[idx]
@@ -119,6 +119,7 @@ class Controller:
             self._show_url(self.tabs.active().url)
         else:
             self.new_tab()
+        return self.get_state()
 
     def close_other_tabs(self, i: int | None = None) -> None:
         idx = self.tabs.index if i is None else i

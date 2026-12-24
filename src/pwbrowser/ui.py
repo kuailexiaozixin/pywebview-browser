@@ -275,6 +275,12 @@ _JS = """
     ctx.style.display='block';
   }
   function hideCtx(){ ctx.style.display='none'; }
+  async function renameActiveTab(){
+    const i=state.active, t=state.tabs[i];
+    if(!t) return;
+    const n=window.prompt('重命名标签', t.title||t.url);
+    if(typeof n==='string'){ state=await api.rename_tab(i,n); render(); }
+  }
 
   function renderFav(){
     fav.innerHTML='';
@@ -338,7 +344,7 @@ _JS = """
       const sp=document.createElement('span'); sp.textContent=t.title||t.url; el.appendChild(sp);
       const x=document.createElement('b'); x.textContent='×'; x.setAttribute('aria-label','关闭标签页'); x.title='关闭标签页'; el.appendChild(x);
       sp.onclick=()=>api.activate_tab(i);
-      x.onclick=(e)=>{ e.stopPropagation(); api.close_tab(i); };
+      x.onclick=(e)=>{ e.stopPropagation(); api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); };
       el.oncontextmenu=(e)=>{
         e.preventDefault(); e.stopPropagation();
         const items=[{label:'复制标签页', fn:async()=>{ state=await api.duplicate_tab(i); render(); }},
@@ -355,7 +361,7 @@ _JS = """
       };
       el.onmouseenter=(e)=>showHover(e,t);
       el.onmouseleave=hideHover;
-      el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.close_tab(i); } };
+      el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); } };
       el.draggable=true;
       el.ondragstart=(e)=>{ try{ e.dataTransfer.setData('text/plain','tab:'+i); e.dataTransfer.effectAllowed='move'; }catch(_){} };
       el.ondragover=(e)=>{ e.preventDefault(); };
@@ -745,6 +751,7 @@ _JS = """
       {label:'Ctrl+K', sub:'命令栏（搜索标签 / 书签 / 历史 / 操作）'},
       {label:'Ctrl+F', sub:'页内查找（Enter 下一个 / Shift+Enter 上一个）'},
       {label:'F5', sub:'刷新'},
+      {label:'F2', sub:'重命名当前标签页'},
       {label:'Ctrl+D', sub:'收藏当前页面'},
       {label:'Alt+← / Alt+→', sub:'后退 / 前进'},
       {label:'Alt+Home', sub:'主页'},
@@ -969,6 +976,7 @@ _JS = """
     if(e.key==='F11'){e.preventDefault();api.toggle_fullscreen();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='n'){e.preventDefault();api.toggle_private().then(s=>{state=Object.assign(state,s);render();});return;}
     if(e.key==='F5'){e.preventDefault();api.reload();return;}
+    if(e.key==='F2'){const tg=((e.target&&e.target.tagName)||'').toUpperCase();if(tg!=='INPUT'&&tg!=='TEXTAREA'){e.preventDefault();renameActiveTab();return;}}
     if(e.ctrlKey&&e.shiftKey&&k==='t'){e.preventDefault();api.reopen_tab();return;}
     if(e.ctrlKey&&k==='t'){e.preventDefault();api.new_tab();return;}
     if(e.ctrlKey&&k==='w'){e.preventDefault();api.close_tab();return;}

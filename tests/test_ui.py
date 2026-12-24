@@ -111,7 +111,14 @@ def test_find_bar_nofound_css():
 
 def test_tab_middle_click_close():
     js = ui.chrome_js()
-    assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.close_tab(i); } };" in js
+    assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); } };" in js
+
+
+def test_tab_close_button_refreshes_state():
+    """关闭标签后端返回 state → 前端立即重渲染（修复：关后台标签 UI 不刷新，靠误切活动标签掩盖）。"""
+    js = ui.chrome_js()
+    assert "api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
+
 
 
 def test_tabstrip_dblclick_new_tab():
@@ -411,3 +418,13 @@ def test_tab_rename_context_menu_and_prompt():
     assert "window.prompt('重命名标签', t.title||t.url)" in js
     assert "typeof n==='string'" in js
     assert "api.rename_tab(i,n)" in js
+
+
+def test_tab_rename_f2_shortcut():
+    """F2 重命名当前标签页；输入框聚焦时不触发。"""
+    js = ui.chrome_js()
+    assert "renameActiveTab" in js
+    assert "if(e.key==='F2')" in js
+    assert "tg!=='INPUT'&&tg!=='TEXTAREA'" in js
+    html = ui._HTML
+    assert "F2" in js  # 快捷键一览含 F2 条目

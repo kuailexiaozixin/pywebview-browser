@@ -38,6 +38,20 @@ def test_close_last_tab_falls_back():
     assert m.active() is None
 
 
+def test_close_background_tab_keeps_active():
+    """关闭非活动标签不得切换活动标签（Edge 对齐：用户浏览的页面不应跳变）。"""
+    m = TabManager()
+    m.add("https://a.com")
+    m.add("https://b.com")
+    m.add("https://c.com")
+    m.activate(0)
+    m.close(2)
+    assert m.active().url == "https://a.com"
+    m.close(1)
+    assert m.active().url == "https://a.com"
+    assert len(m.tabs) == 1
+
+
 def test_activate_out_of_range_is_noop():
     m = TabManager()
     m.add("https://a.com")

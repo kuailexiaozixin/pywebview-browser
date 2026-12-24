@@ -49,8 +49,13 @@ class TabManager:
         i = self.index if i is None else i
         if not 0 <= i < len(self.tabs):
             return
+        active = self.tabs[self.index]
         del self.tabs[i]
-        self.index = min(i, len(self.tabs) - 1) if self.tabs else -1
+        # 保持活动标签不变（Edge 对齐）；关活动标签则提拔右侧邻页
+        if i == self.index or active not in self.tabs:
+            self.index = min(i, len(self.tabs) - 1) if self.tabs else -1
+        else:
+            self.index = self.tabs.index(active)
 
     def reorder(self, old: int, new: int) -> None:
         if not (0 <= old < len(self.tabs)) or not (0 <= new < len(self.tabs)) or old == new:

@@ -624,3 +624,9 @@
   - `controller.get_state()`：`tabs[i].title = custom_title or title or url`，顶层 `title` 同样优先。
   - `controller.rename_tab(i, title)`：安全索引校验 + `_persist()` 持久化，返回 `get_state()`。
 - **测试**：`tests/test_controller.py` 3 例（自定义名不被页面标题覆盖；session 持久化；越界索引安全）、`tests/test_ui.py` 1 例（chrome_js 含重命名菜单项 + prompt 调用 + rename_tab 回传）。
+- **F2 快捷键**：重命名当前活动标签（输入框聚焦时不触发）；快捷键一览含条目。
+- **真实输入 e2e**（`tools/e2e_real.mjs` §14b 5 项）：CDP `Page.javascriptDialogOpening` + `Page.handleJavaScriptDialog(promptText)` 真实处理 prompt 对话框；右键菜单改名 / F2 真实键盘 / 自定义名不被页面标题覆盖三链路全通。
+- **顺手修复两个真 BUG**（由 e2e 发现）：
+  1. `tabs.close()` 关闭后台标签会误切活动标签（Edge 从不这么做）—— 改为保持活动标签不变。
+  2. 前端关闭标签后从不刷新 UI，之前靠 BUG1 的误切换导致的整页重构掩盖 —— `close_tab` 改返回新 `state`，前端关闭后立即 `render()`。
+

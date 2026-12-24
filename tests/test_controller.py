@@ -63,6 +63,17 @@ def test_close_tab(ctl):
     assert len(ctl.get_state()["tabs"]) == n - 1
 
 
+def test_close_tab_returns_state(ctl):
+    """close_tab 返回最新 state：前端关后台标签后无需导航即可重渲染（修复关闭后台标签 UI 不刷新）。"""
+    n0 = len(ctl.get_state()["tabs"])
+    ctl.new_tab("https://a.com")
+    ctl.new_tab("https://b.com")
+    st = ctl.close_tab(n0)  # 关活动页左侧的背景标签（保持其余不动）
+    assert isinstance(st, dict)
+    assert len(st["tabs"]) == n0 + 1
+    assert st["tabs"][st["active"]]["url"] == ctl.tabs.active().url
+
+
 def test_set_title_persists(ctl, tmp_path):
     ctl.navigate("https://a.com")
     ctl.set_title("Page A")
