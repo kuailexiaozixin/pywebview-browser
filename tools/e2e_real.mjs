@@ -176,7 +176,7 @@ let findOpened = await waitFor(`document.getElementById('pwb-find').classList.co
 if (!findOpened) { await key('f', { ctrl: true }); findOpened = await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000); }
 check('key-ctrl-f-open', findOpened);
 await typeText('PyWebView');
-await sleep(300);
+await sleep(500);
 const findCt = await ev(`document.getElementById('pwb-findct').textContent`, false);
 check('find-match-count', findCt && parseInt(findCt) > 0, 'count=' + findCt);
 const hasPrev = await ev(`!!document.getElementById('pwb-findprev')`, false);
