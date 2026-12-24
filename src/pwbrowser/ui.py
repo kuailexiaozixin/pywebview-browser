@@ -126,13 +126,29 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 .card-status.enabled{background:var(--hi);color:#fff}
 .card-status.disabled{background:var(--mut);color:#fff}
 .pwb-ext-card small{color:var(--mut);margin:0;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pwb-sidebar{position:fixed;right:0;top:0;bottom:0;width:44px;background:var(--chrome);border-left:1px solid var(--line);
+  display:none;flex-direction:column;align-items:center;gap:4px;padding:10px 0;z-index:2147483646;overflow:hidden;box-shadow:-2px 0 8px rgba(0,0,0,.05)}
+#pwb-sidebar.on{display:flex}
+#pwb-sidebar button{width:32px;height:32px;border:0;border-radius:6px;background:transparent;color:var(--fg);cursor:pointer;
+  font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center}
+#pwb-sidebar button:hover{background:var(--tabhover)}
+#pwb-sidebar .pwb-sb-sep{width:24px;height:1px;background:var(--line);margin:4px 0}
 </style>
 """
 
 _HTML = """
 <div id="pwb">
   <div id="pwb-loadbar"></div>
-  <div id="pwb-tabstrip">
+  <div id="pwb-sidebar">
+    <button data-act="sbsearch" title="搜索 (Ctrl+K)" aria-label="侧边栏搜索"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
+    <button data-act="bm" title="书签" aria-label="侧边栏书签"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
+    <button data-act="hist" title="历史" aria-label="侧边栏历史"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></button>
+    <button data-act="dl" title="下载" aria-label="侧边栏下载"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 21h16"/></svg></button>
+    <button data-act="ext" title="扩展" aria-label="侧边栏扩展"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg></button>
+    <span class="pwb-sb-sep"></span>
+    <button data-act="sbclose" title="关闭侧边栏" aria-label="关闭侧边栏"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div id="pwb-main">
     <button id="pwb-tabscroll-l" aria-label="向左滚动标签" title="向左滚动">‹</button>
     <div id="pwb-tabs"></div>
     <button id="pwb-tabscroll-r" aria-label="向右滚动标签" title="向右滚动">›</button>
@@ -167,6 +183,7 @@ _HTML = """
     <a data-act="pdf">📄 另存为 PDF</a>
     <a data-act="mhtml">💾 另存为 MHTML</a>
     <a data-act="split">◫ 分屏</a>
+    <a data-act="sidebar">▤ 侧边栏 (Ctrl+Shift+S)</a>
     <a data-act="priv">🕶 隐私模式</a>
     <a data-act="clear">清除历史</a>
     <a data-act="cleardata">🧹 清除 Cookie 与缓存</a>
@@ -371,6 +388,7 @@ _JS = """
     renderFav();
     syncPad();
     const lb=document.getElementById('pwb-loadbar'); if(lb) lb.classList.toggle('on', !!state.loading);
+    if(sbEl) applySidebar();
   }
   const slBtn=document.getElementById('pwb-tabscroll-l'), srBtn=document.getElementById('pwb-tabscroll-r');
   if(slBtn) slBtn.onclick=()=>{ tabsEl.scrollBy({left:-220,behavior:'smooth'}); };
@@ -668,6 +686,10 @@ _JS = """
   function vtOn(){ try{ return localStorage.getItem('pwb_vtabs')==='1'; }catch(e){ return false; } }
   function applyVtabs(){ root.classList.toggle('vtabs', vtOn()); const t=$('#pwb-vtabstoggle'); if(t) t.checked=vtOn(); render(); }
   function toggleVtabs(){ try{ localStorage.setItem('pwb_vtabs', vtOn()?'0':'1'); }catch(e){} applyVtabs(); }
+  const sbEl=document.getElementById('pwb-sidebar');
+  function sbOn(){ try{ return localStorage.getItem('pwb_sidebar')==='1'; }catch(e){ return false; } }
+  function applySidebar(){ if(sbEl) sbEl.classList.toggle('on', sbOn()); syncPad(); }
+  function toggleSidebar(on){ try{ localStorage.setItem('pwb_sidebar', on===undefined?(sbOn()?'0':'1'):(on?'1':'0')); }catch(e){} applySidebar(); }
   function copy(t){
     const fb=()=>{ const ta=document.createElement('textarea'); ta.value=t; ta.style.cssText='position:fixed;left:-999px;top:0'; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} ta.remove(); };
     if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(fb); else fb();
@@ -720,9 +742,13 @@ _JS = """
       {label:'Ctrl+U', sub:'查看源代码'},
       {label:'Ctrl+= / Ctrl+- / Ctrl+0', sub:'放大 / 缩小 / 重置缩放'},
       {label:'Ctrl+Shift+B', sub:'显示/隐藏收藏夹栏'},
+      {label:'Ctrl+Shift+S', sub:'显示/隐藏侧边栏'},
       {label:'Enter（查找栏）', sub:'下一个匹配；Shift+Enter 上一个'},
     ], null);}
     if(a==='about')openPanel('关于', [{label:'PyWebView Browser v0.2.0',sub:'pywebview + Edge WebView2'}], null);
+    if(a==='sidebar'){closePanel();menu.classList.remove('on');toggleSidebar();}
+    if(a==='sbsearch'){closePanel();menu.classList.remove('on');toggleSidebar();openCommandBar();}
+    if(a==='sbclose'){toggleSidebar(false);}
   });
   root.querySelectorAll('#pwb-menu a').forEach(a=>{
     a.setAttribute('role','menuitem'); a.tabIndex=0;
@@ -911,6 +937,7 @@ _JS = """
       }
     }
     if(e.ctrlKey&&e.shiftKey&&k==='b'){e.preventDefault();toggleFav();return;}
+    if(e.ctrlKey&&e.shiftKey&&k==='s'){e.preventDefault();toggleSidebar();return;}
     if(e.ctrlKey&&k==='l'){e.preventDefault();addr.focus();addr.select();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='a'){e.preventDefault();const ts=document.getElementById('pwb-tabsearch'),tb=document.getElementById('pwb-tabsearchbtn');if(ts){ts.classList.add('on');ts.style.display='block';if(tb)tb.style.display='none';ts.focus();}return;}
     if(e.ctrlKey&&k==='k'){e.preventDefault();cmdQuery='';openCommandBar();return;}

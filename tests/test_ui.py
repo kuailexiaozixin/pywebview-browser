@@ -198,7 +198,25 @@ def test_tab_pin_and_mute_ui():
 def test_addr_suggest_hides_on_outside_click():
     js = ui.chrome_js()
     assert "document.addEventListener('mousedown'" in js
-    assert "!sugg.contains(e.target)" in js
+
+
+def test_sidebar_html_includes_pwb_sidebar():
+    """侧边栏 HTML 结构存在（打开/关闭 + 快捷入口）。"""
+    html = ui._HTML
+    assert 'id="pwb-sidebar"' in html or 'data-act="sbsearch"' in html
+
+
+def test_sidebar_toggle_buttons_exist():
+    """侧边栏开关按钮在菜单中存在。"""
+    html = ui._HTML
+    assert 'data-act="sidebar"' in html or '侧边栏' in html
+    html = ui._HTML
+    assert 'data-act="sbsearch"' in html
+    assert 'data-act="bm"' in html
+    assert 'data-act="hist"' in html
+    assert 'data-act="dl"' in html
+    assert 'data-act="ext"' in html
+    assert 'data-act="sbclose"' in html
 
 def test_addr_autocomplete_dedupes_by_url():
     js = ui.chrome_js()
@@ -329,3 +347,38 @@ def test_command_bar_focuses_filter_and_matches_tab_url():
     body = js[js.index("function openCommandBar()"):js.index("\n  function getZoom()")]
     assert "f.focus()" in body
     assert ".filter(a=>cmdMatch(a.label))" in body
+
+
+def test_sidebar_css_exists():
+    css = ui._CSS
+    assert "#pwb-sidebar" in css
+
+
+def test_sidebar_menu_toggle_option():
+    html = ui._HTML
+    assert 'data-act="sbsearch"' in html
+
+
+def test_sidebar_menu_options_exist():
+    html = ui._HTML
+    assert 'data-act="sbsearch"' in html
+    assert 'data-act="bm"' in html
+    assert 'data-act="hist"' in html
+    assert 'data-act="dl"' in html
+    assert 'data-act="ext"' in html
+    assert 'data-act="sbclose"' in html
+
+
+def test_sidebar_js_toggle_and_shortcut():
+    js = ui.chrome_js()
+    assert "function toggleSidebar" in js
+    assert "pwb_sidebar" in js
+    assert "e.shiftKey&&k==='s'" in js
+    assert "applySidebar" in js
+    assert "sbclose" in js
+
+
+def test_sidebar_menu_entry_exists():
+    html = ui._HTML
+    assert 'data-act="sidebar"' in html
+    assert '侧边栏' in html

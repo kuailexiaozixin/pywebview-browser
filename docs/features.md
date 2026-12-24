@@ -584,3 +584,13 @@
   - `app.py::_apply_adblock`：CDP `Network.enable` + `Network.setBlockedURLs`，经 `CallDevToolsProtocolMethodAsync`（WebView2 原生，零第三方依赖）；关闭时下发空列表解除全部拦截。注册为 `adblock` native action，启动时应用一次。
   - `controller.set_adblock(enabled)`：持久化 `settings.adblock` + 调 native action。
 - **测试**：`tests/test_adblock.py`（6 例：解析/子域匹配/例外/内置合并/模式生成）、`test_controller.py::test_set_adblock_persists_and_invokes_native`、真实 E2E `adblock-enable`/`adblock-blocks-tracker`/`adblock-disable`（`tools/site/adblock.html` 探针页断言黑名单域 fetch 被 CDP 拒绝）。
+
+## 70. 侧边栏（Edge 对齐）
+
+- **用**：菜单 ☰ → "▤ 侧边栏 (Ctrl+Shift+S)" 或快捷键切换；右侧 44px 竖条含 5 个图标按钮：搜索（打开命令栏）、书签、历史、下载、扩展 + 底部关闭按钮。
+- **交互**：点书签/历史/下载/扩展即打开对应面板（等价菜单入口）；点搜索打开命令栏面板；关闭按钮收起侧边栏。状态存 `localStorage.pwb_sidebar`，跨刷新保持。
+- **实现**：
+  - `ui.py::_CSS`：`#pwb-sidebar` 固定右侧 44px 竖条（`flex-direction:column`、Fluent 卡片阴影），`.on` 类控制显隐；`render()` 末尾 `applySidebar()` 同步。
+  - `ui.py::_HTML`：`<div id="pwb-sidebar">` 内 6 个 `data-act` 按钮（`sbsearch`/`bm`/`hist`/`dl`/`ext`/`sbclose`）+ 分隔线；菜单新增 `data-act="sidebar"` 开关项。
+  - JS：`sbOn()/applySidebar()/toggleSidebar()` 三函数（localStorage 持久化 + `syncPad` 布局联动）；点击分发器新增 `sidebar`/`sbsearch`/`sbclose` 三个 act；快捷键 `Ctrl+Shift+S`。
+- **测试**：`tests/test_ui.py` 7 例（HTML/CSS/JS/菜单项/快捷键断言）+ e2e `sidebar-visible`/`sidebar-buttons`/`sidebar-opens-bookmarks`/`sidebar-closes` 4 项真实点击检查 + 截图 `31-sidebar.png`。

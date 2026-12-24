@@ -120,6 +120,17 @@ await fire(`document.querySelector('[data-act=menu]').click()`);
 check('menu-opens', await waitFor(`!!document.querySelector('#pwb-menu.on')`, 3000));
 await shot('02-menu.png');
 
+// 2b) 侧边栏：菜单开关 → 显示按钮组 → 快捷入口可用 → 关闭
+await fire(`(function(){var b=document.querySelector('[data-act=sidebar]'); if(b) b.click(); return !!b;})()`);
+check('sidebar-visible', await waitFor(`!!document.getElementById('pwb-sidebar') && document.getElementById('pwb-sidebar').classList.contains('on')`, 3000));
+check('sidebar-buttons', await waitFor(`document.querySelectorAll('#pwb-sidebar button[data-act]').length>=5`, 3000));
+await shot('31-sidebar.png');
+await fire(`(function(){var b=document.querySelector('#pwb-sidebar [data-act=bm]'); if(b) b.click(); return !!b;})()`);
+check('sidebar-opens-bookmarks', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none' && document.getElementById('pwb-title').textContent.includes('书签')`, 4000));
+await fire(`document.getElementById('pwb-x').click()`);
+await fire(`(function(){var b=document.querySelector('#pwb-sidebar [data-act=sbclose]'); if(b) b.click(); return !!b;})()`);
+check('sidebar-closes', await waitFor(`!document.getElementById('pwb-sidebar').classList.contains('on')`, 3000));
+
 // 3) 书签面板
 await fire(`document.querySelector('[data-act=bm]').click()`);
 check('bookmarks-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));

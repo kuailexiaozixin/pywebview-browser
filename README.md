@@ -44,6 +44,7 @@ python main.py
 | 网页截图 | 原生 `CapturePreviewAsync` 存 `data/screenshots/*.png` | 菜单 / 右键 |
 | 打印 / 另存为 PDF / MHTML | 原生 `ShowPrintUI`、`PrintToPdfAsync` 存 `data/pdf/*.pdf`、CDP `Page.captureSnapshot` 存 `data/mhtml/*.mhtml` | 菜单 / 右键 |
 | 分屏 | 同窗体右侧停靠第二个 WebView2 显示当前页；再点关闭 | 菜单 ◫ |
+| 侧边栏 | Edge 风格右侧图标竖条（搜索/书签/历史/下载/扩展快捷入口），持久化 | `Ctrl+Shift+S` / 菜单 |
 | 隐私模式 | 不记录历史 + 徽章 + 隐藏收藏夹栏；开启/退出时原生 `ClearBrowsingDataAsync` 清 Cookie/缓存/站点存储 | 菜单 |
 | 广告/追踪拦截 | CDP `Network.setBlockedURLs` 原生拦截：内置追踪域 + `data/adblock/*.txt` EasyList 子集规则（`||domain^` / `@@||domain^` 例外） | 菜单开关 |
 | 浏览器扩展（原生） | `data/extensions/<name>/manifest.json`（MV3/MV2）→ WebView2 `AddBrowserExtensionAsync` | 菜单 🧩 |
@@ -92,7 +93,7 @@ tools/          自动化验证：e2e.py（编排）+ e2e.mjs（CDP）+ site/ + 
 ```bash
 python -m pytest        # 150 用例（含同 URL 导航重载修复、书签编辑/导入导出、MHTML、快捷键、历史搜索/单删、扩展启停、原生缩放/PDF/清数据、favicon、下载、分组、隐私、原生导航、对比度 AA）
 python tools/eval.py    # 18 项自建评测（单依赖/包体积/对比度/E 引擎/CDP 域/无障碍/隐私/清数据/虚拟标签内存）→ docs/evaluation_report.json；--exe 测冻结包
-python tools/e2e.py     # 78 项 CDP 断言型端到端检查 + 30 张界面截图 → docs/images/（不支持 --exe；--exe 仅用于 eval.py）
+python tools/e2e.py     # 95 项 CDP 断言型端到端检查 + 31 张界面截图 → docs/images/（不支持 --exe；--exe 仅用于 eval.py）
 python tools/e2e_real.py # 53 项真实输入（CDP Input 鼠标/键盘/右键）端到端 → 覆盖每个按钮与手动操作
 ```
 
