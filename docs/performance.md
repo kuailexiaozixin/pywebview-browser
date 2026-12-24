@@ -148,3 +148,10 @@ python tools/eval.py [--exe]   # 开发模式或冻结 EXE；产出 docs/evaluat
 - 说明：`tools/e2e.py` 不支持 `--exe`（仅开发模式）；`tools/eval.py --exe` 用于冻结包评测。
 
 复测（冻结 EXE，25.08 MB，Edg/159、域 35、a11y total=33 missing=[]、tabs=21 Δ=40MB，min contrast 5.41:1）。
+
+## 第四轮优化：初始导航不等扩展安装（dev 与 EXE 同受益）
+
+- **问题**：`_add_doc_start` 里初始导航排在扩展安装 `_wait_tasks`（最多 3s）之后——扩展安装与首页加载无依赖，白白串行。
+- **修复**：扩展对象收集仍在后台线程（`_collect_ext_objs`），初始导航立即执行；内容脚本注入不受影响（实测扩展注册先于页面文档）。
+- **实测（dev 模式）**：`ready 2220 → 1873ms（-16%）`、`cdp 2144 → 1641ms（-23%）`；page_load/back/new_tab/api 持平；`mem 661 → 662MB` 持平。
+- **验证**：pytest 294 全绿、e2e 99/99 全绿（含 `extension-content-script` 注入断言）。
