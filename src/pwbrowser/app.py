@@ -861,17 +861,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
                    if os.path.basename(e["dir"]) not in disabled]
             if tasks:
                 threading.Thread(target=_collect_ext_objs, args=(window, ctl, tasks, ids), daemon=True).start()
-
-                def _later() -> None:
-                    _wait_tasks(tasks)
-                    try:
-                        _ui_invoke(window, lambda: _goto_initial(core, window, ctl))
-                    except Exception:
-                        pass
-
-                threading.Thread(target=_later, daemon=True).start()
-            else:
-                _goto_initial(core, window, ctl)
+            _goto_initial(core, window, ctl)
         except Exception:
             import traceback
             traceback.print_exc()

@@ -8,7 +8,7 @@
     {
       "name": "state-has-tabs",
       "ok": true,
-      "detail": "\"http://localhost:50686/index.html\""
+      "detail": "\"http://localhost:53043/index.html\""
     },
     {
       "name": "extension-content-script",
@@ -428,7 +428,7 @@
     {
       "name": "bookmark-reorder",
       "ok": true,
-      "detail": "first=http://localhost:50686/index.html"
+      "detail": "first=http://localhost:53043/index.html"
     },
     {
       "name": "loadbar-exists",
