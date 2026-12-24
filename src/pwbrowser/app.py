@@ -404,6 +404,39 @@ def _apply_mem_level(core, low: bool) -> None:
         pass
 
 
+_TRACK_LEVELS = {"off": 0, "basic": 1, "balanced": 2, "strict": 3}
+
+
+def _apply_profile_flags(core, window, ctl: Controller) -> bool:
+    """把 settings 的 Profile 开关落到原生 CoreWebView2Profile（WebView2 原生能力）。
+
+    password_autosave / general_autofill：默认 True（与 Edge 一致）；
+    tracking_prevention：off/basic/balanced/strict，默认 balanced（Edge 默认）。
+    """
+    s = ctl.data["settings"]
+
+    def ui() -> None:
+        try:
+            p = core.Profile
+            p.IsPasswordAutosaveEnabled = bool(s.get("password_autosave", True))
+            p.IsGeneralAutofillEnabled = bool(s.get("general_autofill", True))
+            level = _TRACK_LEVELS.get(str(s.get("tracking_prevention", "balanced")).lower(), 2)
+            tp = getattr(core, "_test_tp", None)
+            if tp is None:
+                from Microsoft.Web.WebView2.Core import CoreWebView2TrackingPreventionLevel as tp
+            p.PreferredTrackingPreventionLevel = tp(level)
+            holder["ok"] = True
+        except Exception:
+            pass
+
+    holder = {}
+    try:
+        _ui_invoke(window, ui)
+    except Exception:
+        pass
+    return bool(holder.get("ok"))
+
+
 def _apply_adblock(core, window, ctl: Controller) -> bool:
     """广告/追踪拦截：CDP Network.setBlockedURLs（原生能力，零第三方依赖）。
     settings.adblock 开启时生效；关闭或无规则时清空（空列表=解除全部拦截）。"""
@@ -811,8 +844,12 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "mute": lambda i, m: _native_mute(window, ctl, i, m),
                 "find": lambda t, cs, fw: _find_in_page(core, window, t, cs, fw),
                 "adblock": lambda: _apply_adblock(core, window, ctl),
+                "password_autosave": lambda: _apply_profile_flags(core, window, ctl),
+                "general_autofill": lambda: _apply_profile_flags(core, window, ctl),
+                "tracking_prevention": lambda: _apply_profile_flags(core, window, ctl),
             }
             _apply_adblock(core, window, ctl)
+            _apply_profile_flags(core, window, ctl)
             _apply_mem_level(core, True)  # 默认内存优先提示（Low），配合最小化挂起
             _install_download_hook(core, ctl, window)
             _install_nav_hook(core, ctl)

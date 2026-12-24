@@ -30,7 +30,8 @@
 | 垂直标签 | ✅ | 菜单开关，左侧垂直标签栏（持久化） |
 | 广告/追踪拦截 | ✅ | CDP `Network.setBlockedURLs` 原生拦截：内置追踪域黑名单 + `data/adblock/*.txt` EasyList 子集规则（`||domain^`/`@@` 例外），菜单开关、即时生效、可持久化 |
 | 侧边栏 | ✅ | 右侧 44px 图标竖条（搜索/书签/历史/下载/扩展），菜单或 Ctrl+Shift+S 开关，localStorage 持久化 |
-| 账户同步 / 密码库 | ❌ | WebView2 不提供；属宿主级大功能，列入后续路线 |
+| 密码自动保存 / 自动填充 / 跟踪防护 | ✅ | 原生 `Profile.IsPasswordAutosaveEnabled` / `IsGeneralAutofillEnabled` / `PreferredTrackingPreventionLevel`（4 档），菜单设置区 |
+| 账户同步 / 密码库 UI | ❌ | WebView2 无密码库枚举 API（仅开关）；属宿主级大功能，列入后续路线 |
 | 自动更新 / 安装器 | ❌ | 当前提供 onedir 包 + NSIS 脚本，在线更新未做 |
 
 ## 3. 界面视觉对齐（Edge Fluent 风格）

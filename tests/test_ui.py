@@ -382,3 +382,18 @@ def test_sidebar_menu_entry_exists():
     html = ui._HTML
     assert 'data-act="sidebar"' in html
     assert '侧边栏' in html
+
+
+def test_settings_menu_profile_flags():
+    html = ui._HTML
+    assert 'id="pwb-pwautosavetoggle"' in html
+    assert 'id="pwb-autofilltoggle"' in html
+    assert 'id="pwb-trackingselect"' in html
+
+
+def test_profile_flag_js_wiring():
+    js = ui.chrome_js()
+    assert "pwb-pwautosavetoggle" in js
+    assert "pwb-autofilltoggle" in js
+    assert "pwb-trackingselect" in js
+    assert "api.set_profile_flag" in js

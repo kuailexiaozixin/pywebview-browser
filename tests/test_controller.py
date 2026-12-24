@@ -816,3 +816,12 @@ def test_set_password_autosave_persists_and_invokes_native(ctl):
 
 def test_set_profile_flag_rejects_unknown_key(ctl):
     assert ctl.set_profile_flag("nonexistent_flag", True) is False
+
+
+def test_set_tracking_prevention_validates_level(ctl):
+    assert ctl.set_profile_flag("tracking_prevention", "strict") is True
+    assert ctl.data["settings"]["tracking_prevention"] == "strict"
+    assert ctl.set_profile_flag("tracking_prevention", "STRICT") is True
+    assert ctl.data["settings"]["tracking_prevention"] == "strict"
+    assert ctl.set_profile_flag("tracking_prevention", "bogus") is False
+    assert ctl.set_profile_flag("tracking_prevention", True) is False

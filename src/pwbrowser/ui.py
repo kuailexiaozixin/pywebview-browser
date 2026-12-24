@@ -196,6 +196,14 @@ _HTML = """
     <label><input type="checkbox" id="pwb-vtabstoggle" aria-label="垂直标签页"> 垂直标签页</label>
     <label><input type="checkbox" id="pwb-lowmemtoggle" aria-label="低内存模式"> 低内存模式（重启生效）</label>
     <label><input type="checkbox" id="pwb-adblocktoggle" aria-label="广告拦截"> 广告/追踪拦截</label>
+    <label><input type="checkbox" id="pwb-pwautosavetoggle" aria-label="密码自动保存"> 密码自动保存</label>
+    <label><input type="checkbox" id="pwb-autofilltoggle" aria-label="自动填充"> 表单自动填充</label>
+    <label>跟踪防护 <select id="pwb-trackingselect" aria-label="跟踪防护级别">
+      <option value="off">关闭</option>
+      <option value="basic">基本</option>
+      <option value="balanced" selected>平衡（推荐）</option>
+      <option value="strict">严格</option>
+    </select></label>
     <label>主页 <input type="text" id="pwb-home" aria-label="主页地址" style="width:70%"></label>
     <label>搜索 <select id="pwb-engine" aria-label="搜索引擎"></select></label>
   </div>
@@ -915,6 +923,9 @@ _JS = """
   if(s0.dark)root.classList.add('dark');
   const lmt=$('#pwb-lowmemtoggle'); if(lmt){ lmt.checked=!!s0.low_mem; lmt.onchange=()=>api.save_settings({low_mem:lmt.checked}); }
   const abt=$('#pwb-adblocktoggle'); if(abt){ abt.checked=!!s0.adblock; abt.onchange=()=>{ api.set_adblock(abt.checked).then(ok=>toast(ok?(abt.checked?'已开启广告/追踪拦截':'已关闭广告/追踪拦截'):'拦截通道不可用（已保存设置，重启生效）')); }; }
+  const pw=$('#pwb-pwautosavetoggle'); if(pw){ pw.checked=s0.password_autosave!==false; pw.onchange=()=>api.set_profile_flag('password_autosave',pw.checked); }
+  const af=$('#pwb-autofilltoggle'); if(af){ af.checked=s0.general_autofill!==false; af.onchange=()=>api.set_profile_flag('general_autofill',af.checked); }
+  const tr=$('#pwb-trackingselect'); if(tr){ tr.value=s0.tracking_prevention||'balanced'; tr.onchange=()=>api.set_profile_flag('tracking_prevention',tr.value).then(ok=>toast(ok?'跟踪防护已切换':'原生通道不可用（已保存设置）')); }
 
   document.addEventListener('keydown',e=>{
     const k=e.key.toLowerCase();

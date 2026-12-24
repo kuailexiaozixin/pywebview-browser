@@ -131,6 +131,25 @@ await fire(`document.getElementById('pwb-x').click()`);
 await fire(`(function(){var b=document.querySelector('#pwb-sidebar [data-act=sbclose]'); if(b) b.click(); return !!b;})()`);
 check('sidebar-closes', await waitFor(`!document.getElementById('pwb-sidebar').classList.contains('on')`, 3000));
 
+// 2c) 设置：密码自动保存 / 自动填充 / 跟踪防护（原生 Profile API）
+await fire(`document.querySelector('[data-act=menu]').click()`);
+check('menu-opens-2', await waitFor(`!!document.querySelector('#pwb-menu.on')`, 3000));
+const s0 = await apiCall('window.pywebview.api.get_settings()');
+check('profile-flag-defaults', s0.password_autosave !== false && s0.general_autofill !== false, JSON.stringify({pw: s0.password_autosave, af: s0.general_autofill, tp: s0.tracking_prevention}));
+await fire(`(function(){var p=document.getElementById('pwb-pwautosavetoggle'); if(p){p.checked=false;p.dispatchEvent(new Event('change',{bubbles:true}));} return !!p;})()`);
+await sleep(400);
+let s1 = await apiCall('window.pywebview.api.get_settings()');
+check('pwautosave-toggled-off', s1.password_autosave === false);
+await fire(`(function(){var p=document.getElementById('pwb-pwautosavetoggle'); if(p){p.checked=true;p.dispatchEvent(new Event('change',{bubbles:true}));} return !!p;})()`);
+await fire(`(function(){var t=document.getElementById('pwb-trackingselect'); if(t){t.value='strict';t.dispatchEvent(new Event('change',{bubbles:true}));} return !!t;})()`);
+await sleep(400);
+s1 = await apiCall('window.pywebview.api.get_settings()');
+check('tracking-prevention-strict', s1.tracking_prevention === 'strict');
+await fire(`(function(){var t=document.getElementById('pwb-trackingselect'); if(t){t.value='balanced';t.dispatchEvent(new Event('change',{bubbles:true}));} return !!t;})()`);
+await shot('32-settings-profile.png');
+await fire(`document.querySelector('#pwb-menu [data-act=menu], [data-act=menu]').click()`);
+await sleep(300);
+
 // 3) 书签面板
 await fire(`document.querySelector('[data-act=bm]').click()`);
 check('bookmarks-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));

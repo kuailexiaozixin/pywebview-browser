@@ -594,3 +594,15 @@
   - `ui.py::_HTML`：`<div id="pwb-sidebar">` 内 6 个 `data-act` 按钮（`sbsearch`/`bm`/`hist`/`dl`/`ext`/`sbclose`）+ 分隔线；菜单新增 `data-act="sidebar"` 开关项。
   - JS：`sbOn()/applySidebar()/toggleSidebar()` 三函数（localStorage 持久化 + `syncPad` 布局联动）；点击分发器新增 `sidebar`/`sbsearch`/`sbclose` 三个 act；快捷键 `Ctrl+Shift+S`。
 - **测试**：`tests/test_ui.py` 7 例（HTML/CSS/JS/菜单项/快捷键断言）+ e2e `sidebar-visible`/`sidebar-buttons`/`sidebar-opens-bookmarks`/`sidebar-closes` 4 项真实点击检查 + 截图 `31-sidebar.png`。
+
+## 71. 密码自动保存 / 自动填充 / 跟踪防护（原生 Profile API，Edge 对齐）
+
+- **用**：菜单 ☰ 底部设置区三个原生开关：
+  - "密码自动保存"（`IsPasswordAutosaveEnabled`，默认开，同 Edge）
+  - "表单自动填充"（`IsGeneralAutofillEnabled`，默认开）
+  - "跟踪防护"下拉：关闭/基本/平衡（默认）/严格（`PreferredTrackingPreventionLevel`）
+- **实现**：
+  - `controller.set_profile_flag(key, enabled)`：`password_autosave`/`general_autofill`/`tracking_prevention` 三键持久化 + 调同名 native action；未知 key 返回 False。
+  - `app.py::_apply_profile_flags`：UI 线程把三设置落到 `core.Profile` 原生属性；非法档位回落 Balanced；启动时与 native actions 注册同时应用。
+  - `ui.py`：菜单三个控件 + onchange 走 `api.set_profile_flag`，toast 反馈。
+- **测试**：`tests/test_controller.py` 2 例（持久化/未知键拒绝）、`tests/test_app.py` 2 例（默认值/非法回落，`_test_tp` 枚举替身注入）、`tests/test_ui.py` 2 例（HTML/JS 断言）、e2e 3 项真实点击（profile-flag-defaults/pwautosave-toggled-off/tracking-prevention-strict）+ 截图 `32-settings-profile.png`。

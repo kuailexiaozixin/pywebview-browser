@@ -46,6 +46,7 @@ python main.py
 | 分屏 | 同窗体右侧停靠第二个 WebView2 显示当前页；再点关闭 | 菜单 ◫ |
 | 侧边栏 | Edge 风格右侧图标竖条（搜索/书签/历史/下载/扩展快捷入口），持久化 | `Ctrl+Shift+S` / 菜单 |
 | 隐私模式 | 不记录历史 + 徽章 + 隐藏收藏夹栏；开启/退出时原生 `ClearBrowsingDataAsync` 清 Cookie/缓存/站点存储 | 菜单 |
+| 密码保存 / 自动填充 / 跟踪防护 | 原生 Profile API：`IsPasswordAutosaveEnabled` / `IsGeneralAutofillEnabled` / `PreferredTrackingPreventionLevel`（4 档） | 菜单设置区 |
 | 广告/追踪拦截 | CDP `Network.setBlockedURLs` 原生拦截：内置追踪域 + `data/adblock/*.txt` EasyList 子集规则（`||domain^` / `@@||domain^` 例外） | 菜单开关 |
 | 浏览器扩展（原生） | `data/extensions/<name>/manifest.json`（MV3/MV2）→ WebView2 `AddBrowserExtensionAsync` | 菜单 🧩 |
 | 用户脚本 | `data/user_scripts/*.js` 文档起始注入 | — |

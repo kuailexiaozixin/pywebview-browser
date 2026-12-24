@@ -8,7 +8,7 @@
     {
       "name": "state-has-tabs",
       "ok": true,
-      "detail": "\"http://localhost:56366/index.html\""
+      "detail": "\"http://localhost:50686/index.html\""
     },
     {
       "name": "extension-content-script",
@@ -67,6 +67,26 @@
     },
     {
       "name": "sidebar-closes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "menu-opens-2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "profile-flag-defaults",
+      "ok": true,
+      "detail": "{}"
+    },
+    {
+      "name": "pwautosave-toggled-off",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tracking-prevention-strict",
       "ok": true,
       "detail": ""
     },
@@ -218,7 +238,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=35832"
+      "detail": "size=36789"
     },
     {
       "name": "extensions-manager",
@@ -408,7 +428,7 @@
     {
       "name": "bookmark-reorder",
       "ok": true,
-      "detail": "first=http://localhost:56366/index.html"
+      "detail": "first=http://localhost:50686/index.html"
     },
     {
       "name": "loadbar-exists",

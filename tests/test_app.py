@@ -630,3 +630,54 @@ def test_ensure_preinstalled_extensions_seeds_playwright(tmp_path):
 def test_ensure_preinstalled_extensions_noop_when_src_missing(tmp_path, monkeypatch):
     monkeypatch.setattr(app_mod, "preinstalled_ext_src", lambda: tmp_path / "nope")
     assert app_mod.ensure_preinstalled_extensions(tmp_path) == []
+
+
+def test_apply_profile_flags_sets_native_profile_props(tmp_path, ui_invoke):
+    """_apply_profile_flags 把 settings 三个 Profile 开关落到原生 CoreWebView2Profile。"""
+    win = FakeWindow()
+    core = _wire_native(win)
+    calls = {}
+
+    class FakeProfile:
+        def __init__(self):
+            self.IsPasswordAutosaveEnabled = None
+            self.IsGeneralAutofillEnabled = None
+            self.PreferredTrackingPreventionLevel = None
+
+    profile = FakeProfile()
+    core.Profile = profile
+    core._test_tp = lambda v: v  # 无 WinForms 测试环境注入枚举替身
+
+    from pwbrowser.app import _apply_profile_flags
+
+    ctl = Controller(win, tmp_path / "data.json")
+    ctl.data["settings"].update({"password_autosave": True, "general_autofill": True, "tracking_prevention": "strict"})
+    _apply_profile_flags(core, win, ctl)
+    assert profile.IsPasswordAutosaveEnabled is True
+    assert profile.IsGeneralAutofillEnabled is True
+    assert int(profile.PreferredTrackingPreventionLevel) == 3  # strict
+
+
+def test_apply_profile_flags_defaults_and_bad_input(tmp_path, ui_invoke):
+    win = FakeWindow()
+    core = _wire_native(win)
+
+    class FakeProfile:
+        IsPasswordAutosaveEnabled = None
+        IsGeneralAutofillEnabled = None
+        PreferredTrackingPreventionLevel = None
+
+    profile = FakeProfile()
+    core.Profile = profile
+    core._test_tp = lambda v: v
+
+    from pwbrowser.app import _apply_profile_flags
+
+    ctl = Controller(win, tmp_path / "data.json")
+    _apply_profile_flags(core, win, ctl)  # 未设置 → 默认值（Edge 默认自动保存开、防护 Balanced）
+    assert profile.IsPasswordAutosaveEnabled is True
+    assert profile.IsGeneralAutofillEnabled is True
+    assert int(profile.PreferredTrackingPreventionLevel) == 2
+    ctl.data["settings"]["tracking_prevention"] = "bogus"
+    _apply_profile_flags(core, win, ctl)
+    assert int(profile.PreferredTrackingPreventionLevel) == 2  # 非法值回落 Balanced，不抛异常
