@@ -19,7 +19,29 @@ const send = (method, params = {}, ms = 10000) => new Promise((res, rej) => {
   ws.send(JSON.stringify({ id: i, method, params }));
 });
 const ev = async (x, ap = false) => { const r = await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: ap }); return r && r.result ? r.result.value : null; };
+const evalJs = async (expr, awaitPromise = true) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise, returnByValue: true }); if (r && r.exceptionDetails) throw new Error('eval failed: ' + JSON.stringify(r.exceptionDetails).slice(0, 200)); return r?.result?.value; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// 非阻塞调用 js_api：结果写到 window.__e2e_*，轮询读取（避免导航清空 _pywebviewready 时 await 悬挂）；超时自动重试
+async function apiCall(callExpr, timeout = 5000) {
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await evalJs(`(function(){window.__e2e_val=undefined;window.__e2e_err=null;
+      try{Promise.resolve(${callExpr}).then(v=>{window.__e2e_val=v}).catch(e=>{window.__e2e_err=String(e)});}
+      catch(e){window.__e2e_err=String(e)}return 1;})()`, false);
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout) {
+      const raw = await evalJs(`(function(){return JSON.stringify({v:window.__e2e_val===undefined?null:window.__e2e_val,e:window.__e2e_err})})()`, false);
+      const o = JSON.parse(raw);
+      if (o.e) { lastErr = new Error(o.e); break; }
+      if (o.v !== null) return o.v;
+      await sleep(100);
+    }
+    if (!lastErr) lastErr = new Error('apiCall timeout: ' + callExpr);
+    await sleep(150);
+  }
+  throw lastErr;
+}
+const fire = expr => evalJs(`(function(){${expr};return 1;})()`, false);
 const READY = `(function(){var a=window.pywebview&&window.pywebview.api;return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function'&&document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
 async function waitFor(expr, timeout = 8000, step = 30) {
   const t0 = Date.now();
@@ -300,10 +322,37 @@ try {
   check('adblock-blocks-tracker', await ev(`document.getElementById('r').textContent`, false) === 'blocked');
   const off = await ev(`window.pywebview.api.set_adblock(false)`, true);
   check('adblock-disable', off === true);
-  await ev(`(function(){window.pywebview.api.navigate('http://localhost:8765/index.html');return 1;})()`, false);
+  await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/index.html')});return 1;})()`, false);
   await waitFor(READY, 10000);
 } catch (e) {
   check('adblock-e2e', false, e.message);
+}
+
+// 16) 商店安装闭环（真实网络）：Chrome 商店按 ID 下载 CRX → 解包 → 原生加载
+// 下载 ~9MB 期间页面上下文可能被重载销毁，故使用 fire-and-forget + apiCall 轮询模式
+try {
+  // fire-and-forget 安装扩展（不等待上下文存活）
+  fire(`(function(){window.pywebview.api.install_extension_store('ddkjiahejlhfcafbddmgiahcphecmpfh', 'chrome');return 1;})()`);
+  let after = [];
+  const t0 = Date.now();
+  while (Date.now() - t0 < 90000) {
+    await sleep(500);
+    try {
+      const lst = await apiCall(`window.pywebview.api.get_extensions()`);
+      if (Array.isArray(lst) && lst.length > 0) { after = lst; break; }
+    } catch (_) {}
+  }
+  check('store-install-added', after.length > 0, `0->${after.length}`);
+  check('store-install-enabled', after.some(x => x.enabled), `first=${after[0] && after[0].name}`);
+  if (after.length > 0) {
+    const newId = after[after.length - 1].id;
+    fire(`(function(){window.pywebview.api.remove_extension(${JSON.stringify(newId)});return 1;})()`);
+    await sleep(700);
+    const lst3 = await apiCall(`window.pywebview.api.get_extensions()`);
+    check('store-install-removable', !((Array.isArray(lst3) ? lst3 : [])).some(x => x.id === newId), `left=${(Array.isArray(lst3) ? lst3 : []).length}`);
+  }
+} catch (e) {
+  check('store-install', false, e.message);
 }
 
 finish();

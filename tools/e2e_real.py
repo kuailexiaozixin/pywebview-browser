@@ -20,7 +20,17 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "tools" / "site"
 DEMO_EXT = ROOT / "tools" / "demo_ext"
 DATA = ROOT / "_real_data"
-CDP_PORT = 9484
+
+
+def free_port() -> int:
+    """向 OS 要一个空闲 CDP 端口（与 e2e.py 同策略：固定端口易被其他进程占用）。"""
+    import socket
+
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -43,11 +53,11 @@ def start_site():
     return srv, srv.server_address[1]
 
 
-def wait_cdp(timeout=30.0) -> bool:
+def wait_cdp(port: int, timeout=30.0) -> bool:
     t0 = time.time()
     while time.time() - t0 < timeout:
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{CDP_PORT}/json/list", timeout=1) as r:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=1) as r:
                 if any(t.get("type") == "page" for t in json.loads(r.read())):
                     return True
         except Exception:
@@ -60,6 +70,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--exe", action="store_true")
     args = ap.parse_args()
+    cdp = free_port()
 
     shutil.rmtree(DATA, ignore_errors=True)
     (DATA / "extensions").mkdir(parents=True)
@@ -67,15 +78,15 @@ def main() -> int:
     srv, port = start_site()
     page_url = f"http://localhost:{port}/index.html"
     (DATA / "data.json").write_text(json.dumps({"settings": {"home": page_url}}), encoding="utf-8")
-    env = dict(os.environ, PWB_DATA_DIR=str(DATA), PWB_CDP_PORT=str(CDP_PORT))
+    env = dict(os.environ, PWB_DATA_DIR=str(DATA), PWB_CDP_PORT=str(cdp))
     cmd = [str(ROOT / "dist" / "PyWebView Browser" / "PyWebView Browser.exe")] if args.exe else [sys.executable, str(ROOT / "main.py")]
     proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        if not wait_cdp():
+        if not wait_cdp(cdp):
             print("[real] CDP endpoint not ready")
             return 2
         node = shutil.which("node") or "node"
-        r = subprocess.run([node, str(ROOT / "tools" / "e2e_real.mjs"), str(CDP_PORT), page_url])
+        r = subprocess.run([node, str(ROOT / "tools" / "e2e_real.mjs"), str(cdp), page_url])
         return r.returncode
     finally:
         subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
