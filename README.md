@@ -45,6 +45,7 @@ python main.py
 | 打印 / 另存为 PDF / MHTML | 原生 `ShowPrintUI`、`PrintToPdfAsync` 存 `data/pdf/*.pdf`、CDP `Page.captureSnapshot` 存 `data/mhtml/*.mhtml` | 菜单 / 右键 |
 | 分屏 | 同窗体右侧停靠第二个 WebView2 显示当前页；再点关闭 | 菜单 ◫ |
 | 隐私模式 | 不记录历史 + 徽章 + 隐藏收藏夹栏；开启/退出时原生 `ClearBrowsingDataAsync` 清 Cookie/缓存/站点存储 | 菜单 |
+| 广告/追踪拦截 | CDP `Network.setBlockedURLs` 原生拦截：内置追踪域 + `data/adblock/*.txt` EasyList 子集规则（`||domain^` / `@@||domain^` 例外） | 菜单开关 |
 | 浏览器扩展（原生） | `data/extensions/<name>/manifest.json`（MV3/MV2）→ WebView2 `AddBrowserExtensionAsync` | 菜单 🧩 |
 | 用户脚本 | `data/user_scripts/*.js` 文档起始注入 | — |
 | 下载 | 原生保存对话框；菜单打开下载目录 | 菜单 |

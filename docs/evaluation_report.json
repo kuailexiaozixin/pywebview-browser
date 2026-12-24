@@ -145,7 +145,7 @@
     "tabs_after_20": 21,
     "tabs5": 5,
     "tabs20": 21,
-    "adblock": "not implemented (0% tracker blocking by design)"
+    "adblock": "implemented: CDP Network.setBlockedURLs + builtin tracker list + EasyList-subset rules (data/adblock/*.txt)"
   },
   "a11y": {
     "total": 41,

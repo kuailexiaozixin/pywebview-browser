@@ -572,3 +572,15 @@
 ---
 
 ---
+
+## 69. 广告/追踪拦截（Edge 对齐）
+
+- **用**：菜单 ☰ → 勾选"广告/追踪拦截"，即时生效（toast 反馈），设置随 `data.json` 持久化。
+- **规则来源**：
+  1. 内置追踪域黑名单（`adblock.BUILTIN_HOSTS`：doubleclick、googlesyndication、google-analytics 等主流追踪域）；
+  2. `data/adblock/*.txt`：EasyList 语法子集——`||domain^` 入黑名单、`@@||domain^` 入例外；其余行（元素隐藏/正则/选项规则）忽略。
+- **实现**：
+  - `adblock.py`（纯标准库）：`parse_hosts`（规则解析）、`load_hosts`（内置+文件合并、例外差集）、`is_blocked`（host 精确/后缀匹配，`https?://host/` 提取）、`to_patterns`（`*://*.domain/*` CDP 模式，cap 截断）。
+  - `app.py::_apply_adblock`：CDP `Network.enable` + `Network.setBlockedURLs`，经 `CallDevToolsProtocolMethodAsync`（WebView2 原生，零第三方依赖）；关闭时下发空列表解除全部拦截。注册为 `adblock` native action，启动时应用一次。
+  - `controller.set_adblock(enabled)`：持久化 `settings.adblock` + 调 native action。
+- **测试**：`tests/test_adblock.py`（6 例：解析/子域匹配/例外/内置合并/模式生成）、`test_controller.py::test_set_adblock_persists_and_invokes_native`、真实 E2E `adblock-enable`/`adblock-blocks-tracker`/`adblock-disable`（`tools/site/adblock.html` 探针页断言黑名单域 fetch 被 CDP 拒绝）。
