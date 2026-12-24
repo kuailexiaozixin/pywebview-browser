@@ -597,9 +597,14 @@ class Controller:
     # --- 扩展安装：本地 .crx / 商店（对标 SimpleBrowser）---
     def install_extension_file(self, crx_path: str, name: str = "") -> list:
         from pwbrowser.extensions import extensions_dir, scan_extensions, unpack_crx
+        from pathlib import Path
+        import re
 
         if not name:
             name = Path(crx_path).stem
+        # 防路径穿越：name 仅允许 [A-Za-z0-9_.-]，不得含 .. / / 等特殊字符
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+            return []
         dest = os.path.join(str(extensions_dir(os.path.dirname(self.data_path))), name)
         if os.path.isdir(dest):
             shutil.rmtree(dest, ignore_errors=True)

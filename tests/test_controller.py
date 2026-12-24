@@ -691,6 +691,16 @@ def test_install_extension_file_unpacks(ctl, tmp_path):
     assert (tmp_path / "extensions" / "demo" / "manifest.json").is_file()
     assert reloads == [1]
 
+def test_install_extension_file_rejects_traversal_name(ctl, tmp_path):
+    """非法 name（含 .. / 绝对路径）不得触发 rmtree 穿越，不得留下半写目录。"""
+    crx = tmp_path / "demo.crx"
+    crx.write_bytes(_crx3({"manifest.json": '{"manifest_version":3,"name":"Demo","version":"1"}'}))
+    assert ctl.install_extension_file(str(crx), "../evil") == []
+    assert ctl.install_extension_file(str(crx), "/abs/../evil") == []
+    assert ctl.install_extension_file(str(crx), "..\\..\\evil") == []
+    assert not (tmp_path / "extensions" / "evil").exists()
+    assert not (tmp_path / "extensions" / "abs").exists()
+
 
 def test_install_extension_store_downloads_and_unpacks(ctl, tmp_path, monkeypatch):
     import pwbrowser.controller as C
