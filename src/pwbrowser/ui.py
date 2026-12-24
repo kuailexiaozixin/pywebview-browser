@@ -347,10 +347,12 @@ _JS = """
       x.onclick=(e)=>{ e.stopPropagation(); api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); };
       el.oncontextmenu=(e)=>{
         e.preventDefault(); e.stopPropagation();
+        hideHover();  // 收悬停卡片，避免与右键菜单重叠遮挡点击
         const items=[{label:'复制标签页', fn:async()=>{ state=await api.duplicate_tab(i); render(); }},
                      {label:'关闭标签', fn:()=>api.close_tab(i)},
                      {label:'复制标签页地址', fn:()=>copy(t.url)},
-                     {label:'关闭其他标签页', fn:()=>api.close_other_tabs(i)}];
+                     {label:'关闭其他标签页', fn:()=>api.close_other_tabs(i)},
+                     {label:'关闭右侧标签页', fn:async()=>{ state=await api.close_tabs_right(i); render(); }}];
         if(t.pinned) items.push({label:'取消固定标签', fn:async()=>{ state=await api.set_tab_pinned(i,false); render(); }});
         else items.push({label:'固定标签', fn:async()=>{ state=await api.set_tab_pinned(i,true); render(); }});
         items.push({label:t.muted?'取消静音':'静音标签', fn:async()=>{ state=await api.set_tab_muted(i,!t.muted); render(); }});
@@ -1006,7 +1008,7 @@ _JS = """
           if(st.tabs&&st.tabs[st.active]) st.tabs[st.active].title=dt;
           try{ api.set_title(dt); }catch(e){}
         }
-        if(urlChanged||titleChanged||st.private!==state.private||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio){
+        if(urlChanged||titleChanged||st.private!==state.private||st.can_back!==state.can_back||st.can_forward!==state.can_forward||st.title!==state.title||st.favicon!==state.favicon||st.audio!==state.audio||st.tabs.length!==state.tabs.length||st.active!==state.active){
           state=Object.assign(state,st); render();
           if(urlChanged){ refreshBookmarks(); try{ hist=await api.get_history(80)||[]; }catch(e){} }
         }

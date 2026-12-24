@@ -120,6 +120,25 @@ def test_tab_close_button_refreshes_state():
     assert "api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
 
 
+def test_state_poll_watches_tab_changes():
+    """轮询条件含标签数/活动索引变化：关标签（URL 不变）时也能重渲染（修复：close 后轮询盲区）。"""
+    js = ui.chrome_js()
+    assert "st.tabs.length!==state.tabs.length||st.active!==state.active" in js
+
+
+def test_tab_context_menu_hides_hover():
+    """右键标签先收悬停卡片：避免 hover 卡片与右键菜单重叠遮挡菜单项点击（真实 UX 修复）。"""
+    js = ui.chrome_js()
+    assert "hideHover();  // 收悬停卡片" in js
+
+
+def test_tab_close_right_menu_item():
+    """关闭右侧标签页（Edge/Chrome 右键菜单）：菜单项 + close_tabs_right 回传 state 重渲染。"""
+    js = ui.chrome_js()
+    assert "'关闭右侧标签页'" in js
+    assert "api.close_tabs_right(i)" in js
+
+
 def test_new_tab_immediate_render():
     """新建标签后端返回 state → 前端立即重渲染（同 URL 跳过加载时不再等 900ms 轮询；perf new_tab_ms 回归守护）。"""
     js = ui.chrome_js()

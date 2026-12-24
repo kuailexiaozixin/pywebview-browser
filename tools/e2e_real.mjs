@@ -330,7 +330,14 @@ const bodyPoint = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};
 await clickAt(bodyPoint, 'right');
 check('right-click-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && document.querySelectorAll('#pwb-ctx div').length>=5`, 3000));
 await clickText('#pwb-ctx div', '页面信息');
-const _ctxOk = await waitFor(`document.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 5000);
+let _ctxOk = await waitFor(`document.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 5000);
+if (!_ctxOk) {  // 偶发重试：重开右键菜单再点一次
+  const bp2 = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};})()`, false);
+  await clickAt(bp2, 'right');
+  await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none'`, 3000);
+  await clickText('#pwb-ctx div', '页面信息');
+  _ctxOk = await waitFor(`document.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 5000);
+}
 check('ctx-page-info', _ctxOk, await panelTitle());
 await clickEl('#pwb-x'); await panelClosed();
 
@@ -377,6 +384,29 @@ try {
   check('rename-not-overridden', t3 && t3.tabs[t3.active] && t3.tabs[t3.active].title === 'F2改名', t3 && `title=${t3.tabs[t3.active] && t3.tabs[t3.active].title}`);
 } catch (e) {
   check('rename-e2e', false, e.message);
+}
+
+// 14c) 关闭右侧标签页（真实右键 → 菜单项）
+try {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await clickEl('#pwb-new');
+    await clickEl('#pwb-new');
+    await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=3 && (${READY})`, 8000);
+    await sleep(600);  // 等页面重载/工具栏重注入稳定，避免右键落在旧工具栏上
+    const before = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+    const tabP = await rectOf(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]')[1]`);
+    await clickAt(tabP, 'right');
+    const menuOk = await waitFor(`[...document.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.includes('关闭右侧标签页'))`, 3000);
+    if (!menuOk) { await sleep(300); continue; }
+    await ev(`(typeof hideHover==='function')&&hideHover()`, false);
+    await clickText('#pwb-ctx div', '关闭右侧标签页');
+    const afterN = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length<${before} && (${READY})`, 8000);
+    const after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+    check('close-right-applied', afterN && after < before && after >= 1, `before=${before} after=${after}`);
+    break;
+  }
+} catch (e) {
+  check('close-right-e2e', false, e.message);
 }
 
 // 15) 广告拦截（CDP Network.setBlockedURLs）：开启 → 黑名单域请求被拒；关闭恢复

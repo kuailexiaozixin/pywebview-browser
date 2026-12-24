@@ -578,6 +578,31 @@ def test_close_other_tabs_keeps_pinned(ctl):
     assert st["tabs"][0]["pinned"] is True
 
 
+def test_close_tabs_right(ctl):
+    """关闭右侧标签页（Edge/Chrome 右键菜单）：保留锚点及其左侧全部，右侧关闭（固定标签除外）；
+    活动标签若在右侧被关则留在最右存活标签（Edge：活动标签保持可见）。"""
+    n0 = len(ctl.get_state()["tabs"])  # 初始 newtab 标签
+    for u in ("https://a.com", "https://b.com", "https://c.com", "https://d.com"):
+        ctl.new_tab(u)
+    anchor = n0 + 1  # b 为锚点
+    ctl.activate_tab(anchor)
+    st = ctl.close_tabs_right(anchor)
+    urls = [t["url"] for t in st["tabs"]]
+    assert urls == ["pwb://newtab", "https://a.com", "https://b.com"], urls  # 初始+锚点+左侧保留，右侧关闭
+    assert st["active"] == anchor  # 活动标签是锚点 → 保持
+    # 活动标签在右侧被关：留在最右存活标签
+    for u in ("https://c.com", "https://d.com", "https://e.com"):
+        ctl.new_tab(u)
+    st = ctl.close_tabs_right(anchor)  # 活动=d（右侧）→ 留在锚点
+    assert st["active"] == anchor
+    assert len(st["tabs"]) == 3  # 锚点 + 左侧 2 + 无右侧
+    # 固定标签不受影响
+    ctl.set_tab_pinned(0, True)
+    st = ctl.close_tabs_right(2)
+    assert st["tabs"][0]["pinned"] is True
+    assert ctl.close_tabs_right(9) is not None  # 越界安全
+
+
 def test_reorder_bookmark_persists(ctl, tmp_path):
     for u in ("https://a.com", "https://b.com"):
         ctl.navigate(u)

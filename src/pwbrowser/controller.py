@@ -135,6 +135,25 @@ class Controller:
         self.tabs.index = next((i for i, t in enumerate(self.tabs.tabs) if t is keep), 0)
         self._after_navigate(keep.url)
 
+    def close_tabs_right(self, i: int | None = None) -> dict:
+        """关闭右侧标签页（Edge/Chrome 右键菜单）：保留锚点及其左侧全部；右侧关闭（固定标签除外）。
+        活动标签若在右侧被关则留在最右存活标签。"""
+        idx = self.tabs.index if i is None else i
+        if not (0 <= idx < len(self.tabs.tabs)):
+            return self.get_state()
+        keep = self.tabs.tabs[: idx + 1]  # 锚点及其左侧全部保留
+        right = self.tabs.tabs[idx + 1:]
+        active = self.tabs.active()
+        for t in right:
+            if t.url and not t.pinned:
+                self._closed.append((t.url, t.title))
+        del self._closed[:-20]
+        right = [t for t in right if t.pinned or not t.url]
+        self.tabs.tabs = keep + right
+        self.tabs.index = self.tabs.tabs.index(active) if active in self.tabs.tabs else min(idx, len(self.tabs.tabs) - 1)
+        self._after_navigate(self.tabs.active().url if self.tabs.tabs else "")
+        return self.get_state()
+
     def reorder_tab(self, old: int, new: int) -> dict:
         self.tabs.reorder(old, new)
         self._persist()
