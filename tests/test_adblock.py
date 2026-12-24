@@ -49,6 +49,16 @@ def test_load_hosts_builtin_and_user_file(tmp_path):
 def test_to_patterns_shape_and_cap():
     hosts = {f"h{i}.example" for i in range(600)}
     pats = to_patterns(hosts, cap=300)
-    assert len(pats) == 300
-    assert all(p.startswith("*://*.") and p.endswith("/*") for p in pats)
+    # cap 按域计：每域两条模式（裸域+子域），截断不产生半覆盖域
+    assert len(pats) == 600
+    assert all(p.endswith("/*") for p in pats)
+    assert "*://h0.example/*" in pats and "*://*.h0.example/*" in pats
     assert to_patterns(set()) == []
+
+
+def test_to_patterns_cover_apex_and_subdomain():
+    """is_blocked 说拦截的 URL，CDP 模式必须也覆盖（裸域 + 子域），否则 setBlockedURLs 漏拦。"""
+    hosts, allow = parse_hosts("||doubleclick.net^")
+    pats = to_patterns(hosts)
+    assert "*://doubleclick.net/*" in pats
+    assert "*://*.doubleclick.net/*" in pats

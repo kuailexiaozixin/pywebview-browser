@@ -74,6 +74,7 @@ def is_blocked(url: str, hosts: set[str], allow: set[str]) -> bool:
 
 
 def to_patterns(hosts: set[str], cap: int = 1000) -> list[str]:
-    """黑名单域 → CDP Network.setBlockedURLs 模式（*://*.domain/*），按字符序截断至 cap。"""
-    out = [f"*://*.{h}/*" for h in sorted(hosts)[:cap]]
+    """黑名单域 → CDP Network.setBlockedURLs 模式：每域两条（裸域 + 子域），
+    与 is_blocked 的拦截判定一致（否则裸域请求漏拦）；按字符序取前 cap 个域。"""
+    out = [f"*://{k}{h}/*" for h in sorted(hosts)[:cap] for k in ("", "*.")]
     return out
