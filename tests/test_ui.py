@@ -88,6 +88,12 @@ def test_find_case_sensitivity_toggle():
     assert 'id="pwb-findcs"' in html
 
 
+def test_bookmark_export_result_does_not_hijack_panel():
+    js = ui.chrome_js()
+    assert "const solo=panel.style.display==='none'" in js
+    assert "else toast('已导出书签：'+p)" in js
+
+
 def test_find_bar_nofound_css():
     css = ui._CSS
     assert "#pwb-find.nofound #pwb-findq" in css

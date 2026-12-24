@@ -230,8 +230,8 @@ await key('Enter');
 check('panel-key-enter', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none' && (${READY})`, 8000));
 await waitFor(READY, 8000);
 await key('j', { ctrl: true });
-let dlOpen = !!(await panelOpen()) && (await panelTitle()).includes('下载管理');
-if (!dlOpen) { await sleep(600); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && (await panelTitle()).includes('下载管理'); }
+let dlOpen = !!(await panelOpen()) && await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理')`, 3000);
+if (!dlOpen) { await sleep(600); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理')`, 3000); }
 check('key-ctrl-j', dlOpen);
 await clickEl('#pwb-x'); await panelClosed();
 

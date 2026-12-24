@@ -568,8 +568,10 @@ _JS = """
     openPanel('书签', rows, async r=>{
       if(r.act==='export'){
         const p=await api.export_bookmarks();
-        if(p) openPanel('导出书签', [{label:'已导出：'+p, sub:'点击打开所在文件夹', value:p}], rr=>api.open_in_folder(rr.value));
-        else panelNote('导出书签','导出失败');
+        // 异步期间面板可能已被其他操作占用：已关闭才弹结果面板，否则 toast（不劫持）
+        const solo=panel.style.display==='none';
+        if(p){ if(solo) openPanel('导出书签', [{label:'已导出：'+p, sub:'点击打开所在文件夹', value:p}], rr=>api.open_in_folder(rr.value)); else toast('已导出书签：'+p); }
+        else if(solo) panelNote('导出书签','导出失败');
         return;
       }
       api.navigate(r.value);
