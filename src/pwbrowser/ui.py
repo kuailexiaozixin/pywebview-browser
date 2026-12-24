@@ -291,7 +291,7 @@ _JS = """
       const el=document.createElement('b'); el.textContent=b.title||b.url; el.title=b.url;
       el.draggable=true;
       el.onclick=()=>api.navigate(b.url);
-      el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.new_tab(b.url); } };
+      el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.new_tab(b.url).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); } };
       el.ondragstart=(e)=>{ try{ e.dataTransfer.setData('text/plain', String(idx)); e.dataTransfer.effectAllowed='move'; }catch(_){} };
       el.ondragover=(e)=>{ e.preventDefault(); };
       el.ondrop=async (e)=>{
@@ -373,7 +373,7 @@ _JS = """
     const sl=document.getElementById('pwb-tabscroll-l'), sr=document.getElementById('pwb-tabscroll-r');
     if(sl&&sr){ const over=tabsEl.scrollWidth>tabsEl.clientWidth+2; sl.classList.toggle('on',over&&tabsEl.scrollLeft>2); sr.classList.toggle('on',over&&tabsEl.scrollLeft+tabsEl.clientWidth<tabsEl.scrollWidth-2); }
     const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)'; plus.setAttribute('aria-label','新建标签页');
-    plus.onclick=()=>api.new_tab();
+    plus.onclick=()=>{ api.new_tab().then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); };
     tabsEl.appendChild(plus);
     const tsBtn=document.createElement('button'); tsBtn.id='pwb-tabsearchbtn'; tsBtn.textContent='🔍'; tsBtn.title='搜索标签页'; tsBtn.setAttribute('aria-label','搜索标签页');
     const ts=document.createElement('input'); ts.id='pwb-tabsearch'; ts.type='text'; ts.placeholder='搜索标签页';
@@ -383,7 +383,7 @@ _JS = """
       if(e.key==='Escape'){ ts.value=''; ts.classList.remove('on'); tsBtn.style.display='none'; [...tabsEl.querySelectorAll('#pwb-tab')].forEach(t=>t.style.display=''); } };
     tsBtn.onclick=(e)=>{ e.stopPropagation(); const on=ts.classList.toggle('on'); tsBtn.style.display=on?'none':'block'; if(on) ts.focus(); };
     tabsEl.appendChild(tsBtn); tabsEl.appendChild(ts);
-    tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab(); };
+    tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab().then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); };
     if(document.activeElement!==addr) addr.value=state.url;
     const ac=document.getElementById('pwb-addr-clear');
     if(ac){ const has=!!addr.value; ac.style.display=(has&&document.activeElement!==addr)?'inline-flex':'none';
@@ -683,7 +683,7 @@ _JS = """
      {label:'↩ 重新打开关闭的标签页', act:'cmdReopen'}].filter(a=>cmdMatch(a.label)).forEach(a=>rows.push(a));
     openPanel('命令栏  Ctrl+K', rows, async r=>{
       closePanel();
-      if(r.act==='cmdNew'){ api.new_tab(); return; }
+      if(r.act==='cmdNew'){ api.new_tab().then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); return; }
       if(r.act==='cmdReload'){ api.reload(); return; }
       if(r.act==='cmdFav'){ await api.toggle_bookmark(); await refreshBookmarks(); return; }
       if(r.act==='cmdBack'){ api.go_back(); return; }
@@ -863,7 +863,7 @@ _JS = """
     var href=a.href;
     if(!/^https?:/i.test(href)) return;
     e.preventDefault(); e.stopPropagation();
-    api.new_tab(href);
+    api.new_tab(href).then(s=>{ if(s){ state=Object.assign(state,s); render(); } });
   }, false);
 
   function fmtTime(ts){ if(!ts) return ''; const d=new Date(ts*1000), n=new Date();
@@ -978,7 +978,7 @@ _JS = """
     if(e.key==='F5'){e.preventDefault();api.reload();return;}
     if(e.key==='F2'){const tg=((e.target&&e.target.tagName)||'').toUpperCase();if(tg!=='INPUT'&&tg!=='TEXTAREA'){e.preventDefault();renameActiveTab();return;}}
     if(e.ctrlKey&&e.shiftKey&&k==='t'){e.preventDefault();api.reopen_tab();return;}
-    if(e.ctrlKey&&k==='t'){e.preventDefault();api.new_tab();return;}
+    if(e.ctrlKey&&k==='t'){e.preventDefault();api.new_tab().then(s=>{ if(s){ state=Object.assign(state,s); render(); } });return;}
     if(e.ctrlKey&&k==='w'){e.preventDefault();api.close_tab();return;}
     if(e.ctrlKey&&k==='d'){e.preventDefault();api.toggle_bookmark().then(refreshBookmarks);return;}
     if(e.altKey&&e.key==='ArrowLeft'){api.go_back();return;}

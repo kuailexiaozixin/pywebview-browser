@@ -102,10 +102,11 @@ class Controller:
             return
         self._after_navigate(url)
 
-    def new_tab(self, raw: str = "") -> None:
+    def new_tab(self, raw: str = "") -> dict:
         url = self._resolve(raw) if raw else (self.start_url or self.data["settings"]["home"])
         self.tabs.add(url)
         self._show_url(url)
+        return self.get_state()
 
     def close_tab(self, i: int | None = None) -> dict:
         idx = self.tabs.index if i is None else i

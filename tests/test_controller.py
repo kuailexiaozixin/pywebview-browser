@@ -272,6 +272,16 @@ def test_new_tab_defaults_to_start_url(ctl):
     assert ctl.window.urls[-1] == ctl.start_url
 
 
+def test_new_tab_returns_state(ctl):
+    """new_tab 返回最新 state：前端立即重渲染（修复：同 URL 跳过加载时标签条需等 900ms 轮询才更新）。"""
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    st = ctl.new_tab()
+    assert isinstance(st, dict)
+    assert len(st["tabs"]) == len(ctl.tabs.tabs)
+    assert st["active"] == ctl.tabs.index
+
+
+
 def test_newtab_without_server_is_safe(ctl):
     ctl.start_url = ""
     ctl.navigate("pwb://newtab")

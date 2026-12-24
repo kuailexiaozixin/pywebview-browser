@@ -120,15 +120,23 @@ def test_tab_close_button_refreshes_state():
     assert "api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
 
 
+def test_new_tab_immediate_render():
+    """新建标签后端返回 state → 前端立即重渲染（同 URL 跳过加载时不再等 900ms 轮询；perf new_tab_ms 回归守护）。"""
+    js = ui.chrome_js()
+    assert "api.new_tab().then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
+    assert "api.new_tab(b.url).then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
+    assert "api.new_tab(href).then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
+
+
 
 def test_tabstrip_dblclick_new_tab():
     js = ui.chrome_js()
-    assert "tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab(); };" in js
+    assert "tabsEl.ondblclick=(e)=>{ if(e.target===tabsEl) api.new_tab().then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); };" in js
 
 
 def test_fav_bookmark_middle_click_opens_new_tab():
     js = ui.chrome_js()
-    assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.new_tab(b.url); } };" in js
+    assert "el.onauxclick=(e)=>{ if(e.button===1){ e.preventDefault(); api.new_tab(b.url).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); } };" in js
 
 
 def test_poll_rerenders_on_private_change():

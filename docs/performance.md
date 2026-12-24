@@ -157,3 +157,16 @@ python tools/eval.py [--exe]   # 开发模式或冻结 EXE；产出 docs/evaluat
 - **修复**：扩展对象收集仍在后台线程（`_collect_ext_objs`），初始导航立即执行；内容脚本注入不受影响（实测扩展注册先于页面文档）。
 - **实测（dev 模式）**：`ready 2220 → 1873ms（-16%）`、`cdp 2144 → 1641ms（-23%）`；page_load/back/new_tab/api 持平；`mem 661 → 662MB` 持平。
 - **验证**：pytest 294 全绿、e2e 99/99 全绿（含 `extension-content-script` 注入断言）。
+
+
+## 第五轮：新建/关闭标签前端立即重渲染（new_tab_ms -95%）
+
+- **定位：** 真实输入 e2e 开展时发现关闭后台标签不刷新 UI；进一步探针发现 **新建标签 `new_tab_ms` 从基线 61ms 回退到 ~630ms**。
+- **根因：** `new_tab` / `close_tab` 返回 `None`，前端 `+`/Ctrl+T/右键关闭后不手动重渲染；
+  同 URL（本地 newtab）时 `_show_url` 跳过导航，标签条要等下一轮 900ms 状态轮询才更新。
+- **修复：** `new_tab` / `close_tab` 返回最新 `get_state()`；前端所有入口（`+`、Ctrl+T、双击标签条空白、命令栏新建、书签中键、页面链接中键、右键关闭、中键关闭）`then(s=>render())` 立即重渲染。
+- **实测（dev 模式 2 次）：`new_tab_ms 626/631 → 30/30 ms（-95%）`；page_load/back/menu/panel/api 持平。
+- **附带修复 2 个真 BUG**：
+  1. `tabs.close()` 关闭后台标签会误切活动标签（Edge 从不这么做）—— 改为保持活动标签不变。
+  2. 前端关闭标签后从不刷新 UI，之前靠 BUG1 误切换导致的整页重构掩盖。
+- **验证**：pytest 305 全绿、e2e 99/99、e2e_real 71/71（含新增 rename 5 项）。
