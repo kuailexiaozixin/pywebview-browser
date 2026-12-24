@@ -460,26 +460,28 @@ _JS = """
   function toast(text){ const t=document.getElementById('pwb-toast'); t.textContent=text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('on'),3000); }
 
   async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; render(); }
+  // 异步结果不劫持面板：期间面板已被其他操作打开则改 toast
+  function resultPanel(title, p, failText){
+    if(p){
+      if(panel.style.display==='none') openPanel(title, [{label:'已保存：'+p, sub:'点击打开所在文件夹', value:p}], r=>api.open_in_folder(r.value));
+      else toast('已保存：'+p);
+    } else if(panel.style.display==='none') panelNote(title, failText||'操作失败');
+  }
+  function noteOrToast(title, text){
+    if(panel.style.display==='none') panelNote(title, text);
+    else toast(text);
+  }
   async function doScreenshot(){
-    try{
-      const p=await api.screenshot();
-      if(p) openPanel('网页截图', [{label:'已保存：'+p, sub:'点击打开所在文件夹', value:p}], r=>api.open_in_folder(r.value));
-      else panelNote('网页截图', '截图失败（原生接口不可用）');
-    }catch(e){ panelNote('网页截图', '截图失败：'+e); }
+    try{ resultPanel('网页截图', await api.screenshot(), '截图失败（原生接口不可用）'); }
+    catch(e){ resultPanel('网页截图', null, '截图失败：'+e); }
   }
   async function doPdf(){
-    try{
-      const p=await api.save_pdf();
-      if(p) openPanel('另存为 PDF', [{label:'已保存：'+p, sub:'点击打开所在文件夹', value:p}], r=>api.open_in_folder(r.value));
-      else panelNote('另存为 PDF', '保存失败（原生接口不可用）');
-    }catch(e){ panelNote('另存为 PDF', '保存失败：'+e); }
+    try{ resultPanel('另存为 PDF', await api.save_pdf(), '保存失败（原生接口不可用）'); }
+    catch(e){ resultPanel('另存为 PDF', null, '保存失败：'+e); }
   }
   async function doMhtml(){
-    try{
-      const p=await api.save_mhtml();
-      if(p) openPanel('另存为 MHTML', [{label:'已保存：'+p, sub:'点击打开所在文件夹', value:p}], r=>api.open_in_folder(r.value));
-      else panelNote('另存为 MHTML', '保存失败（原生接口不可用）');
-    }catch(e){ panelNote('另存为 MHTML', '保存失败：'+e); }
+    try{ resultPanel('另存为 MHTML', await api.save_mhtml(), '保存失败（原生接口不可用）'); }
+    catch(e){ resultPanel('另存为 MHTML', null, '保存失败：'+e); }
   }
   async function openExtPanel(){
     const l=await api.get_extensions()||[];
@@ -617,7 +619,7 @@ _JS = """
       if(hl){ row.labelHtml=markHtml(hl, x.title); row.subHtml=markHtml(hl, x.url); }
       rows.push(row);
     });
-    openPanel('历史记录', rows, async r=>{ if(r.act==='clear'){ api.clear_history(); histQuery=''; openHistoryPanel(); } else if(r.act==='clearData'){ const ok=await api.clear_browsing_data(); panelNote('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）'); } else api.navigate(r.value); });
+    openPanel('历史记录', rows, async r=>{ if(r.act==='clear'){ api.clear_history(); histQuery=''; openHistoryPanel(); } else if(r.act==='clearData'){ const ok=await api.clear_browsing_data(); noteOrToast('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）'); } else api.navigate(r.value); });
   }
 
   function setZoom(z){
@@ -691,7 +693,7 @@ _JS = """
     if(a==='mhtml'){closePanel();menu.classList.remove('on');doMhtml();}
     if(a==='split'){closePanel();menu.classList.remove('on');api.toggle_split();}
     if(a==='clear'){api.clear_history();}
-    if(a==='cleardata'){const ok=await api.clear_browsing_data();panelNote('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）');}
+    if(a==='cleardata'){const ok=await api.clear_browsing_data();noteOrToast('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）');}
     if(a==='reopen'){closePanel();menu.classList.remove('on');api.reopen_tab();}
     if(a==='priv'){const s=await api.get_settings();s.private=!s.private;const ns=await api.save_settings(s);state.private=!!ns.private;render();if(ns.private) api.clear_browsing_data();}
     if(a==='dark'){const s=await api.get_settings();s.dark=!s.dark;await api.save_settings(s);root.classList.toggle('dark',s.dark);}
@@ -919,7 +921,7 @@ _JS = """
     if(e.ctrlKey&&k==='h'){e.preventDefault();openHistoryPanel();return;}
     if(e.ctrlKey&&k==='j'){e.preventDefault();openDownloadsPanel();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='o'){e.preventDefault();openBookmarksPanel();return;}
-    if(e.ctrlKey&&e.shiftKey&&k==='delete'){e.preventDefault();api.clear_browsing_data();panelNote('清除浏览数据','已清除 Cookie / 缓存 / 站点存储');return;}
+    if(e.ctrlKey&&e.shiftKey&&k==='delete'){e.preventDefault();api.clear_browsing_data().then(ok=>noteOrToast('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）'));return;}
     if(e.ctrlKey&&k==='r'){e.preventDefault();api.reload();return;}
     if(e.ctrlKey&&k==='tab'){e.preventDefault(); if(state.tabs.length>1){ const n=(state.active+(e.shiftKey?-1:1)+state.tabs.length)%state.tabs.length; api.activate_tab(n); } return;}
     if(e.key==='F11'){e.preventDefault();api.toggle_fullscreen();return;}

@@ -90,8 +90,9 @@ def test_find_case_sensitivity_toggle():
 
 def test_bookmark_export_result_does_not_hijack_panel():
     js = ui.chrome_js()
-    assert "const solo=panel.style.display==='none'" in js
-    assert "else toast('已导出书签：'+p)" in js
+    assert "resultPanel" in js and "noteOrToast" in js
+    assert "else toast('已保存：'+p)" in js
+    assert "noteOrToast('清除浏览数据'" in js
 
 
 def test_find_bar_nofound_css():
