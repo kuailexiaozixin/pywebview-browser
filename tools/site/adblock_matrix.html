@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>AdBlock Matrix · PyWebView Browser</title>
+<p>blocked <span id="n">?</span>/<span id="t">?</span></p>
+<pre id="r">pending</pre>
+<script>
+  // 拦截率矩阵（口径可复现）：内置黑名单代表域逐一探测；CDP setBlockedURLs 拦截时 fetch reject。
+  var URLS = [
+    'https://www.doubleclick.net/favicon.ico',
+    'https://adservice.google.com/favicon.ico',
+    'https://www.googletagmanager.com/favicon.ico',
+    'https://www.google-analytics.com/favicon.ico',
+    'https://cdn.taboola.com/favicon.ico',
+    'https://criteo.com/favicon.ico',
+    'https://adnxs.com/favicon.ico',
+    'https://pixel.quantserve.com/favicon.ico',
+  ];
+  (function () {
+    var nb = 0, done = 0;
+    function fin() {
+      document.getElementById('n').textContent = nb;
+      document.getElementById('t').textContent = URLS.length;
+      document.getElementById('r').textContent = 'blocked=' + nb + '/' + URLS.length;
+    }
+    URLS.forEach(function (u) {
+      fetch(u, { mode: 'no-cors' })
+        .then(function () { done++; if (done === URLS.length) fin(); })
+        .catch(function () { nb++; done++; if (done === URLS.length) fin(); });
+    });
+  })();
+</script>

@@ -320,6 +320,14 @@ try {
   await waitFor(`location.href.includes('adblock.html')`, 10000);
   await waitFor(`document.getElementById('r').textContent==='blocked'`, 10000);
   check('adblock-blocks-tracker', await ev(`document.getElementById('r').textContent`, false) === 'blocked');
+  // 15b) 拦截率矩阵（测评 §20.3.2）：8 个内置黑名单代表域应全部拦截
+  await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/adblock_matrix.html')});return 1;})()`, false);
+  await waitFor(`location.href.includes('adblock_matrix.html')`, 10000);
+  const mtxt = await waitFor(`document.getElementById('r').textContent.startsWith('blocked=')`, 12000)
+    ? await ev(`document.getElementById('r').textContent`, false) : '';
+  const mm = /blocked=(\d+)\/(\d+)/.exec(mtxt || '');
+  const rate = mm ? Number(mm[1]) / Number(mm[2]) : 0;
+  check('adblock-matrix-rate', mm && rate === 1, mtxt || 'no result');
   const off = await ev(`window.pywebview.api.set_adblock(false)`, true);
   check('adblock-disable', off === true);
   await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/index.html')});return 1;})()`, false);
