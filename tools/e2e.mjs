@@ -6,6 +6,8 @@ import path from 'node:path';
 const port = Number(process.argv[2] || 9333);
 const outDir = process.argv[3] || 'docs/images';
 fs.mkdirSync(outDir, { recursive: true });
+// 本地站点 base（e2e.py 以随机端口起站，经 PWB_E2E_URL 传入）
+const BASE = (process.env.PWB_E2E_URL || 'http://localhost:8765/index.html').replace(/\/index\.html$/, '');
 
 const targets = await (await fetch(`http://localhost:${port}/json/list`)).json();
 const page = targets.find(t => t.type === 'page');
@@ -95,7 +97,7 @@ for (let i = 0; i < 20 && !favOk; i++) {
 }
 check('favicon-synced', favOk);
 check('address-bar-visible', await evalJs(`(function(){var a=document.getElementById('pwb-addr');if(!a)return false;var r=a.getBoundingClientRect();return r.width>100&&r.height>10;})()`, false));
-await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="http://localhost:8765/index.html">Index Page</A></DL>')`);
+await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="${BASE}/index.html">Index Page</A></DL>')`);
 await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.value='index';a.dispatchEvent(new Event('input',{bubbles:true}));return 1;})()`, false);
 check('addr-autocomplete-suggests', await waitFor(`getComputedStyle(document.getElementById('pwb-sugg')).display==='block' && document.querySelectorAll('#pwb-sugg div').length>=1`, 4000));
 await evalJs(`(function(){document.getElementById('pwb-addr').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1;})()`, false);
@@ -194,7 +196,7 @@ let expPath = null;
 try { expPath = await apiCall('window.pywebview.api.export_bookmarks()'); } catch (_) {}
 check('bookmark-export', !!expPath && fs.existsSync(expPath), String(expPath || ''));
 let addedN = -1;
-try { addedN = await apiCall(`window.pywebview.api.import_bookmarks('<html><body><DL><DT><A HREF="http://localhost:8765/page2.html">Imported Page2</A></DL></body></html>')`); } catch (_) {}
+try { addedN = await apiCall(`window.pywebview.api.import_bookmarks('<html><body><DL><DT><A HREF="${BASE}/page2.html">Imported Page2</A></DL></body></html>')`); } catch (_) {}
 check('bookmark-import', addedN === 1, `added=${addedN}`);
 const bms2 = await apiCall('window.pywebview.api.get_bookmarks()');
 check('bookmark-imported-listed', bms2.length === 1 && bms2[0].url.endsWith('page2.html'), `count=${bms2.length}`);
@@ -318,7 +320,7 @@ await fire(`document.querySelector('[data-act=priv]').click()`);
 await sleep(400);
 
 // 8) 新标签：导航到本地页面（不同 URL 以触发真实导航），等新页外壳重注入
-const localUrl = (process.env.PWB_E2E_URL || 'http://localhost:8765/index.html') + '?tab=2';
+const localUrl = (process.env.PWB_E2E_URL || BASE + '/index.html') + '?tab=2';
 await fire(`window.pywebview.api.new_tab(${JSON.stringify(localUrl)})`);
 check('new-tab-navigates', await waitFor(`location.href.includes('tab=2') && (${READY})`, 20000));
 st = await apiCall('window.pywebview.api.get_state()');
@@ -381,7 +383,7 @@ if (splitOk) {
 }
 
 // 12) 真实导航历史：站内链接点击 → 地址栏/后退按钮同步；原生后退返回
-await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
 check('nav-home-loaded', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 15000));
 await sleep(600);
 await fire(`(function(){var a=document.getElementById('to-page2'); if(a) a.click(); return !!a;})()`);
@@ -399,7 +401,7 @@ const stB = await apiCall('window.pywebview.api.get_state()');
 check('blank-tab-added', stB.tabs.length === beforeTabs + 1, `tabs=${beforeTabs}->${stB.tabs.length}`);
 await shot('22-blank-new-tab.png');
 const before2 = stB.tabs.length;
-await fire(`(function(){window.open('http://localhost:8765/index.html?fromopen=1');return 1;})()`);
+await fire(`(function(){window.open('${BASE}/index.html?fromopen=1');return 1;})()`);
 check('window-open-new-tab', await waitFor(`location.href.includes('fromopen=1') && (${READY})`, 15000));
 await sleep(400);
 const stW = await apiCall('window.pywebview.api.get_state()');
@@ -450,7 +452,7 @@ for (let i = 0; i < 20 && !newTabOk; i++) {
 }
 check('new-tab-button-works', newTabOk);
 check('new-tab-toolbar-alive', (await evalJs(READY, false)) === true);
-await fire(`(function(){var q=document.getElementById('q'); if(!q) return 0; q.value='http://localhost:8765/page2.html'; document.getElementById('f').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})); return 1;})()`);
+await fire(`(function(){var q=document.getElementById('q'); if(!q) return 0; q.value='${BASE}/page2.html'; document.getElementById('f').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})); return 1;})()`);
 check('ntp-search-navigate-toolbar', await waitFor(`location.href.includes('page2.html') && (${READY})`, 15000));
 await shot('30-same-url-nav-fixed.png');
 
@@ -467,14 +469,14 @@ for (let i = 0; i < 15 && !closeOthersOk; i++) {
 check('tab-close-others', closeOthersOk);
 
 // 13.4) 书签拖拽排序（API 逻辑：reorder_bookmark）
-await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="http://localhost:8765/index.html">Index Page</A></DL>')`);
+await apiCall(`window.pywebview.api.import_bookmarks('<DL><DT><A HREF="${BASE}/index.html">Index Page</A></DL>')`);
 const reordered = await apiCall('window.pywebview.api.reorder_bookmark(1, 0)');
 const bAfter = await apiCall('window.pywebview.api.get_bookmarks()');
 check('bookmark-reorder', reordered === true && bAfter.length >= 2 && bAfter[0].url.endsWith('/index.html'), `first=${bAfter[0] && bAfter[0].url}`);
 
 // 加载指示器存在 + 加载后隐藏（Edge 对齐；本地页加载快，只验隐藏确定性）
 check('loadbar-exists', await evalJs(`!!document.getElementById('pwb-loadbar')`, false));
-await fire(`window.pywebview.api.navigate('http://localhost:8765/page2.html')`);
+await fire(`window.pywebview.api.navigate('${BASE}/page2.html')`);
 await waitFor(`location.href.includes('page2.html') && (${READY})`, 12000);
 check('loadbar-hides-on-loaded', await evalJs(`!document.getElementById('pwb-loadbar').classList.contains('on')`, false));
 await fire(`document.querySelector('[data-act=hist]').click()`);
@@ -505,14 +507,14 @@ check('tab-search-escape-clears', await waitFor(`document.querySelectorAll('#pwb
 check('addr-clear-shows', await evalJs(`(function(){var a=document.getElementById('pwb-addr'),c=document.getElementById('pwb-addr-clear'); return !!a&&!!c&&(c.style.display!=='none')&&!!a.value;})()`, false));
 await fire(`document.getElementById('pwb-addr-clear').click()`);
 check('addr-clear-empties', await waitFor(`document.getElementById('pwb-addr').value===''`, 3000));
-await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
 await waitFor(READY, 10000);
 
 // 安全图标（Edge 对齐）：https→闭合锁，http→开锁
 await fire(`window.pywebview.api.navigate('https://example.com/')`);
 check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
-await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
 check('addr-open-icon-http', await waitFor(`location.href.startsWith('http://') && !document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
-await fire(`window.pywebview.api.navigate('http://localhost:8765/index.html')`);
+await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
 await waitFor(READY, 10000);
 finish();

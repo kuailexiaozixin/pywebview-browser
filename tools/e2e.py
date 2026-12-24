@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "tools" / "site"
 DEMO_EXT = ROOT / "tools" / "demo_ext"
 E2E_DATA = ROOT / "_e2e_data"
-HTTP_PORT = 8765
 CDP_PORT = 9333
 
 
@@ -31,20 +30,21 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
 
 def start_site():
+    """随机端口起本地站点（固定端口易被其他进程占用）。"""
     handler = functools.partial(Quiet, directory=str(SITE))
     socketserver.TCPServer.allow_reuse_address = True
-    srv = socketserver.TCPServer(("127.0.0.1", HTTP_PORT), handler)
+    srv = socketserver.TCPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
 
 
-def prepare_data():
+def prepare_data(page_url):
     if E2E_DATA.exists():
         shutil.rmtree(E2E_DATA)
     (E2E_DATA / "extensions").mkdir(parents=True)
     shutil.copytree(DEMO_EXT, E2E_DATA / "extensions" / "demo")
     (E2E_DATA / "data.json").write_text(
-        json.dumps({"settings": {"home": f"http://localhost:{HTTP_PORT}/index.html"}}), encoding="utf-8"
+        json.dumps({"settings": {"home": page_url}}), encoding="utf-8"
     )
 
 
@@ -65,10 +65,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--shots", default=str(ROOT / "docs" / "images"))
     args = ap.parse_args()
-    start_site()
-    prepare_data()
+    srv = start_site()
+    page_url = f"http://localhost:{srv.server_address[1]}/index.html"
+    prepare_data(page_url)
     env = dict(os.environ, PWB_DATA_DIR=str(E2E_DATA), PWB_CDP_PORT=str(CDP_PORT),
-               PWB_E2E_URL=f"http://localhost:{HTTP_PORT}/index.html")
+               PWB_E2E_URL=page_url)
     proc = subprocess.Popen([sys.executable, str(ROOT / "main.py")], cwd=str(ROOT), env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
