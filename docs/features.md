@@ -606,3 +606,12 @@
   - `app.py::_apply_profile_flags`：UI 线程把三设置落到 `core.Profile` 原生属性；非法档位回落 Balanced；启动时与 native actions 注册同时应用。
   - `ui.py`：菜单三个控件 + onchange 走 `api.set_profile_flag`，toast 反馈。
 - **测试**：`tests/test_controller.py` 2 例（持久化/未知键拒绝）、`tests/test_app.py` 2 例（默认值/非法回落，`_test_tp` 枚举替身注入）、`tests/test_ui.py` 2 例（HTML/JS 断言）、e2e 3 项真实点击（profile-flag-defaults/pwautosave-toggled-off/tracking-prevention-strict）+ 截图 `32-settings-profile.png`。
+
+## 72. 商店安装闭环验证（真实网络，对标 SimpleBrowser）
+
+- **用**：扩展管理面板「从商店安装」→ 输入 Chrome/Edge 商店扩展 ID（32 位 `[a-p]`）→ 自动下载 CRX → 解包 → 原生加载。
+- **实现**：
+  - `controller.install_extension_store(ext_id, store)`：校验 ID → `urllib` 下载 CRX（Chrome `clients2.google.com`/Edge `edge.microsoft.com`）→ `extensions.unpack_crx`（CRX3 解包）→ 落盘 `extensions/<id前9位>` → `ext_reload` 热加载。
+  - e2e 真实网络用例：uBlock Origin Lite（`ddkjiahejlhfcafbddmgiahcphecmpfh`，~9MB）下载 + 解包 + 出现在扩展列表 + 可移除。
+- **测试**：`tools/e2e_real.mjs` §16 三项断言（store-install-added/enabled/removable）；采用 fire-and-forget + apiCall 轮询模式——CRX 下载期间 `ext_reload` 会销毁页面执行上下文，直接 `await` 会报 "Execution context was destroyed"，改为非阻塞 `fire()` 安装 + 轮询 `get_extensions()` 结果（`window.__e2e_val` 中转）。
+
