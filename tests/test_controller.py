@@ -603,6 +603,16 @@ def test_close_tabs_right(ctl):
     assert ctl.close_tabs_right(9) is not None  # 越界安全
 
 
+def test_close_tabs_right_identity_among_identical_tabs(ctl):
+    """回归：活动标签在右侧被关时，新活动位置按对象同一性解析——
+    多枚同字段标签（如多个同 URL 新建标签）下，值相等会把活动误落到第一个相等标签。"""
+    n0 = len(ctl.get_state()["tabs"])
+    for _ in range(4):
+        ctl.new_tab("https://a.example")  # 4 枚字段完全相同的标签
+    st = ctl.close_tabs_right(n0 + 2)  # 活动 = 最后一枚（右侧被关）→ 留在最右存活标签
+    assert st["active"] == n0 + 2  # 修复前 list.index() 值相等误命中第一个同 URL 标签
+
+
 def test_reorder_bookmark_persists(ctl, tmp_path):
     for u in ("https://a.com", "https://b.com"):
         ctl.navigate(u)

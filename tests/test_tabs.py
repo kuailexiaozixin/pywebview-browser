@@ -52,6 +52,18 @@ def test_close_background_tab_keeps_active():
     assert len(m.tabs) == 1
 
 
+def test_close_background_keeps_active_among_identical_tabs():
+    """回归：活动标签定位必须按对象同一性，不得用 dataclass 值相等——
+    多枚同字段标签（如多个同 URL 新建标签）下，关左侧标签会把活动误切到值相等的前邻。"""
+    m = TabManager()
+    m.add("https://x.example")
+    b = m.add("https://x.example")
+    c = m.add("https://x.example")
+    m.activate(2)
+    m.close(0)
+    assert m.index == 1 and m.active() is c  # 修复前 list.index() 值相等误命中 b
+
+
 def test_activate_out_of_range_is_noop():
     m = TabManager()
     m.add("https://a.com")
@@ -192,6 +204,18 @@ def test_reorder_tabs_keeps_active():
     m.reorder(-1, 0)
     assert [t.url for t in m.tabs] == ["https://a.com", "https://c.com", "https://b.com"]
     assert m.active().url == "https://b.com"
+
+
+def test_reorder_keeps_active_among_identical_tabs():
+    """回归：拖动排序后按对象同一性解析活动标签——
+    两枚同字段标签下 reorder 会把活动误切到值相等的那枚。"""
+    m = TabManager()
+    a = m.add("https://x.example")
+    m.add("https://x.example")  # b（字段与 a 完全相同）
+    m.activate(0)  # active = a
+    m.reorder(1, 0)  # [b, a]
+    assert [t.url for t in m.tabs] == ["https://x.example", "https://x.example"]
+    assert m.index == 1 and m.active() is a  # 修复前 list.index() 值相等误命中 b（index 0）
 
 
 def test_from_state_skips_malformed_tab_entries():

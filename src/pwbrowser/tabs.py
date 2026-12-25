@@ -52,11 +52,14 @@ class TabManager:
             return
         active = self.tabs[self.index]
         del self.tabs[i]
-        # 保持活动标签不变（Edge 对齐）；关活动标签则提拔右侧邻页
-        if i == self.index or active not in self.tabs:
-            self.index = min(i, len(self.tabs) - 1) if self.tabs else -1
+        # 保持活动标签不变（Edge 对齐）；关活动标签则提拔右侧邻页。
+        # 用对象同一性定位（dataclass 值相等的标签必须区分）：
+        if not self.tabs:
+            self.index = -1
+        elif i == self.index:
+            self.index = min(i, len(self.tabs) - 1)
         else:
-            self.index = self.tabs.index(active)
+            self.index = next((k for k, t in enumerate(self.tabs) if t is active), self.index)
 
     def reorder(self, old: int, new: int) -> None:
         if not (0 <= old < len(self.tabs)) or not (0 <= new < len(self.tabs)) or old == new:
@@ -65,7 +68,7 @@ class TabManager:
         tab = self.tabs.pop(old)
         self.tabs.insert(new, tab)
         if active_tab is not None:
-            self.index = self.tabs.index(active_tab)
+            self.index = next((k for k, t in enumerate(self.tabs) if t is active_tab), 0)
 
     def navigate(self, url: str) -> None:
         tab = self.active()

@@ -263,8 +263,9 @@ out.focus = await ev(`(function(){
   var cands=[document.querySelector('[data-act=back]'),document.querySelector('[data-act=home]'),document.querySelector('[data-act=menu]')].filter(Boolean);
   var b=cands.find(x=>!x.disabled)||cands[0]; if(!b) return {ok:false,why:'no buttons'};
   b.focus();
+  if(document.activeElement!==b) b.focus();  // 偶发首次 focus 无效 → 重试
   var cs=getComputedStyle(b);
-  return {ok: cs.outlineStyle!=='none' && parseFloat(cs.outlineWidth)>0, act:b.getAttribute('data-act')||b.tagName, disabled:!!b.disabled, style: cs.outlineStyle, width: cs.outlineWidth};
+  return {ok: document.activeElement===b && cs.outlineStyle!=='none' && parseFloat(cs.outlineWidth)>0, act:b.getAttribute('data-act')||b.tagName, focused:document.activeElement===b, disabled:!!b.disabled, style: cs.outlineStyle, width: cs.outlineWidth};
 })()`, false);
 
 // 3) 隐私模式：开启后导航不写入历史；原生 ClearBrowsingDataAsync 可用

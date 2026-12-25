@@ -162,7 +162,8 @@ class Controller:
         del self._closed[:-20]
         right = [t for t in right if t.pinned or not t.url]
         self.tabs.tabs = keep + right
-        self.tabs.index = self.tabs.tabs.index(active) if active in self.tabs.tabs else min(idx, len(self.tabs.tabs) - 1)
+        ni = next((k for k, t in enumerate(self.tabs.tabs) if t is active), -1)  # 同一性定位（值相等标签不误认）
+        self.tabs.index = ni if ni >= 0 else min(idx, len(self.tabs.tabs) - 1)
         self._after_navigate(self.tabs.active().url if self.tabs.tabs else "")
         return self.get_state()
 
