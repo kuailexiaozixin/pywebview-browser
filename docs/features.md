@@ -519,9 +519,11 @@
 ## 62. 标签固定 + 标签静音（Edge/Chrome 对齐）
 
 - **固定标签**：右键标签 →「固定标签 / 取消固定标签」；固定标签自动排到标签条最前并显示 📌；状态写入会话，恢复后保持。
+- **固定标签关闭 = 重置而非移除**（Edge/Chrome/dsurf ZenPinnedTabManager 对标）：点 × 不删除标签，而是把 URL/前进栈重置回固定瞬间记录的 `pinned_url`（活动固定标签的内容随之跟随重置）；不进「最近关闭」列表（Ctrl+Shift+T 不重开）。取消固定时 `pinned_url` 清空。
+- **标签活动位解析按对象同一性**：`close/reorder/close_right` 中活动标签定位用 `is`（非 dataclass 值相等）——多枚字段相同的标签（如同 URL 新建）不会再让活动标签悄悄错切到另一枚。
 - **静音标签**：右键标签 →「静音标签 / 取消静音」；标签显示 🔇；当前活动标签调用 WebView2 `CoreWebView2.IsMuted`（失败回退 `SetIsMuted`），非活动标签仅记录状态（虚拟标签模型）。
-- **实现**：`tabs.Tab.pinned/muted` + `state()/from_state()`；`controller.set_tab_pinned/set_tab_muted`；`ui.render` 固定优先排序与图标；`app._native_mute` 注册原生动作。
-- **测试**：`test_tabs.py::test_pinned_and_muted_roundtrip`、`test_controller.py::test_set_tab_pinned_and_muted_persist`、`test_ui.py::test_tab_pin_and_mute_ui`；`tools/eval.py::E21-tab-pin-mute` 验证持久化 + DOM 图标，截图 `docs/images/62-tab-pin-mute.png`。
+- **实现**：`tabs.Tab.pinned/pinned_url/muted` + `state()/from_state()`；`controller.set_tab_pinned/set_tab_muted/close_tab(固定分支)/close_tabs_right`；`ui.render` 固定优先排序与图标；`app._native_mute` 注册原生动作。
+- **测试**：`test_tabs.py::test_pinned_and_muted_roundtrip / test_close_background_keeps_active_among_identical_tabs / test_reorder_keeps_active_among_identical_tabs`、`test_controller.py::test_pinned_tab_close_resets_to_pinned_url / test_unpinned_tab_close_still_recorded / test_close_tabs_right_identity_among_identical_tabs`、`test_ui.py::test_pinned_tab_close_resets_not_removes`；`tools/eval.py::E21-tab-pin-mute`、`tools/e2e_real.mjs::pinned-close-resets` 验证持久化 + DOM 图标 + 真实右键固定后关闭。
 
 ## 63. 复制标签页（Edge/Chrome 对齐）
 

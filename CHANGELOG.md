@@ -8,7 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Pinned-tab close = reset to pinned URL and keep the tab (Edge/Chrome/dsurf ZenPinnedTabManager parity); `pinned_url` recorded at pin time, cleared on unpin, exposed in `get_state`; active pinned tab content follows the reset; excluded from recently-closed.
+- Pinned-tab real-input e2e (`pinned-close-resets`) via exact-text context-menu matching and `apiCall` polling.
 - Tab drag-and-drop reorder (`TabManager.reorder`, `reorder_tab` API); real-input e2e timing hardening.
+
+### Fixed
+- Tab strip layout: the custom scroll `‹`/`›` buttons sat on separate rows (container lacked flex) and duplicated the native scrollbar arrows; removed in favor of a native thin scrollbar inside `#pwb-tabstrip` (flex + `min-width:0`).
+- Active-tab resolution used dataclass value equality instead of object identity in `close`/`reorder`/`close_tabs_right`: among identical tabs (e.g. several new tabs at the same URL) the active tab could silently switch.
+- `get_state()` did not expose `pinned_url`.
+- Flaky e2e: js_api Promise checks via `waitFor` (never true) replaced with `apiCall`; Ctrl+H/menu-close/adblock-matrix/`set_adblock` retries; eval E7 focuses an enabled button and re-verifies `activeElement`.
 - Panel keyboard navigation (↑/↓/Enter); low-memory mode toggle in menu (persisted, restart-required).
 - Real-input e2e suite (`tools/e2e_real.py`, 53 checks): real CDP mouse/keyboard/right-click covering every button.
 - Memory optimizations: default Low memory target, suspend on minimize (`TrySuspendAsync`), `PWB_MEM_LOW=1` low-memory mode (`--disable-gpu` + V8 heap cap), `PWB_BROWSER_ARGS` passthrough, download-op release, tab history stack cap (200); perf harness reports process-tree memory.
