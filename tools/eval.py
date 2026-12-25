@@ -174,7 +174,7 @@ def main() -> int:
         check("E6-a11y-accessible-names", a11y.get("missing") == [],
               f"total={a11y.get('total')} missing={a11y.get('missing')}")
         focus = out.get("focus") or {}
-        check("E7-a11y-focus-visible", bool(focus.get("ok")), f"{focus.get('style')} {focus.get('width')}")
+        check("E7-a11y-focus-visible", bool(focus.get("ok")), f"{focus.get('act')} disabled={focus.get('disabled')} {focus.get('style')} {focus.get('width')}")
         check("E8-privacy-no-history", bool(out.get("privacy_history_unchanged")))
         check("E9-clear-browsing-data", bool(out.get("clear_data_ok")))
         check("E13-private-hides-favorites", bool(out.get("private_fav_hidden")))
@@ -182,9 +182,9 @@ def main() -> int:
         check("E10-virtual-tabs-memory", out.get("tabs_after_5", 0) >= 5
               and out.get("tabs_after_20", 0) >= 21 and delta <= 60,
               f"tabs5={out.get('tabs_after_5')} tabs20={out.get('tabs_after_20')} delta={delta}MB ({mem1}->{mem20})")
-        tsb = out.get("tab_scroll_buttons") or {}
-        check("E26-tab-scroll-buttons", tsb.get("overflow") is True,
-              f"overflow={tsb.get('overflow')} l={tsb.get('l')} r={tsb.get('r')}")
+        tsb = out.get("tab_scroll") or {}
+        check("E26-tab-scroll-native", tsb.get("overflow") is True,
+              f"overflow={tsb.get('overflow')}（原生细滚动条）")
         check("E20-command-bar-real-keys", out.get("command_ok"),
               f"opened={out.get('command_opened')} rows={out.get('command_rows')} "
               f"active={out.get('command_active')} err={out.get('command_err')}")

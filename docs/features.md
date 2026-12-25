@@ -539,12 +539,15 @@
 - **实现**：`ui.py` 快捷键分支；`controller.toggle_private/toggle_fullscreen`；`app._toggle_fullscreen` 注册原生动作。
 - **测试**：`test_controller.py::test_toggle_private_flips_setting` / `test_fullscreen_dispatches_native`、`test_ui.py::test_fullscreen_and_private_shortcuts`；`tools/eval.py::E23-shortcuts-fullscreen-private` 验证原生全屏 API + 键盘事件隐私窗口，截图 `docs/images/64-fullscreen-private.png`。
 
-## 65. 标签条滚动按钮 + 关闭按钮悬停显示（Edge UI 对齐）
+## 65. 标签条滚动 + 关闭按钮悬停显示（Edge UI 对齐）
 
-- **滚动按钮**：标签溢出时 `#pwb-tabstrip` 左右出现 `‹`/`›`（`scrollBy({left:±220,behavior:'smooth'})`），无溢出隐藏；活动标签自动滚动可见。
+- **滚动**：标签溢出时显示原生细横向滚动条（`#pwb-tabs` `overflow-x:auto` + `::-webkit-scrollbar` 高 5px）；
+  曾加自定义大 ‹/› 按钮，因其与滚动条端钮功能重复、且旧布局（`#pwb-main` 非 flex 容器）下各占一整行，
+  按用户反馈移除；`#pwb-tabstrip`（flex + `min-width:0`）保证 `#pwb-tabs` 可横向收缩滚动。
+- **活动标签自动滚动**：`render()` 中 `scrollIntoView({block:'nearest',inline:'nearest'})`。
 - **关闭按钮悬停**：`#pwb-tab b` 默认 `opacity:0`，悬停或活动标签时显示（Edge 行为）。
-- **实现**：`ui.py` CSS + `render()` 内联滚动检测 + 按钮 click；HTML `#pwb-tabstrip` 包裹 `#pwb-tabs`。
-- **测试**：`test_ui.py::test_tab_scroll_buttons_and_close_on_hover`；`tools/eval.py::E26-tab-scroll-buttons` 在 21 标签下验证 overflow 检测与按钮状态。
+- **实现**：`ui.py` CSS（`#pwb-tabstrip`/`#pwb-tabs` 滚动条样式）；无自定义滚动按钮 JS。
+- **测试**：`test_ui.py::test_tab_scroll_native_only`；`tools/eval.py::E26-tab-scroll-native` 在 21 标签下验证 overflow 检测。
 
 ## 66. 窗口尺寸持久化（对标 Edge）
 

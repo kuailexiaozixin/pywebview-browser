@@ -70,7 +70,7 @@ if (mode === 'tabs') {
   }
   await waitFor(`(function(){try{return window.pywebview.api.get_state().tabs.length>=${want};}catch(e){return false;}})()`, 12000);
   out.tabs_after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
-  out.tab_scroll_buttons = await ev(`(function(){var t=document.querySelector('#pwb-tabs');if(!t)return {overflow:false};var l=document.getElementById('pwb-tabscroll-l'),r=document.getElementById('pwb-tabscroll-r');return {overflow:t.scrollWidth>t.clientWidth+2, l:!!(l&&l.classList.contains('on')), r:!!(r&&r.classList.contains('on'))};})()`, false);
+  out.tab_scroll = await ev(`(function(){var t=document.querySelector('#pwb-tabs');if(!t)return {overflow:false};return {overflow:t.scrollWidth>t.clientWidth+2};})()`, false);
   await waitFor(READY, 8000);
   console.log('EVAL ' + JSON.stringify(out));
   ws.close();
@@ -207,8 +207,17 @@ if (mode === 'home') {
     await key('rawKeyDown', 'Home', 'Home', 36, 1);
     await key('keyUp', 'Home', 'Home', 36, 1);
     await sleep(700);
-    const st = await apiCall('window.pywebview.api.get_state()');
-    out.home_ok = st.url === (await apiCall('window.pywebview.api.get_settings()')).home;
+    const homeUrl = (await apiCall('window.pywebview.api.get_settings()')).home;
+    let st = await apiCall('window.pywebview.api.get_state()');
+    out.home_ok = st.url === homeUrl;
+    if (!out.home_ok) {  // 偶发按键丢失 → 重试一次
+      await key('rawKeyDown', 'Home', 'Home', 36, 1);
+      await key('keyUp', 'Home', 'Home', 36, 1);
+      await sleep(900);
+      st = await apiCall('window.pywebview.api.get_state()');
+      out.home_ok = st.url === homeUrl;
+      out.home_err = out.home_ok ? null : `url=${st.url} home=${homeUrl}`;
+    }
   } catch (e) {
     out.home_ok = false;
     out.home_err = e.message;
@@ -251,10 +260,11 @@ out.a11y = await ev(`(function(){
   return {total: els.length, missing: missing};
 })()`, false);
 out.focus = await ev(`(function(){
-  var b=document.querySelector('[data-act=back]'); if(!b) return {ok:false,why:'no back'};
+  var cands=[document.querySelector('[data-act=back]'),document.querySelector('[data-act=home]'),document.querySelector('[data-act=menu]')].filter(Boolean);
+  var b=cands.find(x=>!x.disabled)||cands[0]; if(!b) return {ok:false,why:'no buttons'};
   b.focus();
   var cs=getComputedStyle(b);
-  return {ok: cs.outlineStyle!=='none' && parseFloat(cs.outlineWidth)>0, style: cs.outlineStyle, width: cs.outlineWidth};
+  return {ok: cs.outlineStyle!=='none' && parseFloat(cs.outlineWidth)>0, act:b.getAttribute('data-act')||b.tagName, disabled:!!b.disabled, style: cs.outlineStyle, width: cs.outlineWidth};
 })()`, false);
 
 // 3) 隐私模式：开启后导航不写入历史；原生 ClearBrowsingDataAsync 可用

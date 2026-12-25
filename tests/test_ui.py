@@ -120,6 +120,13 @@ def test_tab_close_button_refreshes_state():
     assert "api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
 
 
+def test_pinned_tab_close_resets_not_removes():
+    """固定标签关闭 = 重置到固定 URL 并保留（Edge/dsurf ZenPinnedTabManager 对标）。"""
+    js = ui.chrome_js()
+    # close_tab 对 pinned 标签走 reset 分支（controller 层已测）；UI 关闭按钮统一走 close_tab
+    assert "api.close_tab(i).then(s=>{ if(s){ state=Object.assign(state,s); render(); } })" in js
+
+
 def test_state_poll_watches_tab_changes():
     """轮询条件含标签数/活动索引变化：关标签（URL 不变）时也能重渲染（修复：close 后轮询盲区）。"""
     js = ui.chrome_js()
@@ -186,13 +193,18 @@ def test_ctrl_s_save_page_shortcut():
     assert "e.ctrlKey&&k==='s'" in js and "doMhtml();return" in js
 
 
-def test_tab_scroll_buttons_and_close_on_hover():
+def test_tab_scroll_native_only():
+    """标签溢出滚动只用原生滚动条（用户反馈：自定义大 ‹/› 与原生滚动条端钮功能重复）。
+    flex 容器 + min-width:0 使 #pwb-tabs 可横向滚动；无 pwb-tabscroll 按钮。"""
     js = ui.chrome_js()
+    html = ui._HTML
     css = ui._CSS
-    assert "pwb-tabscroll-l" in js and "pwb-tabscroll-r" in js
-    assert "tabsEl.scrollWidth>tabsEl.clientWidth" in js
-    assert "scrollBy({left:-220" in js and "scrollBy({left:220" in js
-    assert "opacity:0;padding:0 2px" in css and "#pwb-tab.on b{opacity:.7" in css
+    assert 'id="pwb-tabstrip"' in html
+    assert "pwb-tabscroll" not in html and "pwb-tabscroll" not in js
+    assert "#pwb-tabstrip{display:flex;align-items:center" in css
+    assert "#pwb-tabs{flex:1;min-width:0;" in css and "overflow-x:auto" in css
+    assert "::-webkit-scrollbar" in css  # 细滚动条（Edge 风格）
+    assert "opacity:0;padding:0 2px" in css and "#pwb-tab.on b{opacity:.7" in css  # 关闭按钮 hover 显示
 
 
 def test_tab_group_rendered_in_header():

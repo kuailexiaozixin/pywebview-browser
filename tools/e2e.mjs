@@ -108,10 +108,11 @@ await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.
 check('addr-autocomplete-suggests', await waitFor(`getComputedStyle(document.getElementById('pwb-sugg')).display==='block' && document.querySelectorAll('#pwb-sugg div').length>=1`, 4000));
 await evalJs(`(function(){document.getElementById('pwb-addr').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1;})()`, false);
 check('addr-autocomplete-keyboard-select', await waitFor(`document.querySelector('#pwb-sugg div.sel')`, 3000));
-await evalJs(`(function(){document.getElementById('pwb-addr').blur();return 1;})()`, false);
+await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.blur();return 1;})()`, false);  // 先 focus 确保 blur 事件真实触发
 await sleep(400);
 let hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
 if (!hid) { await sleep(600); hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false); }
+if (!hid) console.log('DEBUG sugg-hide: display=' + await evalJs(`getComputedStyle(document.getElementById('pwb-sugg')).display`, false) + ' focused=' + await evalJs(`document.activeElement&&document.activeElement.id`, false) + ' suggItems=' + await evalJs(`document.querySelectorAll('#pwb-sugg div').length`, false));
 check('addr-autocomplete-hides-on-blur', hid);
 await shot('01-home.png');
 
@@ -551,6 +552,8 @@ await fire(`window.pywebview.api.navigate('https://example.com/')`);
 check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
 await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
 check('addr-open-icon-http', await waitFor(`location.href.startsWith('http://') && !document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
-await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
+await waitFor(READY, 10000);
+try { await fire(`window.pywebview.api.navigate('${BASE}/index.html')`); }
+catch (_) { await sleep(500); await fire(`window.pywebview.api.navigate('${BASE}/index.html')`); }  // 导航窗口期 pywebview 短暂未就绪
 await waitFor(READY, 10000);
 finish();

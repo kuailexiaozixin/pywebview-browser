@@ -11,10 +11,7 @@ _CSS = """
 background:var(--chrome);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 #pwb.dark{--chrome:#202020;--surface:#2b2b2b;--fg:#f3f3f3;--mut:#a0a0a0;--line:#3d3d3d;--hi:#4da3ff;--tabhover:#333333}
 #pwb-tabstrip{display:flex;align-items:center;gap:2px;padding:6px 4px 0 8px}
-#pwb-tabscroll{display:none;width:22px;height:28px;border:none;background:none;color:var(--mut);cursor:pointer;border-radius:6px;flex:none;font-size:15px}
-#pwb-tabscroll:hover{background:var(--tabhover);color:var(--fg)}
-#pwb-tabscroll.on{display:inline-flex;align-items:center;justify-content:center}
-#pwb-tabs{flex:1;display:flex;align-items:center;gap:2px;padding:0 4px;overflow-x:auto}
+#pwb-tabs{flex:1;min-width:0;display:flex;align-items:center;gap:2px;padding:0 4px;overflow-x:auto}
 #pwb-tab{display:inline-flex;align-items:center;gap:6px;max-width:200px;padding:6px 10px;border-radius:8px 8px 0 0;
 cursor:default;white-space:nowrap;flex:none}
 #pwb-tab:hover{background:var(--tabhover)}
@@ -102,6 +99,9 @@ font:12px "Segoe UI",system-ui;pointer-events:none}
 #pwb-main{position:relative}
 #pwb.vtabs #pwb-tabs{position:fixed;left:0;top:0;bottom:0;width:196px;padding:8px 6px;flex-direction:column;
 align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--chrome);border-right:1px solid var(--line);z-index:2147483646}
+#pwb-tabs::-webkit-scrollbar{height:5px}
+#pwb-tabs::-webkit-scrollbar-thumb{background:var(--mut);border-radius:3px}
+#pwb-tabs::-webkit-scrollbar-track{background:transparent}
 #pwb.vtabs #pwb-main{margin-left:196px}
 #pwb.vtabs #pwb-tab{max-width:none;width:100%;border-radius:6px;padding:7px 9px}
 #pwb.vtabs #pwb-tab.on{background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.08)}
@@ -148,10 +148,8 @@ _HTML = """
     <span class="pwb-sb-sep"></span>
     <button data-act="sbclose" title="关闭侧边栏" aria-label="关闭侧边栏"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   </div>
-  <div id="pwb-main">
-    <button id="pwb-tabscroll-l" aria-label="向左滚动标签" title="向左滚动">‹</button>
+  <div id="pwb-tabstrip">
     <div id="pwb-tabs"></div>
-    <button id="pwb-tabscroll-r" aria-label="向右滚动标签" title="向右滚动">›</button>
   </div>
   <div id="pwb-toast"></div>
   <div id="pwb-main">
@@ -372,8 +370,6 @@ _JS = """
     });
     const actEl=tabsEl.querySelector('.on');
     if(actEl&&actEl.scrollIntoView){ try{ actEl.scrollIntoView({block:'nearest',inline:'nearest'}); }catch(e){} }
-    const sl=document.getElementById('pwb-tabscroll-l'), sr=document.getElementById('pwb-tabscroll-r');
-    if(sl&&sr){ const over=tabsEl.scrollWidth>tabsEl.clientWidth+2; sl.classList.toggle('on',over&&tabsEl.scrollLeft>2); sr.classList.toggle('on',over&&tabsEl.scrollLeft+tabsEl.clientWidth<tabsEl.scrollWidth-2); }
     const plus=document.createElement('button'); plus.id='pwb-new'; plus.textContent='＋'; plus.title='新建标签 (Ctrl+T)'; plus.setAttribute('aria-label','新建标签页');
     plus.onclick=()=>{ api.new_tab().then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); };
     tabsEl.appendChild(plus);
@@ -407,9 +403,6 @@ _JS = """
     const lb=document.getElementById('pwb-loadbar'); if(lb) lb.classList.toggle('on', !!state.loading);
     if(sbEl) applySidebar();
   }
-  const slBtn=document.getElementById('pwb-tabscroll-l'), srBtn=document.getElementById('pwb-tabscroll-r');
-  if(slBtn) slBtn.onclick=()=>{ tabsEl.scrollBy({left:-220,behavior:'smooth'}); };
-  if(srBtn) srBtn.onclick=()=>{ tabsEl.scrollBy({left:220,behavior:'smooth'}); };
   window.__pwb_sync=s=>{Object.assign(state,s);render();};
 
   let panelSel=-1;

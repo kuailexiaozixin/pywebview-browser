@@ -1,6 +1,6 @@
 {
-  "date": "2026-12-25 02:26:16",
-  "mode": "dev",
+  "date": "2026-12-25 10:39:33",
+  "mode": "exe",
   "checks": [
     {
       "name": "E1-single-dependency",
@@ -10,7 +10,7 @@
     {
       "name": "E2-bundle-size",
       "ok": true,
-      "detail": "25.13 MB (<=40, 排除运行时 data/)"
+      "detail": "25.14 MB (<=40, 排除运行时 data/)"
     },
     {
       "name": "E3-contrast-AA",
@@ -20,7 +20,7 @@
     {
       "name": "E24-startup-ms",
       "ok": true,
-      "detail": "1643ms"
+      "detail": "1645ms"
     },
     {
       "name": "E4-engine-version",
@@ -40,7 +40,7 @@
     {
       "name": "E12-page-load-ms",
       "ok": true,
-      "detail": "page_load_ms=41 err=None"
+      "detail": "page_load_ms=64 err=None"
     },
     {
       "name": "E14-api-latency-ms",
@@ -75,12 +75,12 @@
     {
       "name": "E6-a11y-accessible-names",
       "ok": true,
-      "detail": "total=52 missing=[]"
+      "detail": "total=50 missing=[]"
     },
     {
       "name": "E7-a11y-focus-visible",
       "ok": true,
-      "detail": "solid 2px"
+      "detail": "back disabled=False solid 2px"
     },
     {
       "name": "E8-privacy-no-history",
@@ -100,12 +100,12 @@
     {
       "name": "E10-virtual-tabs-memory",
       "ok": true,
-      "detail": "tabs5=5 tabs20=21 delta=-360.6MB (677.2->316.6)"
+      "detail": "tabs5=5 tabs20=21 delta=-438.0MB (737.6->299.6)"
     },
     {
-      "name": "E26-tab-scroll-buttons",
+      "name": "E26-tab-scroll-native",
       "ok": true,
-      "detail": "overflow=True l=True r=True"
+      "detail": "overflow=True（原生细滚动条）"
     },
     {
       "name": "E20-command-bar-real-keys",
@@ -138,9 +138,9 @@
     "contrast_min": 5.41,
     "cdp_domains": 35,
     "engine": "Edg/159.0.4402.78",
-    "mem_before_mb": 677.2,
-    "mem_after_mb": 316.6,
-    "mem_tabs_delta_mb": -360.6,
+    "mem_before_mb": 737.6,
+    "mem_after_mb": 299.6,
+    "mem_tabs_delta_mb": -438.0,
     "tabs_after_5": 5,
     "tabs_after_20": 21,
     "tabs5": 5,
@@ -148,7 +148,7 @@
     "adblock": "not implemented (0% tracker blocking by design)"
   },
   "a11y": {
-    "total": 52,
+    "total": 50,
     "missing": []
   }
 }
