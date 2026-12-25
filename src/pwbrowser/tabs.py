@@ -17,6 +17,7 @@ class Tab:
     group: str = ""
     color: str = ""
     pinned: bool = False
+    pinned_url: str = ""  # 固定瞬间记录的 URL（关闭固定标签=重置回该 URL，Edge/dsurf 对标）
     muted: bool = False
     custom_title: str = ""  # 用户重命名（页面标题同步不覆盖；空串=未重命名）
 
@@ -117,7 +118,7 @@ class TabManager:
         return {
             "tabs": [
                 {"url": t.url, "title": t.title, "back": t.back, "forward": t.forward,
-                 "group": t.group, "color": t.color, "pinned": t.pinned, "muted": t.muted,
+                 "group": t.group, "color": t.color, "pinned": t.pinned, "pinned_url": t.pinned_url, "muted": t.muted,
                  "custom_title": t.custom_title}
                 for t in self.tabs
             ],
@@ -131,7 +132,7 @@ class TabManager:
             if not isinstance(t, dict) or not t.get("url"):
                 continue
             tabs.append(Tab(t["url"], t.get("title", ""), list(t.get("back", [])), list(t.get("forward", [])),
-                         t.get("group", ""), t.get("color", ""), bool(t.get("pinned", False)), bool(t.get("muted", False)),
+                         t.get("group", ""), t.get("color", ""), bool(t.get("pinned", False)), str(t.get("pinned_url", "")), bool(t.get("muted", False)),
                          str(t.get("custom_title", ""))))
         idx = min(max(int(s.get("index", 0)), 0), len(tabs) - 1) if tabs else 0
         return cls(tabs, idx)

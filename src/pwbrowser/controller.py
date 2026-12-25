@@ -5,11 +5,13 @@
 import os
 import re
 import shutil
+import time
 from pathlib import Path
 import tempfile
 import urllib.request
 import pwbrowser.url as u
 from pwbrowser import store
+from pwbrowser.tabs import STACK_CAP
 from pwbrowser.tabs import TabManager
 
 NEWTAB = "pwb://newtab"
@@ -110,11 +112,21 @@ class Controller:
 
     def close_tab(self, i: int | None = None) -> dict:
         idx = self.tabs.index if i is None else i
-        if 0 <= idx < len(self.tabs.tabs):
-            closing = self.tabs.tabs[idx]
-            if closing.url:
-                self._closed.append((closing.url, closing.title))
-                del self._closed[:-20]
+        if not (0 <= idx < len(self.tabs.tabs)):
+            return self.get_state()
+        closing = self.tabs.tabs[idx]
+        if closing.pinned:
+            # 固定标签关闭 = 重置到固定页并保留（Edge/Chrome/dsurf ZenPinnedTabManager）
+            closing.url = closing.pinned_url or closing.url
+            closing.forward = []
+            closing.back = closing.back[-STACK_CAP:]  # 固定页为根：历史保留供后退
+            self._persist()
+            if idx == self.tabs.index:
+                self._show_url(closing.url)  # 活动固定标签：内容跟随重置
+            return self.get_state()
+        if closing.url:
+            self._closed.append((closing.url, closing.title))
+            del self._closed[:-20]
         self.tabs.close(i)
         if self.tabs.tabs:
             self._show_url(self.tabs.active().url)
@@ -185,7 +197,7 @@ class Controller:
         nav_url = nav.get("url") or (t.url if t else "")
         return {
             "tabs": [{"url": x.url, "title": x.custom_title or x.title or x.url, "group": x.group, "color": x.color,
-                     "pinned": x.pinned, "muted": x.muted} for x in self.tabs.tabs],
+                     "pinned": x.pinned, "pinned_url": x.pinned_url, "muted": x.muted} for x in self.tabs.tabs],
             "active": self.tabs.index,
             "can_back": nav.get("can_back", self.tabs.can_back()),
             "can_forward": nav.get("can_forward", self.tabs.can_forward()),
@@ -463,7 +475,12 @@ class Controller:
 
     def set_tab_pinned(self, i: int, pinned: bool) -> dict:
         if 0 <= i < len(self.tabs.tabs):
-            self.tabs.tabs[i].pinned = bool(pinned)
+            t = self.tabs.tabs[i]
+            t.pinned = bool(pinned)
+            if pinned and not t.pinned_url:
+                t.pinned_url = t.url or (t.back[-1] if t.back else "")  # 固定瞬间记录 URL
+            if not pinned:
+                t.pinned_url = ""
             self._persist()
         return self.get_state()
 
@@ -512,10 +529,17 @@ class Controller:
         self.data["settings"]["adblock"] = bool(enabled)
         self._persist()
         fn = self._native_actions.get("adblock")
-        try:
-            return bool(fn()) if callable(fn) else True
-        except Exception:
-            return False
+        if not callable(fn):
+            return True
+        import time
+        for _ in range(3):  # CDP 偶发抖动（导航/重载窗口期）→ 短暂重试
+            try:
+                if fn():
+                    return True
+            except Exception:
+                pass
+            time.sleep(0.15)
+        return False
 
     _TRACK_LEVELS = ("off", "basic", "balanced", "strict")
 

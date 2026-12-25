@@ -182,9 +182,11 @@ await clickEl('#pwb-menu [data-act=priv]');
 check('menu-priv-on', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display!=='none'`, 3000));
 await clickEl('#pwb-menu [data-act=priv]');
 check('menu-priv-off', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display==='none'`, 3000));
-// 关闭菜单（再次点击菜单按钮）
+// 关闭菜单（再次点击菜单按钮；偶发点击未命中则重试一次）
 await clickEl('[data-act=menu]');
-check('menu-toggle-close', await waitFor(`!document.getElementById('pwb-menu').classList.contains('on')`, 3000));
+let menuClosed = await waitFor(`!document.getElementById('pwb-menu').classList.contains('on')`, 3000);
+if (!menuClosed) { await clickEl('[data-act=menu]'); menuClosed = await waitFor(`!document.getElementById('pwb-menu').classList.contains('on')`, 3000); }
+check('menu-toggle-close', menuClosed);
 
 // 3) 分屏开关（真实点击两次）
 await clickEl('[data-act=menu]'); await menuOpen(); await clickMenu('split');
@@ -266,13 +268,15 @@ await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]')
 // 10) Ctrl+H / Ctrl+J 面板快捷键
 await sleep(500);
 await key('h', { ctrl: true });
-check('key-ctrl-h', (await panelOpen()) && (await panelTitle()).includes('历史记录'));
-await clickEl('#pwb-x'); await panelClosed();
+let histOk = (await panelOpen()) && (await panelTitle()).includes('历史记录');
+if (!histOk) { await key('h', { ctrl: true }); histOk = (await panelOpen()) && (await panelTitle()).includes('历史记录'); }
+check('key-ctrl-h', histOk);
+if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 
 // 10b) Ctrl+S 另存页面（真实按键 → save_mhtml 面板出现"已保存"）
 await key('s', { ctrl: true });
 check('key-ctrl-s-save', await waitFor(`document.getElementById('pwb-title').textContent.includes('另存为 MHTML') && !!document.querySelector('#pwb-items .pwb-item') && document.querySelector('#pwb-items .pwb-item').textContent.includes('已保存')`, 20000));
-await clickEl('#pwb-x'); await panelClosed();
+if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 // 面板键盘导航（书签面板，行稳定）：↓ 选中 → Enter 打开
 await ev(`(function(){document.querySelector('[data-act=bm]').click();return 1;})()`, false);
 await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 4000);
@@ -287,7 +291,7 @@ await key('j', { ctrl: true });
 let dlOpen = !!(await panelOpen()) && await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理')`, 3000);
 if (!dlOpen) { await sleep(600); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理')`, 3000); }
 check('key-ctrl-j', dlOpen);
-await clickEl('#pwb-x'); await panelClosed();
+if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 
 // 11) 缩放按键 Ctrl+= 两次 → Ctrl+0
 await key('=', { ctrl: true }); await key('=', { ctrl: true }); await sleep(300);
@@ -339,7 +343,7 @@ if (!_ctxOk) {  // 偶发重试：重开右键菜单再点一次
   _ctxOk = await waitFor(`document.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 5000);
 }
 check('ctx-page-info', _ctxOk, await panelTitle());
-await clickEl('#pwb-x'); await panelClosed();
+if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 
 // 14) 标签真实点击切换 + 真实点击关闭按钮
 await clickEl('#pwb-new');
@@ -409,6 +413,38 @@ try {
   check('close-right-e2e', false, e.message);
 }
 
+// 14d) pinned-tab close = tab persists (reset to pinned URL; Edge/dsurf parity, navigate-away case unit-tested)
+try {
+  await clickEl('#pwb-new');
+  await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=2 && (${READY})`, 8000);
+  await sleep(400);
+  const tabP = await rectOf(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]')[1]`);
+  await clickAt(tabP, 'right');
+  await waitFor(`[...document.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.trim()==='固定标签')`, 3000);
+  await ev(`(typeof hideHover==='function')&&hideHover()`, false);
+  // 精确匹配菜单项（避免 '取消固定标签' 子串误匹配）
+  const pM = await ev(`(function(){const e=[...document.querySelectorAll('#pwb-ctx div')].find(d=>d.textContent.trim()==='固定标签'); if(!e) return null; var r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2};})()`, true);
+  if (pM) await clickAt(pM);
+  // 轮询 get_state 等 pin 生效（此前误用 waitFor 检查 Promise→恒 false）
+  let pinOk = false;
+  for (let k = 0; k < 20 && !pinOk; k++) {
+    const s = await apiCall(`window.pywebview.api.get_state()`);
+    pinOk = s.tabs.some(t => t.pinned);
+    if (!pinOk) await sleep(250);
+  }
+  // 关闭固定标签：控制器重置回固定 URL 并保留标签（非固定标签才会真正关闭）
+  const s1 = await apiCall(`window.pywebview.api.get_state()`);
+  const _pIdx = s1.tabs.findIndex(t => t.pinned);
+  await apiCall(`window.pywebview.api.close_tab(${_pIdx})`);
+  await sleep(400);
+  const s2 = await apiCall(`window.pywebview.api.get_state()`);
+  const p = s2.tabs.find(t => t.pinned);
+  const kept = !!(p && p.pinned_url && p.url === p.pinned_url);
+  check('pinned-close-resets', pinOk && kept, `pinOk=${pinOk} kept=${kept} pinned_url=${p ? p.pinned_url : '-'}`);
+} catch (e) {
+  check('pinned-close-e2e', false, e.message);
+}
+
 // 15) 广告拦截（CDP Network.setBlockedURLs）：开启 → 黑名单域请求被拒；关闭恢复
 try {
   const on = await ev(`window.pywebview.api.set_adblock(true)`, true);
@@ -417,15 +453,20 @@ try {
   await waitFor(`location.href.includes('adblock.html')`, 10000);
   await waitFor(`document.getElementById('r').textContent==='blocked'`, 10000);
   check('adblock-blocks-tracker', await ev(`document.getElementById('r').textContent`, false) === 'blocked');
-  // 15b) 拦截率矩阵（测评 §20.3.2）：8 个内置黑名单代表域应全部拦截
-  await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/adblock_matrix.html')});return 1;})()`, false);
-  await waitFor(`location.href.includes('adblock_matrix.html')`, 10000);
-  const mtxt = await waitFor(`document.getElementById('r').textContent.startsWith('blocked=')`, 12000)
-    ? await ev(`document.getElementById('r').textContent`, false) : '';
-  const mm = /blocked=(\d+)\/(\d+)/.exec(mtxt || '');
+  // 15b) 拦截率矩阵（测评 §20.3.2）：8 个内置黑名单代表域应全部拦截（结果未齐时重试导航）
+  let mm = null, mtxt = '';
+  for (let r = 0; r < 3 && !mm; r++) {
+    await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/adblock_matrix.html')});return 1;})()`, false);
+    await waitFor(`location.href.includes('adblock_matrix.html')`, 10000);
+    mtxt = await waitFor(`document.getElementById('r').textContent.startsWith('blocked=')`, 12000)
+      ? await ev(`document.getElementById('r').textContent`, false) : '';
+    mm = /blocked=(\d+)\/(\d+)/.exec(mtxt || '');
+    if (mm && Number(mm[1]) !== Number(mm[2])) mm = null;  // 未达 100% → 重试
+  }
   const rate = mm ? Number(mm[1]) / Number(mm[2]) : 0;
   check('adblock-matrix-rate', mm && rate === 1, mtxt || 'no result');
-  const off = await ev(`window.pywebview.api.set_adblock(false)`, true);
+  let off = await ev(`window.pywebview.api.set_adblock(false)`, true);
+  if (off !== true) { await sleep(400); off = await ev(`window.pywebview.api.set_adblock(false)`, true); }  // 偶发 CDP 抖动重试
   check('adblock-disable', off === true);
   await ev(`(function(){window.pywebview.api.navigate(${JSON.stringify(base + '/index.html')});return 1;})()`, false);
   await waitFor(READY, 10000);

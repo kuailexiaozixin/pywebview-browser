@@ -660,6 +660,35 @@ def test_duplicate_tab_creates_active_copy(ctl):
     assert ctl.duplicate_tab(9)["active"] == before  # 越界 no-op
 
 
+def test_pinned_tab_close_resets_to_pinned_url(ctl):
+    """固定标签关闭 = 重置到固定 URL（Edge/Chrome/dsurf ZenPinnedTabManager 对标）：
+    固定瞬间记录 URL，关闭时恢复该 URL（不进最近关闭列表）。"""
+    n0 = len(ctl.get_state()["tabs"])
+    ctl.new_tab("https://a.example")
+    ctl.new_tab("https://b.example")
+    pin = n0 + 1
+    ctl.set_tab_pinned(pin, True)
+    ctl.activate_tab(pin)
+    ctl.navigate("https://b.example/sub")  # 固定后仍导航离开固定页
+    st = ctl.close_tab(pin)
+    urls = [t["url"] for t in st["tabs"]]
+    assert urls[pin] == "https://b.example", urls  # 恢复固定 URL
+    assert st["tabs"][pin]["pinned"] is True
+    assert st["tabs"][pin]["pinned_url"] == "https://b.example"  # get_state 必须带 pinned_url（前端/持久化可见）
+    assert ctl.get_recent_closed() == []  # 不进最近关闭（Ctrl+Shift+T 不重开固定标签）
+
+
+def test_unpinned_tab_close_still_recorded(ctl):
+    """非固定标签关闭照旧进最近关闭列表。"""
+    n0 = len(ctl.get_state()["tabs"])
+    ctl.new_tab("https://a.example")
+    ctl.new_tab("https://b.example")
+    st = ctl.close_tab(n0 + 1)
+    urls = [t["url"] for t in st["tabs"]]
+    assert urls[n0] == "https://a.example"  # 活动标签保持
+    assert ctl.get_recent_closed() == [("https://b.example", "")]
+
+
 def test_set_tab_pinned_and_muted_persist(ctl, tmp_path):
     ctl.new_tab("https://a.com")
     st = ctl.set_tab_pinned(0, True)
