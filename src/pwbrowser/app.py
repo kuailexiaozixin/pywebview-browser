@@ -437,9 +437,8 @@ def _apply_profile_flags(core, window, ctl: Controller) -> bool:
     return bool(holder.get("ok"))
 
 
-def _apply_adblock(core, window, ctl: Controller) -> bool:
-    """广告/追踪拦截：CDP Network.setBlockedURLs（原生能力，零第三方依赖）。
-    settings.adblock 开启时生效；关闭或无规则时清空（空列表=解除全部拦截）。"""
+def _adblock_calls(ctl: Controller) -> list:
+    """adblock 的 CDP 调用序列：enable + setBlockedURLs（关闭/无规则时空列表=解除拦截）。"""
     from pwbrowser import adblock
 
     if ctl.data["settings"].get("adblock"):
@@ -447,17 +446,16 @@ def _apply_adblock(core, window, ctl: Controller) -> bool:
         pats = adblock.to_patterns(hosts)
     else:
         pats = []
-    calls = [("Network.enable", "{}")]
-    if pats:
-        calls.append(("Network.setBlockedURLs", json.dumps({"urls": pats})))
-    else:
-        calls.append(("Network.setBlockedURLs", json.dumps({"urls": []})))
+    return [("Network.enable", "{}"), ("Network.setBlockedURLs", json.dumps({"urls": pats}))]
+
+
+def _cdp_submit(core, window, calls) -> list:
+    """在 UI 线程提交 CDP 调用（不等待结果），返回异步任务列表。"""
     holder = {}
 
     def ui() -> None:
         try:
             holder["tasks"] = [core.CallDevToolsProtocolMethodAsync(m, p) for m, p in calls]
-            holder["ok"] = True
         except Exception:
             pass
 
@@ -465,7 +463,15 @@ def _apply_adblock(core, window, ctl: Controller) -> bool:
         _ui_invoke(window, ui)
     except Exception:
         pass
-    return bool(holder.get("ok"))
+    return holder.get("tasks", [])
+
+
+def _apply_adblock(core, window, ctl: Controller) -> bool:
+    """广告/追踪拦截：CDP Network.setBlockedURLs（原生能力，零第三方依赖）。
+    settings.adblock 开启时生效；关闭或无规则时清空（空列表=解除全部拦截）。
+    任务须 Wait 通过且未 IsFaulted 才判定成功。"""
+    tasks = _cdp_submit(core, window, _adblock_calls(ctl))
+    return bool(tasks) and all(t.Wait(5000) and not t.IsFaulted for t in tasks)
 
 
 def _suspend_webview(window) -> None:
@@ -848,7 +854,8 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "general_autofill": lambda: _apply_profile_flags(core, window, ctl),
                 "tracking_prevention": lambda: _apply_profile_flags(core, window, ctl),
             }
-            _apply_adblock(core, window, ctl)
+            # 启动路径已在 UI 线程：仅提交 adblock 任务（enable + setBlockedURLs），不等待结果，避免阻塞启动
+            _cdp_submit(core, window, _adblock_calls(ctl))
             _apply_profile_flags(core, window, ctl)
             _apply_mem_level(core, True)  # 默认内存优先提示（Low），配合最小化挂起
             _install_download_hook(core, ctl, window)

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **adblock CDP 链路修正**（`src/pwbrowser/app.py`）：
+  - `_apply_adblock` 现等待 CDP task `Wait(5000)` 并检查 `IsFaulted` 才判定成功（此前只确认任务已提交即报成功）；
+  - 拆分 `_adblock_calls`/`_cdp_submit`/`_apply_adblock` 三层（调用序列构造/UI 线程提交/结果验证）；
+  - 启动路径在 UI 线程上仅提交 adblock 任务、不等待结果（此前结果验证会阻塞 UI 线程至多 10s，拖慢启动）。
+- 新增 11 个 TDD 测试（`tests/test_app.py`）：_find_in_page 参数/超时/失败行为、adblock 开关形状、_cdp_submit 零等待与失败回退、Wait 不进入 UI 线程投递体的守卫；全套 324 passed。
+
 ### Added
 - Pinned-tab close = reset to pinned URL and keep the tab (Edge/Chrome/dsurf ZenPinnedTabManager parity); `pinned_url` recorded at pin time, cleared on unpin, exposed in `get_state`; active pinned tab content follows the reset; excluded from recently-closed.
 - Pinned-tab real-input e2e (`pinned-close-resets`) via exact-text context-menu matching and `apiCall` polling.

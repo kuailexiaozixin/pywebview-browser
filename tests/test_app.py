@@ -681,3 +681,243 @@ def test_apply_profile_flags_defaults_and_bad_input(tmp_path, ui_invoke):
     ctl.data["settings"]["tracking_prevention"] = "bogus"
     _apply_profile_flags(core, win, ctl)
     assert int(profile.PreferredTrackingPreventionLevel) == 2  # 非法值回落 Balanced，不抛异常
+
+
+# ----------- CDP & adblock tests (TDD) -----------
+
+class FakeCDPTask:
+    """CallDevToolsProtocolMethodAsync 返回任务的替身（Wait/IsFaulted/Result 语义）。"""
+
+    def __init__(self, result="{}", wait=True, faulted=False):
+        self._result = result
+        self._wait = wait
+        self._faulted = faulted
+
+    def Wait(self, ms):
+        return self._wait
+
+    @property
+    def IsFaulted(self):
+        return self._faulted
+
+    @property
+    def Result(self):
+        return self._result
+
+
+class FakeCDPCore:
+    """CoreWebView2 替身：记录 CDP 方法调用并返回可控任务。"""
+
+    def __init__(self, task=None):
+        self.calls = []
+        self.task = task or FakeCDPTask()
+
+    def CallDevToolsProtocolMethodAsync(self, method, params):
+        self.calls.append((method, params))
+        return self.task
+
+
+def test_find_in_page_success_submits_and_waits(tmp_path, monkeypatch):
+    """成功路径：FindInPage.findNext 以 JSON 字符串参数提交且 Wait 通过返回 True。"""
+    win = FakeWindow()
+    core = FakeCDPCore(FakeCDPTask(result='{"matchCount":2}'))
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    assert app_mod._find_in_page(core, win, "query", False, True) is True
+    method, params = core.calls[0]
+    assert method == "FindInPage.findNext"
+    assert json.loads(params) == {"query": "query"}
+
+
+def test_find_in_page_params_case_and_direction(tmp_path, monkeypatch):
+    """区分大小写 + 反向查找：caseSensitive/findPrevious 须进入参数。"""
+    win = FakeWindow()
+    core = FakeCDPCore()
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    app_mod._find_in_page(core, win, "Q", True, False)
+    assert json.loads(core.calls[0][1]) == {"query": "Q", "caseSensitive": True, "findPrevious": True}
+
+
+def test_find_in_page_empty_query_calls_stop(tmp_path, monkeypatch):
+    """空查询走 FindInPage.stop 关闭高亮，参数为空对象。"""
+    win = FakeWindow()
+    core = FakeCDPCore()
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    assert app_mod._find_in_page(core, win, "", False, True) is True
+    assert core.calls[0][0] == "FindInPage.stop"
+
+
+def test_find_in_page_timeout_or_fault_returns_false(tmp_path, monkeypatch):
+    """Wait 超时或任务 IsFaulted 时返回 False，不抛异常。"""
+    win = FakeWindow()
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    core = FakeCDPCore(FakeCDPTask(wait=False))
+    assert app_mod._find_in_page(core, win, "q", False, True) is False
+    core2 = FakeCDPCore(FakeCDPTask(faulted=True))
+    assert app_mod._find_in_page(core2, win, "q", False, True) is False
+
+
+def test_find_in_page_cdp_failure_returns_false(tmp_path, monkeypatch):
+    """UI 线程内 CallDevToolsProtocolMethodAsync 抛异常（域不支持等）时返回 False。"""
+    win = FakeWindow()
+    class BadCore:
+        def CallDevToolsProtocolMethodAsync(self, m, p):
+            raise RuntimeError("domain not supported")
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    assert app_mod._find_in_page(BadCore(), win, "q", False, True) is False
+
+
+def test_apply_adblock_waits_for_result(tmp_path, monkeypatch):
+    """adblock 生效判定须等任务完成，不能只确认任务已提交。"""
+    from pwbrowser.app import _apply_adblock
+    win = FakeWindow()
+
+    class Core:
+        def __init__(self, task):
+            self.calls = []
+            self.task = task
+        def CallDevToolsProtocolMethodAsync(self, m, p):
+            self.calls.append((m, p))
+            return self.task
+
+    ctl = Controller(win, tmp_path / "data.json")
+    ctl.data["settings"]["adblock"] = True
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    from pwbrowser import adblock as adblock_mod
+    monkeypatch.setattr(adblock_mod, "load_hosts", lambda d: (["ads.example.com"], 1))
+    monkeypatch.setattr(adblock_mod, "to_patterns", lambda h: ["*://ads.example.com/*"])
+
+    ok = _apply_adblock(Core(FakeCDPTask(wait=False)), win, ctl)
+    assert ok is False  # 任务未完成不应报成功
+
+    core2 = Core(FakeCDPTask())
+    ok = _apply_adblock(core2, win, ctl)
+    assert ok is True
+    # adblock 开启：发送实际 hosts pattern（而非空列表）
+    assert [m for m, _ in core2.calls] == ["Network.enable", "Network.setBlockedURLs"]
+    assert json.loads(core2.calls[1][1]) == {"urls": ["*://ads.example.com/*"]}
+
+
+def test_apply_adblock_disabled_clears_blocklist(tmp_path, monkeypatch):
+    """adblock 关闭：仍发 setBlockedURLs 但 urls 为空列表（解除全部拦截）。"""
+    from pwbrowser.app import _apply_adblock
+    win = FakeWindow()
+
+    class Core:
+        def __init__(self):
+            self.calls = []
+        def CallDevToolsProtocolMethodAsync(self, m, p):
+            self.calls.append((m, p))
+            return FakeCDPTask()
+
+    ctl = Controller(win, tmp_path / "data.json")
+    ctl.data["settings"]["adblock"] = False
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+    core = Core()
+    assert _apply_adblock(core, win, ctl) is True
+    assert [m for m, _ in core.calls] == ["Network.enable", "Network.setBlockedURLs"]
+    assert json.loads(core.calls[1][1]) == {"urls": []}
+
+
+def test_apply_adblock_wait_must_not_block_ui_thread(tmp_path, monkeypatch):
+    """阻塞式 task.Wait 不得出现在 UI 线程投递体 ui() 内（启动路径运行在 UI 线程，会卡启动）。"""
+    from pwbrowser.app import _apply_adblock
+
+    win = FakeWindow()
+
+    class Core:
+        def __init__(self):
+            self.calls = []
+        def CallDevToolsProtocolMethodAsync(self, m, p):
+            self.calls.append((m, p))
+            return FakeCDPTask()
+
+    # 同步执行 _ui_invoke，并标记"正在 UI 线程投递体内"
+    inside = []
+    def fake_ui_invoke(w, fn):
+        inside.append(True)
+        try:
+            fn()
+        finally:
+            inside.pop()
+    monkeypatch.setattr(app_mod, "_ui_invoke", fake_ui_invoke)
+
+    waits_inside = []
+    orig_wait = FakeCDPTask.Wait
+    def tracked_wait(self, ms):
+        if inside:
+            waits_inside.append(ms)
+        return orig_wait(self, ms)
+    monkeypatch.setattr(FakeCDPTask, "Wait", tracked_wait)
+
+    ctl = Controller(win, tmp_path / "data.json")
+    ctl.data["settings"]["adblock"] = True
+    from pwbrowser import adblock as adblock_mod
+    monkeypatch.setattr(adblock_mod, "load_hosts", lambda d: (["ads.example.com"], 1))
+    monkeypatch.setattr(adblock_mod, "to_patterns", lambda h: ["*://ads.example.com/*"])
+
+    assert _apply_adblock(Core(), win, ctl) is True
+    assert waits_inside == []  # Wait 全部在投递体之外（调用线程）执行
+
+
+def test_cdp_submit_returns_tasks_without_waiting(tmp_path, monkeypatch):
+    """_cdp_submit：UI 线程投递体内只提交任务，返回任务列表且不做任何 Wait。"""
+    from pwbrowser.app import _cdp_submit
+
+    win = FakeWindow()
+
+    class Core:
+        def __init__(self):
+            self.calls = []
+        def CallDevToolsProtocolMethodAsync(self, m, p):
+            self.calls.append((m, p))
+            return FakeCDPTask()
+
+    waits = []
+    monkeypatch.setattr(FakeCDPTask, "Wait", lambda self, ms: waits.append(ms) or True)
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    core = Core()
+    tasks = _cdp_submit(core, win, [("Network.enable", "{}"), ("Network.setBlockedURLs", '{"urls":[]}')])
+    assert len(tasks) == 2
+    assert [m for m, _ in core.calls] == ["Network.enable", "Network.setBlockedURLs"]
+    assert waits == []  # 提交路径零等待
+
+
+def test_cdp_submit_ui_failure_returns_empty(tmp_path, monkeypatch):
+    """_cdp_submit：投递体抛异常或 _ui_invoke 失败时返回空列表（不抛出）。"""
+    from pwbrowser.app import _cdp_submit
+
+    win = FakeWindow()
+    monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
+
+    class BadCore:
+        def CallDevToolsProtocolMethodAsync(self, m, p):
+            raise RuntimeError("boom")
+
+    assert _cdp_submit(BadCore(), win, [("Network.enable", "{}")]) == []
+
+    def boom(w, fn):
+        raise RuntimeError("invoke failed")
+
+    monkeypatch.setattr(app_mod, "_ui_invoke", boom)
+    assert _cdp_submit(BadCore(), win, [("Network.enable", "{}")]) == []
+
+
+def test_adblock_calls_shape(tmp_path, monkeypatch):
+    """_adblock_calls：开启→pattern 列表；关闭→空 urls（enable 恒在首位）。"""
+    from pwbrowser.app import _adblock_calls
+    from pwbrowser import adblock as adblock_mod
+
+    ctl = Controller(FakeWindow(), tmp_path / "data.json")
+    monkeypatch.setattr(adblock_mod, "load_hosts", lambda d: (["ads.example.com"], 1))
+    monkeypatch.setattr(adblock_mod, "to_patterns", lambda h: ["*://ads.example.com/*"])
+
+    ctl.data["settings"]["adblock"] = True
+    calls = _adblock_calls(ctl)
+    assert calls[0][0] == "Network.enable"
+    assert json.loads(calls[1][1]) == {"urls": ["*://ads.example.com/*"]}
+
+    ctl.data["settings"]["adblock"] = False
+    calls = _adblock_calls(ctl)
+    assert [m for m, _ in calls] == ["Network.enable", "Network.setBlockedURLs"]
+    assert json.loads(calls[1][1]) == {"urls": []}
