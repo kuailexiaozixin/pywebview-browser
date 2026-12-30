@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **查找计数缓存**（`src/pwbrowser/ui.py`）：同词同 Aa 态重复步进（Enter/←→）不再重复扫 `innerText`——计数按 `(query, caseSensitive)` 缓存；外壳为文档起始脚本，每页导航自动重建、缓存不跨页残留。
 - **e2e 高负载 flake 加固**（`tools/e2e.mjs`）：`addr-autocomplete-hides-on-blur` 首次失败时重新 focus+blur 再验（窗口失焦时程序化 blur 可能不触发 blur 事件）。
 - **查找 CDP 会话防抖**（`src/pwbrowser/ui.py`）：快速逐键输入不再逐键 `FindInPage.findFirst`（每次全页重扫+重画高亮）——会话建立合并为 250ms 防抖 `_findCdTimer`；Enter/←→/按钮步进时若防抖未落先 flush 当前会话再跳，避免向无会话发 `findNext` 触发引擎报错；`Esc`/空词 `stop` 同时取消未落的防抖。
 - **查找栏改走 Edge 原生 CDP FindInPage**（`src/pwbrowser/app.py`/`controller.py`/`ui.py`）：旧实现调用 `window.find()`——该 Web API 在 Chromium/WebView2 从未实现，查找栏此前实际无效。现经进程内 CDP `FindInPage` 域（`/json/protocol` 实测）：会话式 `findFirst(query)` 开新会话、`findNext`/`findPrev` 续会话、`stop` 清高亮；**引擎不支持** caseSensitive / 匹配总数 / 显式 findPrevious，故 Aa 开关仅影响 DOM 计数提示。`controller.find(text, forward, start)` 契约：新词必须 `start=True`（无会话调 findNext 引擎报错）。UI：输入→新会话高亮+计数，Enter/↑↓/按钮步进，Esc 停止并关栏。

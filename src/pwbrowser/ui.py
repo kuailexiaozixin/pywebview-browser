@@ -807,7 +807,7 @@ _JS = """
     showCtx(e.clientX,e.clientY,items);
   });
 
-  var _findCS=false, _findSession='';
+  var _findCS=false, _findSession='', _findCntCache={k:'',n:0};
   // Edge 原生 CDP FindInPage（api.find → controller.find）：新词 findFirst 开会话，
   // 续找 findNext/findPrev，空词 stop 清高亮。无会话调 findNext 引擎会报错，故新词必须 start。
   // 会话防抖 _findCdTimer：快速逐键输入不逐键 findFirst（每次全页重扫+高亮），250ms 合并；
@@ -822,6 +822,8 @@ _JS = """
     try{ api.find(_findSession, !back, false); }catch(e){} }
   function findStop(){ if(_findCdTimer) clearTimeout(_findCdTimer); _findSession=''; try{ api.find('', true, false); }catch(e){} }
   function findCount(q){ if(!q) return 0; try{
+    var k=q+'\\u0001'+(_findCS?1:0);
+    if(_findCntCache.k===k) return _findCntCache.n;
     var t=document.body.innerText||document.body.textContent||'';
     var n=0, i=0;
     if(_findCS){ var lq=q;
@@ -829,6 +831,7 @@ _JS = """
     } else { var lo=t.toLowerCase(), lq=q.toLowerCase();
       while((i=lo.indexOf(lq,i))!==-1){ n++; i+=lq.length; }
     }
+    _findCntCache={k:k,n:n};
     return n;
   }catch(e){ return 0; } }
   let _findTimer=null;

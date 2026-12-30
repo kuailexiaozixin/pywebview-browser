@@ -83,6 +83,8 @@ def test_find_js_uses_native_cdp_find_session():
     # CDP 会话防抖：快速连击输入不逐键 findFirst；step 时若防抖未落则先 flush 再跳
     assert "_findCdTimer=setTimeout(" in js
     assert "if(_findCdTimer) clearTimeout(_findCdTimer)" in js
+    # 计数缓存：同词同 Aa 态不重复扫 innerText（文档起始脚本每页重建，导航自动失效）
+    assert "_findCntCache" in js
 
 
 def test_find_case_sensitivity_toggle():
