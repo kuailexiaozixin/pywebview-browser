@@ -925,3 +925,54 @@ def test_adblock_calls_shape(tmp_path, monkeypatch):
     calls = _adblock_calls(ctl)
     assert [m for m, _ in calls] == ["Network.enable", "Network.setBlockedURLs"]
     assert json.loads(calls[1][1]) == {"urls": []}
+
+
+class FakeDLArgs:
+    """DownloadDeferralEventArgs 替身。"""
+
+    def __init__(self, suggested="dl.txt", path=r"C:\x\dl.txt"):
+        self.Cancel = False
+        self.SuggestedFileName = suggested
+        self.ResultFilePath = path
+
+
+def test_auto_download_routes_to_downloads_dir_non_modal(tmp_path, monkeypatch):
+    """替代 pywebview 模态 SaveFileDialog：直接路由系统下载目录（模态期间 CDP/桥接失响，实测冻结整浏览器）。"""
+    import webview
+    from pwbrowser import store as store_mod
+    monkeypatch.setattr(store_mod, "downloads_dir", lambda: str(tmp_path))
+    webview.settings["ALLOW_DOWNLOADS"] = True
+    a = FakeDLArgs(suggested="dl.txt", path=r"C:\x\dl.txt")
+    app_mod._auto_download_starting(None, None, a)
+    assert a.Cancel is False
+    assert a.ResultFilePath == str(tmp_path / "dl.txt")
+    a2 = FakeDLArgs(suggested="", path=r"C:\x\some name.txt")
+    app_mod._auto_download_starting(None, None, a2)
+    assert a2.Cancel is False and a2.ResultFilePath == str(tmp_path / "some name.txt")
+
+
+def test_auto_download_cancel_when_disabled(tmp_path, monkeypatch):
+    import webview
+    webview.settings["ALLOW_DOWNLOADS"] = False
+    try:
+        a = FakeDLArgs()
+        app_mod._auto_download_starting(None, None, a)
+        assert a.Cancel is True
+    finally:
+        webview.settings["ALLOW_DOWNLOADS"] = True
+
+
+def test_patch_edgechromium_downloads_rebinds_class():
+    """启动时恒执行：类属性重绑 EdgeChrome.on_download_starting（实例查找回落到类属性，无需改 pywebview 源码）。"""
+    app_mod.patch_edgechromium_downloads()
+    import webview.platforms.edgechromium as ec
+    assert ec.EdgeChrome.on_download_starting is app_mod._auto_download_starting
+    # 关键回归守护：pywebview 以 self.on_download_starting 订阅（绑定方法）。
+    # 若重绑为模块级函数 (sender, args)，绑定后参数错位 → 处理器抛 TypeError →
+    # 多播链中断 → 后续订阅者（下载管理器钩子）不触发，下载静默走默认路径（实测踩坑）。
+    class FakeEdgeChrome:
+        on_download_starting = ec.EdgeChrome.on_download_starting
+
+    bound = FakeEdgeChrome().on_download_starting
+    import inspect
+    assert len(inspect.signature(bound).parameters) == 2  # (sender, args)——self 已被绑定吸收

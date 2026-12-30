@@ -740,30 +740,33 @@ def _maybe_install_downloaded_crx(ctl: Controller, path: str, mime: str) -> bool
     return True
 
 
-def _install_download_hook(core, ctl: Controller, window=None) -> None:
-    """订阅 DownloadStarting（pywebview 保存对话框之后触发），记录下载并支持进度与暂停/继续/取消。"""
-    ops = getattr(ctl, "_download_ops", None)
-    if ops is None:
-        ops = ctl._download_ops = {}
-    if window is not None:
-        ctl._native_actions["download_action"] = lambda path, action: _download_do(window, ctl, path, action)
+class _DownloadHooks:
+    """DownloadStarting 事件处理器：必须是「被 ctl 强引用持有对象」的实例方法。
 
-    def on_download(sender, args) -> None:
+    实测 pythonnet 下闭包订阅 CoreWebView2 .NET 事件从不触发（GC/lifetime），
+    pywebview 自身以绑定方法订阅的处理器（on_script_notify 等）均正常。"""
+
+    def __init__(self, ctl: Controller, window) -> None:
+        self.ctl = ctl
+        self.window = window
+        self.ops = {}
+
+    def on_download(self, sender, args) -> None:
         try:
             op = args.DownloadOperation
             path = str(args.ResultFilePath)
             mime = str(getattr(op, "MimeType", "") or "")
-            ops[path] = op
+            self.ops[path] = op
             store.record_download(
-                ctl.data, str(op.Uri), path, "in_progress",
+                self.ctl.data, str(op.Uri), path, "in_progress",
                 int(op.BytesReceived), int(op.TotalBytesToReceive),
             )
-            ctl._persist()
+            self.ctl._persist()
 
             def on_progress(s, a) -> None:
                 try:
                     store.update_download_progress(
-                        ctl.data, path, int(op.BytesReceived), int(op.TotalBytesToReceive)
+                        self.ctl.data, path, int(op.BytesReceived), int(op.TotalBytesToReceive)
                     )
                 except Exception:
                     pass
@@ -772,12 +775,12 @@ def _install_download_hook(core, ctl: Controller, window=None) -> None:
                 try:
                     st = str(op.State)
                     state = "completed" if "Completed" in st else ("interrupted" if "Interrupted" in st else "in_progress")
-                    store.update_download(ctl.data, path, state)
+                    store.update_download(self.ctl.data, path, state)
                     if state != "in_progress":
-                        ops.pop(path, None)
-                    ctl._persist()
+                        self.ops.pop(path, None)
+                    self.ctl._persist()
                     if state == "completed" and mime == "application/x-chrome-extension":
-                        _maybe_install_downloaded_crx(ctl, path, mime)
+                        _maybe_install_downloaded_crx(self.ctl, path, mime)
                 except Exception:
                     pass
 
@@ -786,8 +789,18 @@ def _install_download_hook(core, ctl: Controller, window=None) -> None:
         except Exception:
             pass
 
+
+def _install_download_hook(core, ctl: Controller, window=None) -> None:
+    """订阅 DownloadStarting（pywebview 保存对话框之后触发），记录下载并支持进度与暂停/继续/取消。"""
+    hooks = getattr(ctl, "_dl_hooks", None)
+    if hooks is None:
+        hooks = ctl._dl_hooks = _DownloadHooks(ctl, window)
+    ctl._download_ops = hooks.ops
+    if window is not None:
+        ctl._native_actions["download_action"] = lambda path, action: _download_do(window, ctl, path, action)
+
     try:
-        core.DownloadStarting += on_download
+        core.DownloadStarting += hooks.on_download
     except Exception:
         pass
 
@@ -797,6 +810,46 @@ def _ui_invoke(window, fn) -> None:
     from System import Func, Type
 
     window.native.Invoke(Func[Type](fn))
+
+
+def _auto_download_starting(self, sender, args) -> None:
+    """pywebview EdgeChrome.on_download_starting 的非模态替代（按绑定方法替换类属性，签名含 self）。
+
+    pywebview 默认实现在 UI 线程弹 WinForms SaveFileDialog（模态）：模态打开期间 CDP/桥接失响、
+    整浏览器冻结（实测 e2e 全局超时），下载也无法由下载管理器接管。这里直接路由到系统下载目录
+    （Edge 下载管理器同语义：自动保存、不弹框、不阻塞）。
+
+    签名必须是 (self, sender, args)：pywebview 以 `self.on_download_starting` 订阅，类属性查找
+    产生绑定方法 → .NET 委托回调多传一个 self。若写成模块函数 (sender, args)，绑定后参数错位，
+    处理器抛 TypeError——多播链中断，后续订阅者（下载管理器钩子）不触发，下载静默走默认路径。"""
+    import os
+
+    from webview import settings as wv_settings
+
+    if not wv_settings.get("ALLOW_DOWNLOADS", True):
+        args.Cancel = True
+        return
+    try:
+        from pwbrowser import store
+
+        name = str(getattr(args, "SuggestedFileName", "") or "").strip()
+        if not name:
+            name = os.path.basename(str(getattr(args, "ResultFilePath", "") or "")) or "download"
+        args.ResultFilePath = os.path.join(store.downloads_dir(), name)
+    except Exception:
+        args.Cancel = True
+
+
+def patch_edgechromium_downloads() -> None:
+    """启动时恒执行：类属性重绑 EdgeChrome.on_download_starting（实例查找回落到类属性）。
+
+    pywebview edgechromium 内为 `sender.CoreWebView2.DownloadStarting += self.on_download_starting`，
+    替换类属性即可在不改 pywebview 源码的前提下接管下载路由。"""
+    try:
+        import webview.platforms.edgechromium as ec
+    except Exception:
+        return
+    ec.EdgeChrome.on_download_starting = _auto_download_starting
 
 
 def _save_window_size(window, ctl) -> None:
@@ -956,6 +1009,9 @@ def main() -> None:
     import webview
 
     webview.settings["ALLOW_DOWNLOADS"] = True
+    # 下载路由接管：pywebview 默认模态 SaveFileDialog 会冻结 UI 线程（CDP/桥接失响，实测），
+    # 重绑为非模态自动保存（系统下载目录）
+    patch_edgechromium_downloads()
     # 默认 True 会把 target=_blank/window.open 交给系统浏览器；置 False 让 pywebview 兜底在当前窗内加载
     webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = False
     cdp_port = os.environ.get("PWB_CDP_PORT")

@@ -1,6 +1,7 @@
 // 真实输入端到端：用 CDP Input.dispatchMouseEvent / dispatchKeyEvent / insertText
 // 对每个功能按钮做真实坐标点击、对每个手动操作做真实键盘模拟。
 // 用法: node tools/e2e_real.mjs <port> <pageUrl>
+import { existsSync } from 'node:fs';
 const port = Number(process.argv[2]);
 const pageUrl = process.argv[3];
 const base = pageUrl.replace(/\/index\.html$/, "");
@@ -53,14 +54,15 @@ async function waitFor(expr, timeout = 8000, step = 30) {
   return false;
 }
 const results = [];
-const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
+const T0 = Date.now();
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok, detail }); console.log(`[${((Date.now()-T0)/1000).toFixed(1)}s] ${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
 const finish = () => {
   const failed = results.filter(r => !r.ok).length;
   console.log(`SUMMARY pass=${results.length - failed} fail=${failed}`);
   try { ws.close(); } catch (_) {}
   process.exit(failed ? 1 : 0);
 };
-setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 180000);
+setTimeout(() => { console.log('FAIL global-timeout'); finish(); }, 300000);
 
 // ---------- 真实输入原语 ----------
 async function rectOf(expr) {
@@ -502,6 +504,39 @@ try {
   }
 } catch (e) {
   check('store-install', false, e.message);
+}
+
+// 17) 下载管理器：真实点击下载链接 → 完成记录 + 系统目录落盘 + 下载面板条目。
+// navigate 的 js_api 结果在跨文档导航中被销毁属预期：以 location 判定，容忍 apiCall 超时。
+try {
+  console.log('17a navigate');
+  try { await apiCall(`window.pywebview.api.navigate(${JSON.stringify(base + '/download.html')})`); } catch (_) {}
+  console.log('17b waitpage');
+  await waitFor(`${READY} && location.href.includes('download.html')`, 15000);
+  console.log('17b2', await ev('location.href', false));
+  console.log('17c click');
+  await clickEl('#dl');
+  console.log('17c2 clicked');
+  console.log('17d poll');
+  let dlHit = null;
+  for (let i = 0; i < 40 && !dlHit; i++) {
+    const t0 = Date.now();
+    try {
+      const list = await apiCall('window.pywebview.api.get_downloads()');
+      dlHit = (list || []).find(d => String(d.path || '').endsWith('dl.txt') && d.state === 'completed');
+      if (i % 5 === 0 || dlHit) console.log('17d iter', i, 'ms=' + (Date.now() - t0), 'n=' + (list || []).length, dlHit && dlHit.state);
+    } catch (e) {
+      if (i === 0) console.log('17d iter', i, 'ERR', e.message.slice(0, 120));
+    }
+    if (!dlHit) await sleep(500);
+  }
+  check('download-completes', !!dlHit, dlHit ? 'state=' + dlHit.state : 'no record');
+  check('download-on-disk', dlHit ? existsSync(dlHit.path) : true, dlHit ? String(dlHit.path).slice(0, 60) : '-');
+  console.log('17e panel');
+  await key('j', { ctrl: true });
+  check('download-panel-rows', await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理') && document.getElementById('pwb-items').textContent.includes('dl.txt')`, 5000));
+} catch (e) {
+  check('download-manager-e2e', false, e.message);
 }
 
 finish();
