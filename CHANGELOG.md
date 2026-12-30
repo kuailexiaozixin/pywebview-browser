@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **打包体积实验结论回退**（`build.pywebview-browser.spec`）：尝试排除 `ssl/_ssl/hashlib/libcrypto/libssl` 省 ~4MB，冻结 EXE 启动即崩——`urllib.request` 顶层无条件 `import hashlib`、pywebview `http.py` 顶层无条件 `import ssl`（连带 `_ssl` → libcrypto/libssl DLL）。结论已写入 spec 注释防止重踩；`perf --exe` 恢复通过（cdp_ms=2323 ready_ms=2607）。
 - **adblock CDP 链路修正**（`src/pwbrowser/app.py`）：
   - `_apply_adblock` 现等待 CDP task `Wait(5000)` 并检查 `IsFaulted` 才判定成功（此前只确认任务已提交即报成功）；
   - 拆分 `_adblock_calls`/`_cdp_submit`/`_apply_adblock` 三层（调用序列构造/UI 线程提交/结果验证）；
