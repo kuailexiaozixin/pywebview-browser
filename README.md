@@ -26,7 +26,7 @@ python main.py
 
 | 功能 | 说明 | 快捷键 |
 |---|---|---|
-| 多标签 / 垂直标签页 | 水平标签条或左侧垂直标签栏（菜单勾选“垂直标签页”，持久化）；**标签可拖拽排序**；右键标签：关闭/复制地址/关闭其他/分组 | `Ctrl+T` / `Ctrl+W` |
+| 多标签 / 垂直标签页 | 水平标签条或左侧垂直标签栏（菜单勾选“垂直标签页”，持久化）；**标签可拖拽排序**、`Ctrl+Shift+PgUp/PgDn` 左/右移动；固定标签恒最左；右键标签：关闭/复制地址/关闭其他/分组 | `Ctrl+T` / `Ctrl+W` |
 | 本地新标签页 | 默认主页 `pwb://newtab`：本地 127.0.0.1 瞬时页，搜索框 + 书签快捷方式，离线可用 | 新标签/主页 |
 | 前进/后退/刷新/主页 | 优先 WebView2 原生 `GoBack/GoForward/Reload`（真实导航历史，页内点击也同步地址栏/按钮）；无原生时回退标签栈 | `Alt+←/→`、`F5` |
 | 真实导航历史 | `HistoryChanged/SourceChanged` 钩子同步 URL、前进后退态与历史记录 | — |
@@ -49,7 +49,7 @@ python main.py
 | 隐私模式 | 不记录历史 + 徽章 + 隐藏收藏夹栏；开启/退出时原生 `ClearBrowsingDataAsync` 清 Cookie/缓存/站点存储 | 菜单 |
 | 密码保存 / 自动填充 / 跟踪防护 | 原生 Profile API：`IsPasswordAutosaveEnabled` / `IsGeneralAutofillEnabled` / `PreferredTrackingPreventionLevel`（4 档） | 菜单设置区 |
 | 广告/追踪拦截 | CDP `Network.setBlockedURLs` 原生拦截：内置追踪域 + `data/adblock/*.txt` EasyList 子集规则（`||domain^` / `@@||domain^` 例外） | 菜单开关 |
-| 浏览器扩展（原生） | `data/extensions/<name>/manifest.json`（MV3/MV2）→ WebView2 `AddBrowserExtensionAsync` | 菜单 🧩 |
+| 浏览器扩展（原生） | 工具栏 🧩 弹层（固定到工具栏/启停/删除/站点权限/管理/商店/CRX 搜索）；管理页打包 zip、拖拽文件夹或 .crx 安装；`AddBrowserExtensionAsync` 原生加载 | 菜单 🧩 |
 | 用户脚本 | `data/user_scripts/*.js` 文档起始注入 | — |
 | 下载 | 原生保存对话框；菜单打开下载目录 | 菜单 |
 | 设置 | 主页 / 搜索引擎 / 隐私 / 深色模式 / UA / **低内存模式（重启生效）** | 菜单 |

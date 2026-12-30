@@ -58,6 +58,33 @@ border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0
 #pwb-findprev:hover,#pwb-findnext:hover,#pwb-findcs:hover{background:var(--tabhover)}
 #pwb-findcs{font-size:11px;font-weight:600}
 #pwb-findcs.on{background:var(--hi);color:#fff}
+#pwb-pinbar{display:flex;align-items:center;gap:2px}
+.pwb-pin{width:26px;height:26px;border:none;background:transparent;border-radius:6px;cursor:pointer;padding:3px;display:inline-flex;align-items:center;justify-content:center}
+.pwb-pin:hover{background:var(--tabhover)}
+.pwb-pin img{width:16px;height:16px;object-fit:contain}
+#pwb-extdrop{border:2px dashed var(--line);border-radius:10px;padding:14px;text-align:center;color:var(--mut);font-size:13px}
+#pwb-extdrop.on{border-color:var(--hi);color:var(--fg);background:var(--tabhover)}
+#pwb-extpop{position:fixed;z-index:61;display:none;width:340px;max-height:70vh;overflow:auto;background:var(--surface);
+border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.22);padding:6px 0;font-size:13px}
+#pwb-extpop.on{display:block}
+.pwb-extpop-hd{padding:8px 14px;font-weight:600;color:var(--fg)}
+.pwb-extpop-site{display:flex;align-items:center;gap:8px;padding:6px 14px;color:var(--mut);border-bottom:1px solid var(--line);margin-bottom:4px}
+.pwb-extpop-site b{color:var(--fg);font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
+.pwb-extpop-site input{margin-left:auto;accent-color:var(--hi)}
+.pwb-extpop-row{display:flex;align-items:center;gap:10px;padding:7px 14px}
+.pwb-extpop-row:hover{background:var(--tabhover)}
+.pwb-extpop-row img,.pwb-extpop-row .noicon{width:20px;height:20px;border-radius:4px;flex:none;object-fit:contain;background:var(--tabhover)}
+.pwb-extpop-row .noicon{display:inline-flex;align-items:center;justify-content:center;font-size:12px}
+.pwb-extpop-row .meta{flex:1;min-width:0}
+.pwb-extpop-row .meta b{display:block;font-weight:500;color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pwb-extpop-row .meta small{display:block;color:var(--mut);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pwb-extpop-row .pin,.pwb-extpop-row .more{width:22px;height:22px;border:none;background:transparent;color:var(--mut);cursor:pointer;border-radius:4px;font-size:12px;flex:none}
+.pwb-extpop-row .pin:hover,.pwb-extpop-row .more:hover{background:var(--tabhover);color:var(--fg)}
+.pwb-extpop-row .pin.on{color:var(--hi)}
+.pwb-extpop-row input[type=checkbox]{accent-color:var(--hi);flex:none}
+.pwb-extpop-sep{border-top:1px solid var(--line);margin:4px 0}
+.pwb-extpop-act{display:block;padding:7px 14px;color:var(--fg);cursor:pointer;border-radius:6px;margin:0 6px}
+.pwb-extpop-act:hover{background:var(--tabhover)}
 #pwb-drophl{position:fixed;inset:6px;z-index:60;display:none;align-items:center;justify-content:center;pointer-events:none;
 border:2px dashed var(--hi);border-radius:12px;background:rgba(70,120,255,.08);font:600 15px system-ui,"Segoe UI";color:var(--fg)}
 #pwb-drophl.on{display:flex}
@@ -169,10 +196,21 @@ _HTML = """
     <div id="pwb-sugg" role="listbox"></div>
       <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     </div>
+    <span id="pwb-pinbar" aria-label="已固定扩展"></span>
     <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   </div>
   <div id="pwb-fav"></div>
   <div id="pwb-find"><button id="pwb-findprev" aria-label="上一个">↑</button><input id="pwb-findq" aria-label="页内查找" placeholder="在页面中查找"><span id="pwb-findct"></span><button id="pwb-findnext" aria-label="下一个">↓</button><button id="pwb-findcs" aria-label="区分大小写" title="区分大小写">Aa</button></div>
+  <div id="pwb-extpop" role="dialog" aria-label="扩展">
+    <div class="pwb-extpop-hd">扩展</div>
+    <div class="pwb-extpop-site"><span id="pwb-extpop-sitedot"></span><span>允许在 <b id="pwb-extpop-host"></b> 使用扩展</span><input type="checkbox" id="pwb-extpop-siteallow" aria-label="允许在此站点使用扩展" checked></div>
+    <div id="pwb-extpop-list"></div>
+    <div class="pwb-extpop-sep"></div>
+    <a class="pwb-extpop-act" data-act="extmanage">⚙ 管理扩展</a>
+    <a class="pwb-extpop-act" data-act="extstoreedge">🏪 获取 Microsoft Edge 扩展</a>
+    <a class="pwb-extpop-act" data-act="extstorechrome">🏪 获取 Chrome 扩展</a>
+    <a class="pwb-extpop-act" data-act="extcrxsoso">🔎 CRX 搜索（crxsoso.com）</a>
+  </div>
   <div id="pwb-drophl" aria-hidden="true">释放以打开</div>
   <div id="pwb-menu">
     <a data-act="bm">☆ 书签</a>
@@ -354,7 +392,9 @@ _JS = """
                      {label:'关闭标签', fn:()=>api.close_tab(i)},
                      {label:'复制标签页地址', fn:()=>copy(t.url)},
                      {label:'关闭其他标签页', fn:()=>api.close_other_tabs(i)},
-                     {label:'关闭右侧标签页', fn:async()=>{ state=await api.close_tabs_right(i); render(); }}];
+                     {label:'关闭右侧标签页', fn:async()=>{ state=await api.close_tabs_right(i); render(); }},
+                     {label:'向左移动标签', fn:async()=>{ state=await api.move_tab(i,-1); render(); }},
+                     {label:'向右移动标签', fn:async()=>{ state=await api.move_tab(i,1); render(); }}];
         if(t.pinned) items.push({label:'取消固定标签', fn:async()=>{ state=await api.set_tab_pinned(i,false); render(); }});
         else items.push({label:'固定标签', fn:async()=>{ state=await api.set_tab_pinned(i,true); render(); }});
         items.push({label:t.muted?'取消静音':'静音标签', fn:async()=>{ state=await api.set_tab_muted(i,!t.muted); render(); }});
@@ -516,6 +556,65 @@ _JS = """
     try{ resultPanel('另存为 MHTML', await api.save_mhtml(), '保存失败（原生接口不可用）'); }
     catch(e){ resultPanel('另存为 MHTML', null, '保存失败：'+e); }
   }
+  // Edge 扩展弹层（工具栏扩展按钮下方小窗）：固定到工具栏 / 启用开关 / 删除 / 网站访问权限 / 管理 / 商店
+  const extPop=document.getElementById('pwb-extpop');
+  function closeExtPop(){ extPop.classList.remove('on'); }
+  function showExtPop(anchor){
+    const r=anchor.getBoundingClientRect();
+    extPop.style.left=Math.max(8,Math.min(r.left, window.innerWidth-352))+'px';
+    extPop.style.top=(r.bottom+6)+'px';
+    extPop.classList.add('on');
+    renderExtPop();
+  }
+  async function renderExtPop(){
+    const hostEl=document.getElementById('pwb-extpop-host');
+    try{ const u=new URL(location.href); hostEl.textContent=u.host||u.protocol; }catch(e){ hostEl.textContent=''; }
+    const l=await api.get_extensions()||[];
+    const box=document.getElementById('pwb-extpop-list'); box.innerHTML='';
+    if(!l.length){ const d=document.createElement('div'); d.className='pwb-extpop-row'; d.style.color='var(--mut)'; d.textContent='（暂无已安装扩展）'; box.appendChild(d); return; }
+    l.forEach(x=>{
+      const row=document.createElement('div'); row.className='pwb-extpop-row';
+      if(x.icon){ const im=document.createElement('img'); im.src=x.icon; im.alt=''; row.appendChild(im); }
+      else { const ni=document.createElement('span'); ni.className='noicon'; ni.textContent='🧩'; row.appendChild(ni); }
+      const meta=document.createElement('div'); meta.className='meta';
+      meta.innerHTML='<b></b><small></small>';
+      meta.querySelector('b').textContent=x.name;
+      meta.querySelector('small').textContent='允许在所有站点上使用';
+      row.appendChild(meta);
+      const pin=document.createElement('button'); pin.className='pin'+(x.pinned?' on':''); pin.textContent='📌';
+      pin.title=x.pinned?'取消固定':'固定到工具栏'; pin.setAttribute('aria-label',pin.title);
+      pin.onclick=async()=>{ await api.set_extension_pinned(x.id,!x.pinned); renderExtPop(); renderPinbar(); };
+      row.appendChild(pin);
+      const sw=document.createElement('input'); sw.type='checkbox'; sw.checked=!!x.enabled; sw.setAttribute('aria-label','启用');
+      sw.onchange=async()=>{ await api.set_extension_enabled(x.id,sw.checked); };
+      row.appendChild(sw);
+      const more=document.createElement('button'); more.className='more'; more.textContent='⋮'; more.setAttribute('aria-label','更多操作');
+      more.onclick=(e)=>{ e.stopPropagation(); const r2=more.getBoundingClientRect();
+        api.get_extension_site_access(x.id).then(info=>{
+          const hosts=(info&&info.hosts)||[];
+          showCtx(r2.left-150,r2.bottom+4,[
+            {label:'网站访问权限：'+(info&&info.all_sites?'在所有站点上':(hosts.length?hosts.slice(0,3).join('、')+(hosts.length>3?' 等':'')+'（只读）':'无站点权限（只读）')), fn:()=>{}},
+            {label:'从浏览器中删除', fn:async()=>{ await api.remove_extension(x.id); renderExtPop(); renderPinbar(); }},
+            {label:x.pinned?'取消固定':'固定到工具栏', fn:async()=>{ await api.set_extension_pinned(x.id,!x.pinned); renderExtPop(); renderPinbar(); }},
+          ]);
+        });
+      };
+      row.appendChild(more);
+      box.appendChild(row);
+    });
+  }
+  function renderPinbar(){
+    const bar=document.getElementById('pwb-pinbar'); if(!bar) return;
+    api.get_extensions().then(l=>{
+      bar.innerHTML='';
+      (l||[]).filter(x=>x.pinned&&x.enabled).forEach(x=>{
+        const b=document.createElement('button'); b.className='pwb-pin'; b.title=x.name;
+        if(x.icon){ const im=document.createElement('img'); im.src=x.icon; im.alt=''; b.appendChild(im); }
+        else b.textContent='🧩';
+        bar.appendChild(b);
+      });
+    });
+  }
   async function openExtPanel(){
     const l=await api.get_extensions()||[];
     let storeId='';
@@ -527,13 +626,16 @@ _JS = """
       subHtml:`${x.description?x.description.slice(0,50):''}`,
       buttons:[
         {label:x.enabled?'⏸ 停用':'▶ 启用', fn:async()=>{ await api.set_extension_enabled(x.id, !x.enabled); openExtPanel(); }},
-        {label:'ℹ 详细信息', fn:async()=>{ const d=await api.get_extension_details(x.id); if(d) openPanel('扩展详情', [{label:d.name, sub:`v${d.version} · MV${d.manifest_version} · ${d.enabled?'启用中':'已停用'} · ${d.description?d.description.slice(0,50):''}`}], null); }},
+        {label:'ℹ 详细信息', fn:async()=>{ const d=await api.get_extension_details(x.id); const sa=await api.get_extension_site_access(x.id); if(d) openPanel('扩展详情', [{label:d.name, sub:`v${d.version} · MV${d.manifest_version} · ${d.enabled?'启用中':'已停用'} · ${d.description?d.description.slice(0,50):''}`}].concat((sa&&sa.hosts||[]).map(h=>({label:h, sub:'站点访问权限'}))), null); }},
+        {label:'📦 打包扩展', fn:async()=>{ const out=await api.pack_extension(x.id); noteOrToast('打包扩展', out?('已保存：'+out):'打包失败（缺 manifest 或写入失败）'); }},
+        {label:'📌 '+(x.pinned?'取消固定':'固定到工具栏'), fn:async()=>{ await api.set_extension_pinned(x.id, !x.pinned); openExtPanel(); }},
         {label:'⬇ 移除', fn:async()=>{ await api.remove_extension(x.id); openExtPanel(); }},
       ]
     }));
     const rows=[{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'},
       {label:'🏪 Edge 加载项（微软扩展商店）', act:'storeEdge'},
       {label:'🏪 Chrome 应用商店（谷歌扩展商店）', act:'storeChrome'},
+      {label:'🔎 CRX 搜索（crxsoso.com）', act:'storeCrx'},
       {label:'📥 安装本地 .crx 扩展', file:true, binary:true, accept:'.crx,application/octet-stream',
         onFile:async b64=>{ const out=await api.install_extension_file_b64(b64); openExtPanel(); panelNote('安装 .crx', out&&out.length?'已安装并启用':'安装失败（非 CRX3 或缺少 manifest）'); }},
       {label:'📁 从本地文件夹安装（未打包）', file:true, dir:true,
@@ -546,12 +648,57 @@ _JS = """
       if(r.act==='reload'){ await api.reload_extensions(); openExtPanel(); return; }
       if(r.act==='storeEdge'){ api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
       if(r.act==='storeChrome'){ api.new_tab('https://chromewebstore.google.com'); return; }
+      if(r.act==='storeCrx'){ api.new_tab('https://www.crxsoso.com/'); return; }
       if(r.act==='idChrome'||r.act==='idEdge'){ const id=storeId.trim(); if(/^[a-p]{32}$/.test(id)){ openPanel('正在安装…',[{label:id+'（'+(r.act==='idEdge'?'Edge 加载项':'Chrome 商店')+'）'}],null); const out=await api.install_extension_store(id, r.act==='idEdge'?'edge':'chrome'); openExtPanel(); panelNote('商店安装', out&&out.length?'已安装并启用':'下载/安装失败（检查网络与 ID）'); } else panelNote('商店安装','扩展 ID 需为 32 位 a-p 字符'); return; }
       // 卡片按钮通过 fn 处理，无需 act==='remove'
     });
     // 扩展面板容器与卡片类名（Edge 对齐）
     const pitems=document.getElementById('pwb-items');
-    if(pitems){ pitems.classList.add('pwb-ext-panel'); pitems.querySelectorAll('.pwb-row').forEach(r=>r.classList.add('pwb-ext-card')); }
+    if(pitems){ pitems.classList.add('pwb-ext-panel'); pitems.querySelectorAll('.pwb-row').forEach(r=>r.classList.add('pwb-ext-card'));
+      if(!document.getElementById('pwb-extdrop')){
+        const dz=document.createElement('div'); dz.id='pwb-extdrop'; dz.textContent='📥 将已解压的扩展文件夹或 .crx 文件拖到此处安装';
+        dz.ondragover=e=>{ e.preventDefault(); dz.classList.add('on'); };
+        dz.ondragleave=()=>dz.classList.remove('on');
+        dz.ondrop=async e=>{
+          e.preventDefault(); e.stopPropagation(); dz.classList.remove('on');
+          const items=[...(e.dataTransfer&&e.dataTransfer.items||[])];
+          const entries=items.map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
+          if(entries.length===1&&entries[0].isDirectory){
+            const map={};
+            await collectExtDir(entries[0],'',map);
+            const out=await api.install_extension_folder_b64(map,'folder-'+Date.now());
+            openExtPanel(); panelNote('拖拽安装', out&&out.length?'已安装并启用':'安装失败（缺 manifest.json 或路径非法）');
+            return;
+          }
+          const f=[...(e.dataTransfer&&e.dataTransfer.files||[])][0];
+          if(!f) return;
+          if(/\.crx$/i.test(f.name||'')){ // .crx 拖入（Edge 允许拖 CRX 到扩展页）
+            const b64=await fileToB64(f); const out=await api.install_extension_file_b64(b64);
+            openExtPanel(); panelNote('拖拽安装', out&&out.length?'已安装并启用':'安装失败（非 CRX3 或缺少 manifest）');
+          } else { panelNote('拖拽安装','请拖入已解压的扩展文件夹或 .crx 文件'); }
+        };
+        pitems.appendChild(dz);
+        pitems.classList.remove('pwb-ext-panel'); // 保留卡片网格，drop 区跨列
+        pitems.classList.add('pwb-ext-panel');
+        dz.style.gridColumn='1 / -1';
+      }
+    }
+    renderPinbar();
+  }
+  function fileToB64(file){
+    return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>{ const s=String(fr.result); const i=s.indexOf(','); res(i>=0?s.slice(i+1):''); }; fr.onerror=rej; fr.readAsDataURL(file); });
+  }
+  async function collectExtDir(entry,prefix,out){
+    if(entry.isFile){ const f=await new Promise((res,rej)=>entry.file(res,rej)); const rel=prefix+entry.name;
+      if(rel.split('/').includes('node_modules')) return;
+      out[rel]=await fileToB64(f); return; }
+    const rd=entry.createReader();
+    let done=false;
+    while(!done){
+      const batch=await new Promise((res,rej)=>rd.readEntries(res,rej));
+      if(!batch.length){ done=true; break; }
+      for(const c of batch) await collectExtDir(c,prefix+entry.name+'/',out);
+    }
   }
   function baseName(p){ p=String(p||''); const i=Math.max(p.lastIndexOf('/'),p.lastIndexOf(String.fromCharCode(92))); return i>=0?p.slice(i+1):p; }
   function dlRows(l){
@@ -722,7 +869,11 @@ _JS = """
     if(a==='bm'){await openBookmarksPanel();}
     if(a==='hist')return openHistoryPanel();
     if(a==='dl')return openDownloadsPanel();
-    if(a==='ext')return openExtPanel();
+    if(a==='ext'){ if(extPop.classList.contains('on')) closeExtPop(); else showExtPop(b); return; }
+    if(a==='extmanage'){ closeExtPop(); openExtPanel(); return; }
+    if(a==='extstoreedge'){ closeExtPop(); api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
+    if(a==='extstorechrome'){ closeExtPop(); api.new_tab('https://chromewebstore.google.com'); return; }
+    if(a==='extcrxsoso'){ closeExtPop(); api.new_tab('https://www.crxsoso.com/'); return; }
     if(a==='translate'){closePanel();menu.classList.remove('on');api.translate_page();}
     if(a==='shot'){closePanel();menu.classList.remove('on');doScreenshot();}
     if(a==='print'){closePanel();menu.classList.remove('on');api.print_page();}
@@ -744,6 +895,7 @@ _JS = """
       {label:'Ctrl+Shift+O', sub:'书签'},
       {label:'Ctrl+Shift+Delete', sub:'清除浏览数据'},
       {label:'Ctrl+Shift+A', sub:'搜索标签页'},
+      {label:'Ctrl+Shift+PgUp / PgDn', sub:'标签向左 / 向右移动'},
       {label:'Ctrl+P', sub:'打印'},
       {label:'Ctrl+R', sub:'刷新'},
       {label:'Ctrl+L', sub:'聚焦地址栏'},
@@ -803,6 +955,7 @@ _JS = """
   });
   addr.addEventListener('blur',()=>{ sugg.style.display='none'; });
   document.addEventListener('mousedown',e=>{ if(e.target!==addr&&!sugg.contains(e.target)) sugg.style.display='none'; },true);
+  document.addEventListener('mousedown',e=>{ if(!extPop.contains(e.target)&&!e.target.closest('[data-act=ext]')) closeExtPop(); },true);
   addr.addEventListener('contextmenu',e=>{
     if(e.defaultPrevented) return;
     e.preventDefault();
@@ -968,6 +1121,7 @@ _JS = """
   try{ bookmarks=await api.get_bookmarks()||[]; }catch(e){}
   try{ hist=await api.get_history(80)||[]; }catch(e){}
   render();
+  renderPinbar();
   if(api.report_injection) api.report_injection({toolbar:!!document.getElementById('pwb'),tabs:state.tabs.length});
   if(getZoom()!==1){ try{ api.set_zoom && api.set_zoom(getZoom()); }catch(e){} }
 
@@ -1018,6 +1172,7 @@ _JS = """
     if(e.ctrlKey&&e.shiftKey&&k==='delete'){e.preventDefault();api.clear_browsing_data().then(ok=>noteOrToast('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）'));return;}
     if(e.ctrlKey&&k==='r'){e.preventDefault();api.reload();return;}
     if(e.ctrlKey&&k==='tab'){e.preventDefault(); if(state.tabs.length>1){ const n=(state.active+(e.shiftKey?-1:1)+state.tabs.length)%state.tabs.length; api.activate_tab(n); } return;}
+    if(e.ctrlKey&&e.shiftKey&&(e.key==='PageUp'||e.key==='PageDown')){e.preventDefault(); const d=e.key==='PageUp'?-1:1; api.move_tab(state.active,d).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); return;}
     if(e.key==='F11'){e.preventDefault();api.toggle_fullscreen();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='n'){e.preventDefault();api.toggle_private().then(s=>{state=Object.assign(state,s);render();});return;}
     if(e.key==='F5'){e.preventDefault();api.reload();return;}

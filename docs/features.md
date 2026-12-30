@@ -644,3 +644,35 @@
 - **用**：把 URL（右键「复制链接地址」/资源管理器地址栏文本）、`text/uri-list` 或纯文本 URL 拖入窗口 → 每个 URL 开新标签（最多 16）；拖入本地文件 → 每个文件开 `file://` 标签（最多 8，Chromium `File.path`）；拖拽悬停时整窗虚线高亮 +「释放以打开」提示。
 - **实现**：`ui.py` 注入层 `dragover/dragleave/drop`（document 级）——仅拦截 `dataTransfer.types` 含 `Files` 或 `text/uri-list` 的拖拽，内部拖放（标签/收藏夹排序，`text/plain` 载荷）不受影响；纯文本取 http(s) URL；文件路径经 `encodeURIComponent` 逐段编码（还原盘符冒号）构造 file:// URL。
 - **测试**：`tests/test_ui.py::test_drag_drop_urls_and_files`（结构断言 + node 语法）；`tools/e2e.mjs` `drop-url-opens-tab`（合成 `DataTransfer` uri-list 真实派发 drop 事件）+ `file-url-navigates`（file:// 导航机制；真实文件拖放依赖 `File.path` 无法合成，机制已覆盖）。
+
+## 75. 工具栏扩展弹层 + 固定到工具栏（Edge 扩展管理对齐）
+
+- **用**：点击工具栏/侧边栏/菜单「🧩 扩展」按钮 → 按钮下方弹出小窗（`#pwb-extpop`）：
+  - 每行：图标、名称、“允许在所有站点上使用”副标题、📌 固定到工具栏开关、启用/停用开关、⋮ 更多菜单（**网站访问权限**只读摘要从 manifest `host_permissions` + `content_scripts.matches` 汇总；**从浏览器中删除**；固定/取消固定）；
+  - 底部：⚙ 管理扩展、🏪 获取 Microsoft Edge 扩展、🏪 获取 Chrome 扩展、🔎 CRX 搜索（crxsoso.com）。
+  - 固定后的启用扩展图标出现在工具栏 `#pwb-pinbar`（Edge 固定扩展对齐）。
+- **实现**：`controller.set_extension_pinned(eid, pinned)`（`settings.pinned_extensions` 持久化）、
+  `get_extension_site_access(eid)`（只读，WebView2 无 per-site 扩展权限切换 API）、`get_extensions()` 增加 `pinned`/`icon`（`_ext_icon_data_uri` 读 manifest `icons` 或 `action.default_icon`）；
+  `ui.py::showExtPop/renderExtPop/renderPinbar`，外部点击关闭。
+- **测试**：`test_controller.py`（pin 持久化/非法 id 忽略、站点权限 `<all_urls>` 展开、图标 data URI）、
+  `test_ui.py::test_ext_popover_toolbar_markup_and_actions`；e2e `extensions-popover`/`extpop-store-links`/`extension-pinned`。
+
+## 76. 扩展管理页增强：打包扩展 / 拖拽安装 / CRX 搜索（Edge edge://extensions 对齐）
+
+- **用**：扩展管理面板新增「📦 打包扩展」（卡片按钮，生成 `下载目录/<id>-<version>.zip`）、
+  `#pwb-extdrop` 拖拽区（拖入已解压扩展文件夹或 `.crx` → 自动安装启用；面板打开时在卡片列表末尾），
+  商店入口新增「🔎 CRX 搜索（crxsoso.com）」。
+- **实现**：`controller.pack_extension(eid)`（`zipfile` 打包扩展目录到系统下载目录，无 manifest/越界 id 返回 ""）；
+  `ui.py::collectExtDir`（`webkitGetAsEntry` 递归目录 → `{rel: b64}` → `install_extension_folder_b64`）、`fileToB64`；
+  `.crx` 拖入走 `install_extension_file_b64`。
+- **测试**：`test_controller.py::test_pack_extension_writes_zip`、`test_ui.py::test_ext_panel_pack_and_dnd_install`；
+  e2e `extension-pack-zip`。
+
+## 77. 标签移动与固定标签归位（Chromium 对齐）
+
+- **用**：`Ctrl+Shift+PgUp / PgDn` 活动标签左/右移一步；标签右键菜单新增「向左移动标签 / 向右移动标签」；
+  固定标签恒在非固定之前（固定后自动归位最左，取消固定排到固定区之后；拖拽/移动不能跨越固定区边界）。
+- **实现**：`TabManager.move(i, delta)`（边界与固定区判据）、`TabManager.set_pinned(i, pinned)`（归位）；
+  `TabManager.reorder` 增加固定区钳制；`controller.move_tab(i, delta)`、`set_tab_pinned` 改走 `tabs.set_pinned`。
+- **测试**：`test_tabs.py::test_move_tab_within_bounds_and_pinned_block` / `test_reorder_pinned_stays_first`；
+  `test_controller.py::test_pinned_tab_close_resets_to_pinned_url`（固定归位后重定位索引）；e2e `tab-move-right`/`tab-move-left`/`tab-pin-moves-first`/`tab-unpin-ok`。

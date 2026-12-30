@@ -223,3 +223,36 @@ def test_from_state_skips_malformed_tab_entries():
                                           {"url": "https://ok.example", "title": "OK"}], "index": 2})
     assert [t.url for t in m.tabs] == ["https://ok.example"]
     assert m.index == 0  # 有效条目重排后 clamp
+
+
+def test_move_tab_within_bounds_and_pinned_block():
+    """move(i, delta)：左/右移一步；固定标签与非固定标签之间不跨界（Edge 固定标签恒在最左）。"""
+    m = TabManager()
+    a = m.add("a"); b = m.add("b"); c = m.add("c")
+    m.activate(1)
+    m.move(1, 1)
+    assert [t.url for t in m.tabs] == ["a", "c", "b"]
+    assert m.active().url == "b"  # 活动标签跟随移动
+    m.move(2, -1)
+    assert [t.url for t in m.tabs] == ["a", "b", "c"]
+    # 边界：越界不改变顺序
+    m.move(0, -1)
+    assert [t.url for t in m.tabs] == ["a", "b", "c"]
+    m.move(2, 1)
+    assert [t.url for t in m.tabs] == ["a", "b", "c"]
+    # 固定标签不许右移跨入非固定区；非固定不许左移跨入固定区
+    a.pinned = True
+    m.move(0, 1)
+    assert [t.url for t in m.tabs] == ["a", "b", "c"]
+    m.move(1, -1)
+    assert [t.url for t in m.tabs] == ["a", "b", "c"]
+
+
+def test_reorder_pinned_stays_first():
+    """拖拽重排后固定标签仍排在非固定之前（Edge 语义）。"""
+    m = TabManager()
+    a = m.add("a"); b = m.add("b"); c = m.add("c")
+    m.set_pinned(1, True)  # Edge 语义：固定即归位到最左
+    assert [t.url for t in m.tabs] == ["b", "a", "c"]
+    m.reorder(2, 0)  # 非固定 c 拖到最左 → 不允许越过固定区
+    assert [t.url for t in m.tabs][0] == "b"

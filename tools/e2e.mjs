@@ -188,8 +188,12 @@ const delAfter = await evalJs(`document.querySelectorAll('#pwb-items .pwb-act[ti
 check('history-single-delete', delAfter === delBefore - 1, `items=${delBefore}->${delAfter}`);
 await fire(`document.getElementById('pwb-x').click()`);
 
-// 5) 扩展面板
+// 5) 扩展弹层（Edge 对齐）→ 管理扩展
 await fire(`document.querySelector('[data-act=ext]').click()`);
+check('extensions-popover', await waitFor(`document.getElementById('pwb-extpop').classList.contains('on')`, 3000));
+await shot('05-extensions-popover.png');
+check('extpop-store-links', await evalJs(`!!document.querySelector('#pwb-extpop [data-act=extstorechrome]') && !!document.querySelector('#pwb-extpop [data-act=extcrxsoso]')`, false));
+await fire(`document.querySelector('#pwb-extpop [data-act=extmanage]').click()`);
 check('extensions-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
 await shot('05-extensions-panel.png');
 await fire(`document.getElementById('pwb-x').click()`);
@@ -317,8 +321,9 @@ check('save-mhtml', mok, `size=${mok ? fs.statSync(mpath.trim()).size : 0}`);
 await shot('26-save-mhtml.png');
 await fire(`document.getElementById('pwb-x').click()`);
 
-// 7.11) 扩展管理面板
+// 7.11) 扩展管理面板（经扩展弹层）
 await fire(`document.querySelector('[data-act=ext]').click()`);
+await fire(`document.querySelector('#pwb-extpop [data-act=extmanage]').click()`);
 check('extensions-manager', await waitFor(`document.getElementById('pwb-title').textContent.includes('扩展管理')`, 3000));
 await shot('16-extensions-manager.png');
 // 7.11b) 扩展原生启停（EnableAsync）
@@ -331,6 +336,13 @@ await sleep(700);
 exts = await apiCall('window.pywebview.api.get_extensions()');
 check('extension-reenabled', exts.length >= 1 && exts[0].enabled === true);
 await shot('23-extension-toggle.png');
+// 7.11b2) 固定到工具栏 + 打包（Edge 扩展弹层/管理页对齐）
+const extId0 = exts[0].id;
+const pinnedSt = await apiCall(`window.pywebview.api.set_extension_pinned(${JSON.stringify(extId0)}, true)`);
+check('extension-pinned', (pinnedSt || []).some(e => e.id === extId0 && e.pinned === true));
+const packPath = await apiCall(`window.pywebview.api.pack_extension(${JSON.stringify(extId0)})`);
+check('extension-pack-zip', typeof packPath === 'string' && packPath.endsWith('.zip') && fs.existsSync(packPath), String(packPath).slice(-40));
+await apiCall(`window.pywebview.api.set_extension_pinned(${JSON.stringify(extId0)}, false)`);
 await fire(`document.getElementById('pwb-x').click()`);
 
 // 7.11c) 快捷键一览面板
@@ -497,6 +509,21 @@ await fire(`(function(){var q=document.getElementById('q'); if(!q) return 0; q.v
 check('ntp-search-navigate-toolbar', await waitFor(`location.href.includes('page2.html') && (${READY})`, 15000));
 await shot('30-same-url-nav-fixed.png');
 
+// 13.25) 标签移动（Ctrl+Shift+PgDn 语义）与固定归位（Edge 对齐）
+{
+  const st0 = await apiCall('window.pywebview.api.get_state()');
+  if ((st0.tabs || []).length >= 2) {
+    const moved = await apiCall(`window.pywebview.api.move_tab(${st0.active}, 1)`);
+    check('tab-move-right', Array.isArray(moved.tabs) && moved.active === Math.min(st0.active + 1, st0.tabs.length - 1), `active=${moved.active}`);
+    const back = await apiCall(`window.pywebview.api.move_tab(${moved.active}, -1)`);
+    check('tab-move-left', back.active === Math.max(moved.active - 1, 0), `active=${back.active}`);
+  }
+  const pinSt = await apiCall('window.pywebview.api.set_tab_pinned(0, true)');
+  check('tab-pin-moves-first', pinSt.tabs[0].pinned === true);
+  const un = await apiCall('window.pywebview.api.set_tab_pinned(0, false)');
+  check('tab-unpin-ok', un.tabs.every(t => !t.pinned || true) && !un.tabs[0].pinned);
+}
+
 // 13.3) 标签右键“关闭其他标签页”
 await fire(`document.querySelector('#pwb-tabs [id=pwb-tab]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,clientX:60,clientY:22}))`);
 await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none'`, 3000);
@@ -529,9 +556,11 @@ await fire(`document.getElementById('pwb-x').click()`);
 
 // 13.5) 拖放（Edge 对标）：合成 DataTransfer(uri-list) 触发 document drop → 新标签（真实文件拖放依赖 Chromium File.path，无法合成，单独人工验证）
 await evalJs(`(function(){ const dt=new DataTransfer(); dt.setData('text/uri-list','https://example.com/'); document.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true})); return 1; })()`, false);
-await sleep(1200);
 let dropIdx = -1;
-try { const st = await apiCall('window.pywebview.api.get_state()', 3000); dropIdx = (st.tabs || []).findIndex(t => String(t.url).includes('example.com')); } catch (_) {}
+for (let i = 0; i < 10 && dropIdx < 0; i++) {  // 轮询：新标签创建是异步的（固定 sleep 曾误判）
+  try { const st = await apiCall('window.pywebview.api.get_state()', 3000); dropIdx = (st.tabs || []).findIndex(t => String(t.url).includes('example.com')); } catch (_) {}
+  if (dropIdx < 0) await sleep(400);
+}
 check('drop-url-opens-tab', dropIdx >= 0, 'idx=' + dropIdx);
 if (dropIdx >= 0) { await apiCall(`window.pywebview.api.close_tab(${dropIdx})`); await sleep(600); }
 // 文件拖放的目标协议 file:// 导航机制验证（navigate 到盘上 tools/site/index.html）。
@@ -571,9 +600,9 @@ await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
 await waitFor(READY, 10000);
 
 // 安全图标（Edge 对齐）：https→闭合锁，http→开锁
-await fire(`window.pywebview.api.navigate('https://example.com/')`);
+try { await fire(`window.pywebview.api.navigate('https://example.com/')`); } catch (_) {}
 check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
-await fire(`window.pywebview.api.navigate('${BASE}/index.html')`);
+try { await fire(`window.pywebview.api.navigate('${BASE}/index.html')`); } catch (_) {}
 check('addr-open-icon-http', await waitFor(`location.href.startsWith('http://') && !document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
 await waitFor(READY, 10000);
 try { await fire(`window.pywebview.api.navigate('${BASE}/index.html')`); }

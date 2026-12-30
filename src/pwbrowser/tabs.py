@@ -64,9 +64,33 @@ class TabManager:
     def reorder(self, old: int, new: int) -> None:
         if not (0 <= old < len(self.tabs)) or not (0 <= new < len(self.tabs)) or old == new:
             return
+        tab = self.tabs[old]
+        # 固定标签恒在最左（Edge 语义）：非固定不能插到固定之前，固定不能插到非固定之后
+        npin = sum(1 for t in self.tabs if t.pinned)
+        if tab.pinned:
+            new = min(new, max(npin - 1, 0))
+        else:
+            new = max(new, npin)
+        if new == old:
+            return
         active_tab = self.active()
-        tab = self.tabs.pop(old)
+        self.tabs.pop(old)
         self.tabs.insert(new, tab)
+        if active_tab is not None:
+            self.index = next((k for k, t in enumerate(self.tabs) if t is active_tab), 0)
+
+    def move(self, i: int, delta: int) -> None:
+        """相邻移动一步（Ctrl+Shift+PgUp/PgDn）；固定/非固定区之间不跨界。"""
+        if not 0 <= i < len(self.tabs) or delta == 0:
+            return
+        j = i + (1 if delta > 0 else -1)
+        if not 0 <= j < len(self.tabs):
+            return
+        if self.tabs[i].pinned != self.tabs[j].pinned:
+            return
+        active_tab = self.active()
+        tab = self.tabs.pop(i)
+        self.tabs.insert(j, tab)
         if active_tab is not None:
             self.index = next((k for k, t in enumerate(self.tabs) if t is active_tab), 0)
 
@@ -84,6 +108,23 @@ class TabManager:
         if 0 <= i < len(self.tabs):
             self.tabs[i].group = name
             self.tabs[i].color = color if name else ""
+
+    def set_pinned(self, i: int, pinned: bool) -> None:
+        """固定/取消固定并把标签归位（Edge：固定标签恒在最左，取消固定移到固定区之后）。"""
+        if not 0 <= i < len(self.tabs):
+            return
+        tab = self.tabs[i]
+        tab.pinned = bool(pinned)
+        active_tab = self.active()
+        self.tabs.pop(i)
+        if pinned:
+            pos = sum(1 for t in self.tabs if t.pinned)
+            self.tabs.insert(pos, tab)
+        else:
+            pos = sum(1 for t in self.tabs if t.pinned)
+            self.tabs.insert(pos, tab)
+        if active_tab is not None:
+            self.index = next((k for k, t in enumerate(self.tabs) if t is active_tab), 0)
 
     def set_title(self, i: int, title: str) -> None:
         """重命名标签：设 custom_title；空串清除（回退页面真实标题）。"""

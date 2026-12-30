@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **工具栏扩展弹层 + 固定到工具栏**（Edge 对齐）：扩展按钮弹出小窗（图标/名称/站点权限只读摘要/📌固定/启停/⋮删除与管理）、底部管理扩展 + Edge/Chrome 商店 + CRX 搜索（crxsoso.com）；固定扩展显示在工具栏 `#pwb-pinbar`。controller 新增 `set_extension_pinned`、`get_extension_site_access`、`get_extensions` 增加 `pinned`/`icon`（manifest icons 读 data URI）。
+- **扩展管理页增强**：📦 打包扩展（`pack_extension` 生成 `<id>-<version>.zip` 到下载目录）、拖拽已解压扩展文件夹 / `.crx` 到面板安装（`webkitGetAsEntry` 递归）、CRX 搜索入口。
+- **标签移动与固定标签归位**（Chromium 对齐）：`Ctrl+Shift+PgUp/PgDn` 与右键「向左/向右移动标签」（`move_tab`）；固定标签恒在最左（`TabManager.set_pinned` 归位、`reorder`/`move` 不跨固定区）。
+- **e2e 加固**：扩展流程改为「弹层 → 管理扩展」；drop 检查改轮询（异步新标签创建）；导航 eval 容错；新增 tab-move/pin、extension-pinned/pack 检查（共 109 项）。
 - **URL / 文件拖放**（`src/pwbrowser/ui.py`，Edge 对标）：整窗拖入 URL（uri-list/纯文本 http(s)）开新标签（≤16），拖入本地文件开 `file://` 标签（≤8，Chromium `File.path` 逐段 `encodeURIComponent`）；`dragover/drop` 仅拦截 `Files`/`text/uri-list` 载荷，标签/收藏夹内部拖拽不受影响；悬停显示虚线高亮「释放以打开」。e2e 合成 `DataTransfer` 覆盖 URL 拖放与 file:// 导航机制（`drop-url-opens-tab`/`file-url-navigates`）。
 - **查找计数缓存**（`src/pwbrowser/ui.py`）：同词同 Aa 态重复步进（Enter/←→）不再重复扫 `innerText`——计数按 `(query, caseSensitive)` 缓存；外壳为文档起始脚本，每页导航自动重建、缓存不跨页残留。
 - **e2e 高负载 flake 加固**（`tools/e2e.mjs`）：`addr-autocomplete-hides-on-blur` 首次失败时重新 focus+blur 再验（窗口失焦时程序化 blur 可能不触发 blur 事件）。

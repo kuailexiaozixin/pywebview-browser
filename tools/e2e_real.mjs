@@ -151,6 +151,7 @@ for (const [act, title] of panelCases) {
   await clickEl('[data-act=menu]');
   await menuOpen();
   await clickMenu(act);
+  if (act === 'ext') { await clickEl('#pwb-extpop [data-act=extmanage]'); }  // 扩展走弹层 → 管理扩展
   const ok = (await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 8000)) && (await panelTitle()).includes(title);
   check('menu-' + act, ok, await panelTitle());
   await clickEl('#pwb-x');

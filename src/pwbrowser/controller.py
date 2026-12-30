@@ -353,15 +353,22 @@ class Controller:
 
     def get_extensions(self) -> list:
         from pwbrowser.extensions import extensions_dir, scan_extensions
+        from pathlib import Path
+        import base64
 
         d = extensions_dir(os.path.dirname(self.data_path))
         disabled = set(self.data.get("extensions_disabled", []))
-        return [
-            {"id": os.path.basename(e["dir"]), "name": e["name"], "version": e["version"],
-             "description": e.get("description", ""),
-             "manifest_version": e["manifest_version"], "enabled": os.path.basename(e["dir"]) not in disabled}
-            for e in scan_extensions(d)
-        ]
+        pinned = set(self.data["settings"].get("pinned_extensions", []))
+        out = []
+        for e in scan_extensions(d):
+            eid = os.path.basename(e["dir"])
+            out.append({
+                "id": eid, "name": e["name"], "version": e["version"],
+                "description": e.get("description", ""),
+                "manifest_version": e["manifest_version"], "enabled": eid not in disabled,
+                "pinned": eid in pinned, "icon": _ext_icon_data_uri(Path(e["dir"])),
+            })
+        return out
 
     def reload_extensions(self) -> list:
         fn = self._native_actions.get("ext_reload")
@@ -390,6 +397,61 @@ class Controller:
                     except Exception:
                         pass
         return self.get_extensions()
+
+    def set_extension_pinned(self, eid: str, pinned: bool) -> list:
+        """固定到工具栏（Edge 扩展弹层：'固定到工具栏'）。持久化 settings.pinned_extensions。"""
+        from pwbrowser.extensions import extensions_dir, scan_extensions
+
+        if re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+            known = {os.path.basename(e["dir"]) for e in scan_extensions(extensions_dir(os.path.dirname(self.data_path)))}
+            if eid in known:
+                cur = [x for x in self.data["settings"].get("pinned_extensions", []) if x != eid]
+                if pinned:
+                    cur.append(eid)
+                self.data["settings"]["pinned_extensions"] = cur
+                self._persist()
+        return self.get_extensions()
+
+    def get_extension_site_access(self, eid: str) -> dict | None:
+        """站点访问权限只读汇总：host_permissions + content_scripts.matches（Edge '网站访问权限'）。"""
+        from pwbrowser.extensions import extensions_dir, read_manifest
+
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+            return None
+        m = read_manifest(extensions_dir(os.path.dirname(self.data_path)) / eid / "manifest.json")
+        if m is None:
+            return None
+        hosts = [str(x) for x in (m.get("host_permissions") or [])]
+        for cs in m.get("content_scripts") or []:
+            if isinstance(cs, dict):
+                hosts.extend(str(x) for x in (cs.get("matches") or []))
+        return {"hosts": hosts, "all_sites": "<all_urls>" in hosts}
+
+    def pack_extension(self, eid: str) -> str:
+        """打包扩展（Edge '打包扩展'）：把扩展目录打成 zip 到系统下载目录，返回路径；失败返回 ''。"""
+        import zipfile
+
+        from pwbrowser.extensions import extensions_dir, read_manifest
+
+        if not re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+            return ""
+        d = extensions_dir(os.path.dirname(self.data_path)) / eid
+        m = read_manifest(d / "manifest.json")
+        if m is None:
+            return ""
+        name = f"{eid}-{m.get('version', '1')}.zip"
+        out_dir = store.downloads_dir()
+        try:
+            os.makedirs(out_dir, exist_ok=True)
+            path = os.path.join(out_dir, name)
+            with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+                for root, _, files in os.walk(d):
+                    for f in files:
+                        full = os.path.join(root, f)
+                        z.write(full, os.path.relpath(full, d).replace("\\", "/"))
+            return path
+        except OSError:
+            return ""
 
     def remove_extension(self, name: str) -> list:
         from pwbrowser.extensions import extensions_dir
@@ -477,12 +539,18 @@ class Controller:
     def set_tab_pinned(self, i: int, pinned: bool) -> dict:
         if 0 <= i < len(self.tabs.tabs):
             t = self.tabs.tabs[i]
-            t.pinned = bool(pinned)
+            self.tabs.set_pinned(i, bool(pinned))
             if pinned and not t.pinned_url:
                 t.pinned_url = t.url or (t.back[-1] if t.back else "")  # 固定瞬间记录 URL
             if not pinned:
                 t.pinned_url = ""
             self._persist()
+        return self.get_state()
+
+    def move_tab(self, i: int, delta: int) -> dict:
+        """相邻移动标签一步（Ctrl+Shift+PgUp/PgDn 左/右移，Chromium 对齐）。"""
+        self.tabs.move(i, int(delta))
+        self._persist()
         return self.get_state()
 
     def set_tab_muted(self, i: int, muted: bool) -> dict:
@@ -768,6 +836,42 @@ class Controller:
             except Exception:
                 pass
         return scan_extensions(extensions_dir(os.path.dirname(self.data_path)))
+
+
+def _ext_icon_data_uri(ext_dir) -> str:
+    """读扩展图标（icons 或 action.default_icon 的首选尺寸）为 data URI；缺失返回 ''。"""
+    import base64
+
+    from pwbrowser.extensions import read_manifest
+
+    m = read_manifest(ext_dir / "manifest.json")
+    if m is None:
+        return ""
+    icon_rel = ""
+    icons = m.get("icons")
+    if isinstance(icons, dict) and icons:
+        try:
+            icon_rel = str(icons.get("16") or icons.get(sorted(icons)[0]) or "")
+        except Exception:
+            icon_rel = ""
+    if not icon_rel:
+        act = m.get("action") or m.get("browser_action") or {}
+        if isinstance(act, dict):
+            di = act.get("default_icon")
+            if isinstance(di, str):
+                icon_rel = di
+            elif isinstance(di, dict) and di:
+                icon_rel = str(di.get("16") or di.get(sorted(di)[0]) or "")
+    if not icon_rel or icon_rel.startswith(("http://", "https://")) or ".." in icon_rel.replace("\\", "/").split("/"):
+        return ""
+    p = ext_dir / icon_rel
+    try:
+        raw = p.read_bytes()
+    except OSError:
+        return ""
+    ext = p.suffix.lower()
+    mime = "image/png" if ext == ".png" else ("image/svg+xml" if ext == ".svg" else "image/x-icon")
+    return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
 
 
 def _fmt_size(n) -> str:

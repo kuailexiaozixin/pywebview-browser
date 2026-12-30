@@ -127,7 +127,8 @@ def test_get_extensions_lists_installed(ctl, tmp_path):
         json.dumps({"manifest_version": 3, "name": "Demo Ext", "version": "1.2"}), encoding="utf-8"
     )
     assert ctl.get_extensions() == [{"id": "demo", "name": "Demo Ext", "version": "1.2",
-                                     "description": "", "manifest_version": 3, "enabled": True}]
+                                     "description": "", "manifest_version": 3, "enabled": True,
+                                     "pinned": False, "icon": ""}]
 
 
 def test_session_restores_tabs(ctl, tmp_path):
@@ -678,6 +679,8 @@ def test_pinned_tab_close_resets_to_pinned_url(ctl):
     ctl.new_tab("https://b.example")
     pin = n0 + 1
     ctl.set_tab_pinned(pin, True)
+    # Edge 语义：固定标签归位到最左，重新定位其索引
+    pin = next(i for i, t in enumerate(ctl.get_state()["tabs"]) if t["url"] == "https://b.example" and t["pinned"])
     ctl.activate_tab(pin)
     ctl.navigate("https://b.example/sub")  # 固定后仍导航离开固定页
     st = ctl.close_tab(pin)
@@ -946,3 +949,88 @@ def test_rename_tab_safe(ctl):
     ctl.new_tab("https://a.example")
     assert ctl.rename_tab(99, "x") is not None  # 越界索引不崩
     assert ctl.rename_tab(-1, "x") is not None  # 越界索引不崩
+
+
+def test_extension_pin_persists_and_returns_state(ctl, tmp_path):
+    """固定到工具栏（Edge 扩展弹层）：settings.pinned_extensions 持久化，非法/不存在 id 忽略。"""
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Demo", "version": "1"}), encoding="utf-8")
+    out = ctl.set_extension_pinned("demo", True)
+    assert out[0]["pinned"] is True
+    assert ctl.data["settings"]["pinned_extensions"] == ["demo"]
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert c2.get_extensions()[0]["pinned"] is True
+    ctl.set_extension_pinned("nope", True)
+    ctl.set_extension_pinned("../demo", True)
+    assert ctl.data["settings"]["pinned_extensions"] == ["demo"]
+    ctl.set_extension_pinned("demo", False)
+    assert ctl.data["settings"]["pinned_extensions"] == []
+
+
+def test_extension_site_access_from_manifest(ctl, tmp_path):
+    """站点访问权限（Edge '网站访问权限'）：只读汇总 host_permissions + content_scripts.matches。"""
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({
+        "manifest_version": 3, "name": "Demo", "version": "1",
+        "host_permissions": ["https://a.example/*"],
+        "content_scripts": [{"matches": ["https://b.example/*"], "js": ["c.js"]}],
+    }), encoding="utf-8")
+    info = ctl.get_extension_site_access("demo")
+    assert "https://a.example/*" in info["hosts"]
+    assert "https://b.example/*" in info["hosts"]
+    assert info["all_sites"] is False
+    assert ctl.get_extension_site_access("nope") is None
+    assert ctl.get_extension_site_access("../x") is None
+
+
+def test_extension_site_access_all_sites(ctl, tmp_path):
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({
+        "manifest_version": 3, "name": "Demo", "version": "1",
+        "host_permissions": ["<all_urls>"],
+    }), encoding="utf-8")
+    assert ctl.get_extension_site_access("demo")["all_sites"] is True
+
+
+def test_pack_extension_writes_zip(ctl, tmp_path):
+    """打包扩展（Edge '打包扩展'）：把扩展目录打成 zip 到下载目录，返回路径；无 manifest 失败。"""
+    import json
+    import zipfile
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Demo", "version": "2.0"}), encoding="utf-8")
+    (d / "c.js").write_text("1", encoding="utf-8")
+    out = ctl.pack_extension("demo")
+    assert isinstance(out, str) and out and zipfile.is_zipfile(out)
+    with zipfile.ZipFile(out) as z:
+        names = z.namelist()
+    assert "manifest.json" in names and "c.js" in names
+    assert ctl.pack_extension("nope") == ""
+    assert ctl.pack_extension("../demo") == ""
+
+
+def test_extension_icon_data_uri(ctl, tmp_path):
+    """扩展图标（Edge 弹层/卡片）：manifest icons 或 action.default_icon 读成 data URI。"""
+    import json
+
+    d = tmp_path / "extensions" / "demo"
+    d.mkdir(parents=True)
+    (d / "manifest.json").write_text(json.dumps({
+        "manifest_version": 3, "name": "Demo", "version": "1",
+        "icons": {"16": "i16.png"},
+    }), encoding="utf-8")
+    (d / "i16.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"0" * 4)
+    exts = ctl.get_extensions()
+    assert exts[0]["icon"].startswith("data:image/png;base64,")
+    (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Demo", "version": "1"}), encoding="utf-8")
+    assert ctl.get_extensions()[0]["icon"] == ""

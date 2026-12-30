@@ -487,3 +487,38 @@ def test_tab_rename_f2_shortcut():
     assert "tg!=='INPUT'&&tg!=='TEXTAREA'" in js
     html = ui._HTML
     assert "F2" in js  # 快捷键一览含 F2 条目
+
+
+def test_ext_popover_toolbar_markup_and_actions():
+    """Edge 扩展弹层：工具栏扩展按钮 → 小窗（固定到工具栏/启用开关/删除/网站访问权限/管理/商店/CRX 搜索）。"""
+    js = ui.chrome_js()
+    html = ui._HTML
+    css = ui._CSS
+    assert 'id="pwb-extpop"' in html
+    assert "pwb-extpop" in js
+    assert "showExtPop" in js
+    assert "固定到工具栏" in js and "取消固定" in js
+    assert "网站访问权限" in js
+    assert "管理扩展" in js
+    assert "获取 Microsoft Edge 扩展" in js
+    assert "获取 Chrome 扩展" in js
+    assert "crxsoso" in js
+    assert ".pwb-extpop-row" in css
+    assert "set_extension_pinned" in js
+
+
+def test_ext_panel_pack_and_dnd_install():
+    """扩展管理面板：打包扩展按钮 + 拖拽文件夹/CRX 到面板安装。"""
+    js = ui.chrome_js()
+    assert "打包扩展" in js
+    assert "pack_extension" in js
+    assert "webkitGetAsEntry" in js
+    assert "install_extension_folder_b64" in js
+
+
+def test_tab_move_shortcut_and_menu():
+    """标签移动：Ctrl+Shift+PgUp/PgDn 左/右移（Chromium 对齐）+ 右键菜单项。"""
+    js = ui.chrome_js()
+    assert "PageUp" in js and "PageDown" in js and "shiftKey" in js
+    assert "move_tab" in js
+    assert "向左移动标签" in js or "向右移动标签" in js

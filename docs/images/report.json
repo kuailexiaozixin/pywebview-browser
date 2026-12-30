@@ -8,7 +8,7 @@
     {
       "name": "state-has-tabs",
       "ok": true,
-      "detail": "\"http://localhost:52732/index.html\""
+      "detail": "\"http://localhost:58447/index.html\""
     },
     {
       "name": "extension-content-script",
@@ -126,6 +126,16 @@
       "detail": "items=1->0"
     },
     {
+      "name": "extensions-popover",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extpop-store-links",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "extensions-panel",
       "ok": true,
       "detail": ""
@@ -238,7 +248,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=36625"
+      "detail": "size=43133"
     },
     {
       "name": "extensions-manager",
@@ -254,6 +264,16 @@
       "name": "extension-reenabled",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "extension-pinned",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "extension-pack-zip",
+      "ok": true,
+      "detail": "C:\\Users\\贺新\\Downloads\\demo-1.0.zip"
     },
     {
       "name": "shortcuts-panel",
@@ -421,6 +441,26 @@
       "detail": ""
     },
     {
+      "name": "tab-move-right",
+      "ok": true,
+      "detail": "active=4"
+    },
+    {
+      "name": "tab-move-left",
+      "ok": true,
+      "detail": "active=3"
+    },
+    {
+      "name": "tab-pin-moves-first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab-unpin-ok",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "tab-close-others",
       "ok": true,
       "detail": ""
@@ -428,7 +468,7 @@
     {
       "name": "bookmark-reorder",
       "ok": true,
-      "detail": "first=http://localhost:52732/index.html"
+      "detail": "first=http://localhost:58447/index.html"
     },
     {
       "name": "loadbar-exists",
