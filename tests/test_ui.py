@@ -21,6 +21,18 @@ def test_refresh_bookmarks_rerenders_star():
     assert "async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; render(); }" in js
 
 
+def test_drag_drop_urls_and_files():
+    """拖放（Edge 对标）：URL/uri-list/纯文本 URL → 新标签；文件 → file:// 标签；整窗高亮提示。"""
+    js = ui.chrome_js()
+    assert "addEventListener('dragover'" in js
+    assert "addEventListener('drop'" in js
+    assert "text/uri-list" in js
+    assert "pwb-drophl" in ui._HTML
+    assert "#pwb-drophl" in ui._CSS
+    # 文件路径 → file:// URL 编码（encodeURIComponent 后还原冒号，Windows 盘符可用）
+    assert "encodeURIComponent" in js
+
+
 def test_ctrl_d_updates_star():
     js = ui.chrome_js()
     assert "api.toggle_bookmark().then(refreshBookmarks)" in js

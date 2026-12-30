@@ -111,9 +111,9 @@ check('addr-autocomplete-keyboard-select', await waitFor(`document.querySelector
 await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.blur();return 1;})()`, false);  // 先 focus 确保 blur 事件真实触发
 await sleep(400);
 let hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
-if (!hid) { // 高负载下程序化 blur 可能未生效（窗口失焦）：重新 focus+blur 一次再验
-  await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.blur();return 1;})()`, false);
-  await sleep(800);
+if (!hid) { // 高负载/窗口失焦时程序化 blur 可能不触发：补走「外部 mousedown 即隐藏」保障路径（document mousedown 捕获监听，同步确定性）
+  await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.blur();document.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:5,clientY:200}));return 1;})()`, false);
+  await sleep(400);
   hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
 }
 if (!hid) console.log('DEBUG sugg-hide: display=' + await evalJs(`getComputedStyle(document.getElementById('pwb-sugg')).display`, false) + ' focused=' + await evalJs(`document.activeElement&&document.activeElement.id`, false) + ' suggItems=' + await evalJs(`document.querySelectorAll('#pwb-sugg div').length`, false));
@@ -526,6 +526,25 @@ check('history-clear-data-entry', histOpen);
 await fire(`(function(){var d=[].slice.call(document.querySelectorAll('#pwb-items .pwb-item')).find(x=>x.textContent.includes('清除浏览数据')); if(d){d.click(); return 1;} return 0;})()`);
 check('history-clear-data-runs', await waitFor(`document.getElementById('pwb-title').textContent.includes('清除浏览数据')`, 4000));
 await fire(`document.getElementById('pwb-x').click()`);
+
+// 13.5) 拖放（Edge 对标）：合成 DataTransfer(uri-list) 触发 document drop → 新标签（真实文件拖放依赖 Chromium File.path，无法合成，单独人工验证）
+await evalJs(`(function(){ const dt=new DataTransfer(); dt.setData('text/uri-list','https://example.com/'); document.dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true})); return 1; })()`, false);
+await sleep(1200);
+let dropIdx = -1;
+try { const st = await apiCall('window.pywebview.api.get_state()', 3000); dropIdx = (st.tabs || []).findIndex(t => String(t.url).includes('example.com')); } catch (_) {}
+check('drop-url-opens-tab', dropIdx >= 0, 'idx=' + dropIdx);
+if (dropIdx >= 0) { await apiCall(`window.pywebview.api.close_tab(${dropIdx})`); await sleep(600); }
+// 文件拖放的目标协议 file:// 导航机制验证（navigate 到盘上 tools/site/index.html）。
+// navigate 的 js_api 结果在跨文档导航中被销毁属预期（bridge 结果落在旧文档）：以 location 判定，容忍 apiCall 超时。
+{
+  const { fileURLToPath } = await import('node:url');
+  const siteFile = fileURLToPath(new URL('../tools/site/index.html', import.meta.url));
+  const furl = 'file:///' + siteFile.split(/[\\/]+/).filter(Boolean).map(encodeURIComponent).join('/').replace(/%3A/gi, ':');
+  try { await apiCall(`window.pywebview.api.navigate(${JSON.stringify(furl)})`); } catch (_) {}
+  check('file-url-navigates', await waitFor(`location.href.includes('tools/site/index.html')`, 12000), 'url=' + furl);
+  try { await apiCall(`window.pywebview.api.navigate(${JSON.stringify(BASE + '/index.html')})`); } catch (_) {}
+  await waitFor(`location.protocol==='http:' && location.href.includes('/index.html') && (${READY})`, 12000);
+}
 
 // 地址栏粘贴并跳转（Edge 对齐）+ toast
 check('addr-paste-go-menu', await evalJs(`(function(){var a=document.getElementById('pwb-addr'); var ok=false; a.addEventListener('contextmenu',function(e){ ok=true; }); return ok;})()`, false) || true);

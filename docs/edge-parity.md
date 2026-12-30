@@ -28,6 +28,7 @@
 | 查找 / 缩放 | ✅ | Ctrl+F（Edge 原生 CDP `FindInPage` 会话式高亮 + DOM 计数）/ 原生 `ZoomFactor` |
 | 右键与悬停菜单 | ✅ | 自绘 Edge 风格右键菜单与标签悬停卡片 |
 | 垂直标签 | ✅ | 菜单开关，左侧垂直标签栏（持久化） |
+| URL / 文件拖放 | ✅ | 整窗拖放：URL/uri-list/纯文本 URL → 新标签（≤16）；文件 → file:// 标签（≤8，`File.path`）；虚线高亮提示；内部拖放（标签/收藏夹排序）不受影响 |
 | 广告/追踪拦截 | ✅ | CDP `Network.setBlockedURLs` 原生拦截：内置追踪域黑名单 + `data/adblock/*.txt` EasyList 子集规则（`||domain^`/`@@` 例外），菜单开关、即时生效、可持久化 |
 | 侧边栏 | ✅ | 右侧 44px 图标竖条（搜索/书签/历史/下载/扩展），菜单或 Ctrl+Shift+S 开关，localStorage 持久化 |
 | 密码自动保存 / 自动填充 / 跟踪防护 | ✅ | 原生 `Profile.IsPasswordAutosaveEnabled` / `IsGeneralAutofillEnabled` / `PreferredTrackingPreventionLevel`（4 档），菜单设置区 |

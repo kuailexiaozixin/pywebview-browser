@@ -638,3 +638,9 @@
   1. `tabs.close()` 关闭后台标签会误切活动标签（Edge 从不这么做）—— 改为保持活动标签不变。
   2. 前端关闭标签后从不刷新 UI，之前靠 BUG1 的误切换导致的整页重构掩盖 —— `close_tab` 改返回新 `state`，前端关闭后立即 `render()`。
 
+
+## 74. URL / 文件拖放（Edge 对标）
+
+- **用**：把 URL（右键「复制链接地址」/资源管理器地址栏文本）、`text/uri-list` 或纯文本 URL 拖入窗口 → 每个 URL 开新标签（最多 16）；拖入本地文件 → 每个文件开 `file://` 标签（最多 8，Chromium `File.path`）；拖拽悬停时整窗虚线高亮 +「释放以打开」提示。
+- **实现**：`ui.py` 注入层 `dragover/dragleave/drop`（document 级）——仅拦截 `dataTransfer.types` 含 `Files` 或 `text/uri-list` 的拖拽，内部拖放（标签/收藏夹排序，`text/plain` 载荷）不受影响；纯文本取 http(s) URL；文件路径经 `encodeURIComponent` 逐段编码（还原盘符冒号）构造 file:// URL。
+- **测试**：`tests/test_ui.py::test_drag_drop_urls_and_files`（结构断言 + node 语法）；`tools/e2e.mjs` `drop-url-opens-tab`（合成 `DataTransfer` uri-list 真实派发 drop 事件）+ `file-url-navigates`（file:// 导航机制；真实文件拖放依赖 `File.path` 无法合成，机制已覆盖）。

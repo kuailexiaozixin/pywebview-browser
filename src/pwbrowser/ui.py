@@ -58,6 +58,9 @@ border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0
 #pwb-findprev:hover,#pwb-findnext:hover,#pwb-findcs:hover{background:var(--tabhover)}
 #pwb-findcs{font-size:11px;font-weight:600}
 #pwb-findcs.on{background:var(--hi);color:#fff}
+#pwb-drophl{position:fixed;inset:6px;z-index:60;display:none;align-items:center;justify-content:center;pointer-events:none;
+border:2px dashed var(--hi);border-radius:12px;background:rgba(70,120,255,.08);font:600 15px system-ui,"Segoe UI";color:var(--fg)}
+#pwb-drophl.on{display:flex}
 #pwb-findct{font-size:11px;color:var(--mut);min-width:32px;text-align:center;user-select:none}
 #pwb-find.nofound #pwb-findq{border-color:#c42b1c}
 #pwb-find.nofound #pwb-findct{color:#c42b1c;font-weight:600}
@@ -170,6 +173,7 @@ _HTML = """
   </div>
   <div id="pwb-fav"></div>
   <div id="pwb-find"><button id="pwb-findprev" aria-label="上一个">↑</button><input id="pwb-findq" aria-label="页内查找" placeholder="在页面中查找"><span id="pwb-findct"></span><button id="pwb-findnext" aria-label="下一个">↓</button><button id="pwb-findcs" aria-label="区分大小写" title="区分大小写">Aa</button></div>
+  <div id="pwb-drophl" aria-hidden="true">释放以打开</div>
   <div id="pwb-menu">
     <a data-act="bm">☆ 书签</a>
     <a data-act="hist">⏱ 历史</a>
@@ -867,6 +871,31 @@ _JS = """
   document.getElementById('pwb-findprev').addEventListener('click',()=>findOnStep(true));
   document.getElementById('pwb-findnext').addEventListener('click',()=>findOnStep(false));
   function openFind(){ findBar.classList.add('on'); findQ.focus(); findQ.select(); }
+
+  // 拖放（Edge 对标）：URL/uri-list/纯文本 URL → 新标签；文件 → file:// 标签（Chromium File.path）。
+  // 只拦截含 Files/text/uri-list 的拖拽，内部拖放（标签排序等）不受影响。
+  var drophl=document.getElementById('pwb-drophl');
+  function fileUrl(p){ return 'file:///'+p.split(/[\\/]+/).map(encodeURIComponent).join('/').replace(/%3A/gi,':'); }
+  document.addEventListener('dragover',e=>{
+    const dt=e.dataTransfer;
+    if(!dt||!dt.types||![].concat(dt.types).some(t=>t==='Files'||t==='text/uri-list')) return;
+    e.preventDefault(); drophl.classList.add('on');
+  });
+  document.addEventListener('dragleave',e=>{ if(!e.relatedTarget) drophl.classList.remove('on'); });
+  document.addEventListener('drop',e=>{
+    const dt=e.dataTransfer; if(!dt) return;
+    if(!dt.types||![].concat(dt.types).some(t=>t==='Files'||t==='text/uri-list')) return;
+    e.preventDefault(); drophl.classList.remove('on');
+    const urls=[];
+    (dt.getData('text/uri-list')||'').split(/\\r?\\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith('#'))
+      .forEach(u=>{ if(/^(https?:|file:|about:|view-source:)/i.test(u)) urls.push(u); });
+    if(!urls.length){
+      (dt.getData('text/plain')||'').split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean)
+        .forEach(x=>{ if(/^https?:\/\//i.test(x)) urls.push(x); });
+    }
+    urls.slice(0,16).forEach(u=>{ api.new_tab(u); });
+    [].concat(dt.files||[]).slice(0,8).forEach(f=>{ if(f.path) api.new_tab(fileUrl(f.path)); });
+  });
 
   // target=_blank / Ctrl+点击 / window.open → 应用内新标签（避免 pywebview 默认交给系统浏览器）
   window.open=function(u){ try{ if(u){ api.new_tab(new URL(String(u), location.href).href); } }catch(e){} return null; };

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **URL / 文件拖放**（`src/pwbrowser/ui.py`，Edge 对标）：整窗拖入 URL（uri-list/纯文本 http(s)）开新标签（≤16），拖入本地文件开 `file://` 标签（≤8，Chromium `File.path` 逐段 `encodeURIComponent`）；`dragover/drop` 仅拦截 `Files`/`text/uri-list` 载荷，标签/收藏夹内部拖拽不受影响；悬停显示虚线高亮「释放以打开」。e2e 合成 `DataTransfer` 覆盖 URL 拖放与 file:// 导航机制（`drop-url-opens-tab`/`file-url-navigates`）。
 - **查找计数缓存**（`src/pwbrowser/ui.py`）：同词同 Aa 态重复步进（Enter/←→）不再重复扫 `innerText`——计数按 `(query, caseSensitive)` 缓存；外壳为文档起始脚本，每页导航自动重建、缓存不跨页残留。
 - **e2e 高负载 flake 加固**（`tools/e2e.mjs`）：`addr-autocomplete-hides-on-blur` 首次失败时重新 focus+blur 再验（窗口失焦时程序化 blur 可能不触发 blur 事件）。
 - **查找 CDP 会话防抖**（`src/pwbrowser/ui.py`）：快速逐键输入不再逐键 `FindInPage.findFirst`（每次全页重扫+重画高亮）——会话建立合并为 250ms 防抖 `_findCdTimer`；Enter/←→/按钮步进时若防抖未落先 flush 当前会话再跳，避免向无会话发 `findNext` 触发引擎报错；`Esc`/空词 `stop` 同时取消未落的防抖。
