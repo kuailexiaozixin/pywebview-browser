@@ -717,32 +717,36 @@ class FakeCDPCore:
         return self.task
 
 
-def test_find_in_page_success_submits_and_waits(tmp_path, monkeypatch):
-    """成功路径：FindInPage.findNext 以 JSON 字符串参数提交且 Wait 通过返回 True。"""
+def test_find_in_page_start_opens_session(tmp_path, monkeypatch):
+    """新查询必走 findFirst 开会话（Edge 实测：无会话调 findNext 报 No active find session）。"""
     win = FakeWindow()
-    core = FakeCDPCore(FakeCDPTask(result='{"matchCount":2}'))
+    core = FakeCDPCore(FakeCDPTask(result='{}'))
     monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
-    assert app_mod._find_in_page(core, win, "query", False, True) is True
+    assert app_mod._find_in_page(core, win, "the", start=True) is True
     method, params = core.calls[0]
-    assert method == "FindInPage.findNext"
-    assert json.loads(params) == {"query": "query"}
+    assert method == "FindInPage.findFirst"
+    assert json.loads(params) == {"query": "the"}
 
 
-def test_find_in_page_params_case_and_direction(tmp_path, monkeypatch):
-    """区分大小写 + 反向查找：caseSensitive/findPrevious 须进入参数。"""
+def test_find_in_page_step_uses_direction(tmp_path, monkeypatch):
+    """续会话：正向 findNext / 反向 findPrev，均空参数。"""
     win = FakeWindow()
     core = FakeCDPCore()
     monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
-    app_mod._find_in_page(core, win, "Q", True, False)
-    assert json.loads(core.calls[0][1]) == {"query": "Q", "caseSensitive": True, "findPrevious": True}
+    app_mod._find_in_page(core, win, "the", forward=True)
+    app_mod._find_in_page(core, win, "the", forward=False)
+    assert core.calls[0][0] == "FindInPage.findNext"
+    assert json.loads(core.calls[0][1]) == {}
+    assert core.calls[1][0] == "FindInPage.findPrev"
+    assert json.loads(core.calls[1][1]) == {}
 
 
 def test_find_in_page_empty_query_calls_stop(tmp_path, monkeypatch):
-    """空查询走 FindInPage.stop 关闭高亮，参数为空对象。"""
+    """空查询走 FindInPage.stop 结束会话清高亮，参数为空对象。"""
     win = FakeWindow()
     core = FakeCDPCore()
     monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
-    assert app_mod._find_in_page(core, win, "", False, True) is True
+    assert app_mod._find_in_page(core, win, "") is True
     assert core.calls[0][0] == "FindInPage.stop"
 
 
@@ -751,9 +755,9 @@ def test_find_in_page_timeout_or_fault_returns_false(tmp_path, monkeypatch):
     win = FakeWindow()
     monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
     core = FakeCDPCore(FakeCDPTask(wait=False))
-    assert app_mod._find_in_page(core, win, "q", False, True) is False
+    assert app_mod._find_in_page(core, win, "q") is False
     core2 = FakeCDPCore(FakeCDPTask(faulted=True))
-    assert app_mod._find_in_page(core2, win, "q", False, True) is False
+    assert app_mod._find_in_page(core2, win, "q") is False
 
 
 def test_find_in_page_cdp_failure_returns_false(tmp_path, monkeypatch):
@@ -763,7 +767,7 @@ def test_find_in_page_cdp_failure_returns_false(tmp_path, monkeypatch):
         def CallDevToolsProtocolMethodAsync(self, m, p):
             raise RuntimeError("domain not supported")
     monkeypatch.setattr(app_mod, "_ui_invoke", lambda w, fn: fn())
-    assert app_mod._find_in_page(BadCore(), win, "q", False, True) is False
+    assert app_mod._find_in_page(BadCore(), win, "q") is False
 
 
 def test_apply_adblock_waits_for_result(tmp_path, monkeypatch):

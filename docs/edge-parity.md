@@ -25,7 +25,7 @@
 | 翻译 | ⚠️ | Bing 网页翻译代理打开译文（WebView2 无内置翻译 API） |
 | 分屏 | ⚠️ | 同窗体第二个 WebView2 显示页面（无注入外壳/js_api） |
 | 截图 / 打印 / PDF / MHTML | ✅ | `CapturePreviewAsync` / `ShowPrintUI` / `PrintToPdfAsync` / CDP `Page.captureSnapshot` |
-| 查找 / 缩放 | ✅ | Ctrl+F（`window.find`）/ 原生 `ZoomFactor` |
+| 查找 / 缩放 | ✅ | Ctrl+F（Edge 原生 CDP `FindInPage` 会话式高亮 + DOM 计数）/ 原生 `ZoomFactor` |
 | 右键与悬停菜单 | ✅ | 自绘 Edge 风格右键菜单与标签悬停卡片 |
 | 垂直标签 | ✅ | 菜单开关，左侧垂直标签栏（持久化） |
 | 广告/追踪拦截 | ✅ | CDP `Network.setBlockedURLs` 原生拦截：内置追踪域黑名单 + `data/adblock/*.txt` EasyList 子集规则（`||domain^`/`@@` 例外），菜单开关、即时生效、可持久化 |

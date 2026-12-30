@@ -65,9 +65,11 @@ def test_find_bar_html_has_match_counter_and_buttons():
     assert 'id="pwb-findct"' in html
 
 
-def test_find_js_uses_window_find_and_match_count():
+def test_find_js_uses_native_cdp_find_session():
     js = ui.chrome_js()
-    assert "window.find(q, _findCS, !!back, true)" in js
+    assert "api.find(q, true, true)" in js      # findStart：新词 findFirst 开会话
+    assert "api.find(_findSession, !back, false)" in js  # findStep：续会话
+    assert "api.find('', true, false)" in js    # findStop：空词结束会话清高亮
     assert "function findCount(q)" in js
     assert "ct.textContent=n>0?String(n):'未找到'" in js
     assert "findBar.classList.toggle('nofound'" in js
@@ -77,6 +79,7 @@ def test_find_js_uses_window_find_and_match_count():
     assert "findQ.addEventListener('input'" in js
     assert 'document.getElementById(\'pwb-findprev\').addEventListener' in js
     assert 'document.getElementById(\'pwb-findnext\').addEventListener' in js
+    assert "window.find(" not in js  # 旧 Web API window.find 在 WebView2 无效，禁用
 
 
 def test_find_case_sensitivity_toggle():

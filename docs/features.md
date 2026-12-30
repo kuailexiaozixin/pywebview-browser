@@ -60,9 +60,9 @@
 
 
 ## 11. 页内查找（Ctrl+F）
-- 用：`Ctrl+F` 打开查找栏，输入关键词回车下一个、Shift+回车上一个、Esc 关闭。
-- 实现：`ui.py` 注入 `#pwb-find`；`window.find(q, false, back, true)`（Chromium 内置）。
-- 测试：`tools/e2e.py` 断言查找栏打开并截图 `06-find-bar.png`。
+- 用：`Ctrl+F` 打开查找栏；输入即时高亮并显示计数（Aa 可切换大小写敏感的计数）；Enter 下一个、Shift+Enter/↑/← 上一个、↓/→ 下一个；Esc 清除高亮并关闭。
+- 实现：`ui.py` 注入 `#pwb-find`；高亮走 **Edge 原生 CDP `FindInPage` 域**（`app.py::_find_in_page` 经进程内 `CallDevToolsProtocolMethodAsync`）：会话式 `findFirst(query)` 开会话、`findNext`/`findPrev` 续会话、`stop` 清高亮（`/json/protocol` 实测：无大小写参数、无匹配总数返回，故计数为 DOM `innerText` 扫描）。旧 `window.find()` 在 Chromium/WebView2 未实现，已弃用。
+- 测试：`tests/test_app.py`/`test_controller.py`/`test_ui.py`；`tools/e2e.py` 断言查找栏打开并截图 `06-find-bar.png`。
 
 ## 12. 缩放（Ctrl+ + / - / 0）
 - 用：`Ctrl+=` 放大、`Ctrl+-` 缩小、`Ctrl+0` 复位（范围 50%–300%）。

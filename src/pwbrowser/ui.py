@@ -807,9 +807,12 @@ _JS = """
     showCtx(e.clientX,e.clientY,items);
   });
 
-  var _findCS=false;
-  function findMatch(q,back){ if(!q) return;
-    try{ window.find(q, _findCS, !!back, true); }catch(e){} }
+  var _findCS=false, _findSession='';
+  // Edge 原生 CDP FindInPage（api.find → controller.find）：新词 findFirst 开会话，
+  // 续找 findNext/findPrev，空词 stop 清高亮。无会话调 findNext 引擎会报错，故新词必须 start。
+  function findStart(q){ _findSession=q; try{ api.find(q, true, true); }catch(e){} }
+  function findStep(back){ if(!_findSession) return; try{ api.find(_findSession, !back, false); }catch(e){} }
+  function findStop(){ _findSession=''; try{ api.find('', true, false); }catch(e){} }
   function findCount(q){ if(!q) return 0; try{
     var t=document.body.innerText||document.body.textContent||'';
     var n=0, i=0;
@@ -821,9 +824,7 @@ _JS = """
     return n;
   }catch(e){ return 0; } }
   let _findTimer=null;
-  function findNext(back){
-    const q=findQ.value; if(!q){ findBar.classList.remove('nofound'); document.getElementById('pwb-findct').textContent=''; return; }
-    findMatch(q, !!back);
+  function showFindCount(q){
     const ct=document.getElementById('pwb-findct');
     ct.textContent='…';
     if(_findTimer) clearTimeout(_findTimer);
@@ -833,18 +834,27 @@ _JS = """
       findBar.classList.toggle('nofound',n===0);
     },250);
   }
+  function findOnInput(){
+    const q=findQ.value;
+    if(!q){ findStop(); findBar.classList.remove('nofound'); document.getElementById('pwb-findct').textContent=''; return; }
+    findStart(q); showFindCount(q);
+  }
+  function findOnStep(back){
+    const q=findQ.value; if(!q||!_findSession) return;
+    findStep(back); showFindCount(q);
+  }
   const findCs=document.getElementById('pwb-findcs');
-  findCs.addEventListener('click',()=>{ _findCS=!_findCS; findCs.classList.toggle('on',_findCS); findQ.dispatchEvent(new Event('input',{bubbles:true})); });
+  findCs.addEventListener('click',()=>{ _findCS=!_findCS; findCs.classList.toggle('on',_findCS); findOnInput(); });
   findQ.addEventListener('keydown',e=>{
-    if(e.key==='Enter'){ e.preventDefault(); findNext(e.shiftKey); }
-    else if(e.key==='Escape'){ findBar.classList.remove('on'); findBar.classList.remove('nofound'); findQ.value=''; document.getElementById('pwb-findct').textContent=''; }
-    else if(e.key==='ArrowLeft'){ e.preventDefault(); findNext(true); }
-    else if(e.key==='ArrowRight'){ e.preventDefault(); findNext(false); }
+    if(e.key==='Enter'){ e.preventDefault(); findOnStep(e.shiftKey); }
+    else if(e.key==='Escape'){ findStop(); findBar.classList.remove('on'); findBar.classList.remove('nofound'); findQ.value=''; document.getElementById('pwb-findct').textContent=''; }
+    else if(e.key==='ArrowLeft'){ e.preventDefault(); findOnStep(true); }
+    else if(e.key==='ArrowRight'){ e.preventDefault(); findOnStep(false); }
     e.stopPropagation();
   });
-  findQ.addEventListener('input',()=>findNext(false));
-  document.getElementById('pwb-findprev').addEventListener('click',()=>findNext(true));
-  document.getElementById('pwb-findnext').addEventListener('click',()=>findNext(false));
+  findQ.addEventListener('input',findOnInput);
+  document.getElementById('pwb-findprev').addEventListener('click',()=>findOnStep(true));
+  document.getElementById('pwb-findnext').addEventListener('click',()=>findOnStep(false));
   function openFind(){ findBar.classList.add('on'); findQ.focus(); findQ.select(); }
 
   // target=_blank / Ctrl+点击 / window.open → 应用内新标签（避免 pywebview 默认交给系统浏览器）

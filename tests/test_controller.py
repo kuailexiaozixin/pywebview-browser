@@ -212,10 +212,10 @@ def test_native_actions_dispatch(ctl):
 
 def test_find_turns_on_and_invokes_native(ctl):
     calls = []
-    ctl._native_actions = {"find": lambda t, cs, fw: calls.append((t, cs, fw)) or True}
+    ctl._native_actions = {"find": lambda t, fw=True, st=False: calls.append((t, fw, st)) or True}
     assert ctl.find("python") is True
-    assert ctl.find("PY", case_sensitive=True, forward=False) is True
-    assert calls == [("python", False, True), ("PY", True, False)]
+    assert ctl.find("PY", forward=False, start=True) is True
+    assert calls == [("python", True, False), ("PY", False, True)]
 
     ctl._native_actions = {}
     assert ctl.find("python") is False

@@ -347,15 +347,19 @@ def _toggle_split(window, ctl: Controller) -> bool:
     return ctl._split_view is not None
 
 
-def _find_in_page(core, window, text: str, case_sensitive: bool, forward: bool):
-    """CDP FindInPage.findFirst/findNext — Edge native CDP（备用通道）。"""
+def _find_in_page(core, window, text: str, forward: bool = True, start: bool = False):
+    """Edge 原生 CDP FindInPage（/json/protocol 实测：会话式，无大小写/无匹配数）。
+
+    start=True 新查询 → findFirst 开会话；否则续会话 → findNext/findPrev；
+    空查询 → stop 结束会话并清高亮。无会话时 findNext 会报错，故新词必须 start。
+    """
     holder = {}
-    method = "FindInPage.findNext" if text else "FindInPage.stop"
-    params = {"query": text} if text else {}
-    if case_sensitive and text:
-        params["caseSensitive"] = True
-    if not forward and text:
-        params["findPrevious"] = True
+    if not text:
+        method, params = "FindInPage.stop", {}
+    elif start:
+        method, params = "FindInPage.findFirst", {"query": text}
+    else:
+        method, params = "FindInPage.findPrev" if not forward else "FindInPage.findNext", {}
 
     def ui() -> None:
         try:
@@ -848,7 +852,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
                 "ext_toggle": lambda eid, enable: _ext_toggle(window, ctl, eid, enable),
                 "ext_reload": lambda: _ext_reload(window, ctl),
                 "mute": lambda i, m: _native_mute(window, ctl, i, m),
-                "find": lambda t, cs, fw: _find_in_page(core, window, t, cs, fw),
+                "find": lambda t, fw=True, st=False: _find_in_page(core, window, t, fw, st),
                 "adblock": lambda: _apply_adblock(core, window, ctl),
                 "password_autosave": lambda: _apply_profile_flags(core, window, ctl),
                 "general_autofill": lambda: _apply_profile_flags(core, window, ctl),
