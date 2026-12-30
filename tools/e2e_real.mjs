@@ -242,6 +242,9 @@ let csOn = await waitFor(`document.getElementById('pwb-findcs').classList.contai
 await ev(`document.getElementById('pwb-findcs').click()`, false);
 let csOff = await waitFor(`!document.getElementById('pwb-findcs').classList.contains('on')`, 2000);
 check('find-case-toggle-click', csOn && csOff);
+// 原生 CDP FindInPage 链路真值核验（api.find 返回 task.Wait&&!IsFaulted）
+await ev(`(window.pywebview&&window.pywebview.api)&&window.pywebview.api.find('PyWebView',true,true).then(r=>{window.__findNat=r;})`, false);
+check('find-native-cdp', await waitFor(`window.__findNat===true`, 5000));
 await key('Escape');
 check('find-esc-close', await waitFor(`!document.getElementById('pwb-find').classList.contains('on')`, 3000));
 
