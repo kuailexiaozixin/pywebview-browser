@@ -810,9 +810,17 @@ _JS = """
   var _findCS=false, _findSession='';
   // Edge 原生 CDP FindInPage（api.find → controller.find）：新词 findFirst 开会话，
   // 续找 findNext/findPrev，空词 stop 清高亮。无会话调 findNext 引擎会报错，故新词必须 start。
-  function findStart(q){ _findSession=q; try{ api.find(q, true, true); }catch(e){} }
-  function findStep(back){ if(!_findSession) return; try{ api.find(_findSession, !back, false); }catch(e){} }
-  function findStop(){ _findSession=''; try{ api.find('', true, false); }catch(e){} }
+  // 会话防抖 _findCdTimer：快速逐键输入不逐键 findFirst（每次全页重扫+高亮），250ms 合并；
+  // step（Enter/按钮）时若防抖未落，先 flush 当前会话再跳，避免向无会话发 findNext 报错。
+  var _findCdTimer=null;
+  function findStart(q){ _findSession=q;
+    if(_findCdTimer) clearTimeout(_findCdTimer);
+    _findCdTimer=setTimeout(()=>{ _findCdTimer=null; try{ api.find(q, true, true); }catch(e){} },250);
+  }
+  function findStep(back){ if(!_findSession) return;
+    if(_findCdTimer){ clearTimeout(_findCdTimer); _findCdTimer=null; try{ api.find(_findSession, true, true); }catch(e){} return; }
+    try{ api.find(_findSession, !back, false); }catch(e){} }
+  function findStop(){ if(_findCdTimer) clearTimeout(_findCdTimer); _findSession=''; try{ api.find('', true, false); }catch(e){} }
   function findCount(q){ if(!q) return 0; try{
     var t=document.body.innerText||document.body.textContent||'';
     var n=0, i=0;

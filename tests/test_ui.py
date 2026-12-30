@@ -80,6 +80,9 @@ def test_find_js_uses_native_cdp_find_session():
     assert 'document.getElementById(\'pwb-findprev\').addEventListener' in js
     assert 'document.getElementById(\'pwb-findnext\').addEventListener' in js
     assert "window.find(" not in js  # 旧 Web API window.find 在 WebView2 无效，禁用
+    # CDP 会话防抖：快速连击输入不逐键 findFirst；step 时若防抖未落则先 flush 再跳
+    assert "_findCdTimer=setTimeout(" in js
+    assert "if(_findCdTimer) clearTimeout(_findCdTimer)" in js
 
 
 def test_find_case_sensitivity_toggle():
