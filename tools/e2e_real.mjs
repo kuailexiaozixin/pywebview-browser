@@ -524,7 +524,8 @@ try {
     const t0 = Date.now();
     try {
       const list = await apiCall('window.pywebview.api.get_downloads()');
-      dlHit = (list || []).find(d => String(d.path || '').endsWith('dl.txt') && d.state === 'completed');
+      // 用 uri 匹配（系统下载目录重名会自动改名 dl (N).txt，path 不再以 dl.txt 结尾）
+      dlHit = (list || []).find(d => String(d.uri || '').endsWith('/dl.txt') && d.state === 'completed');
       if (i % 5 === 0 || dlHit) console.log('17d iter', i, 'ms=' + (Date.now() - t0), 'n=' + (list || []).length, dlHit && dlHit.state);
     } catch (e) {
       if (i === 0) console.log('17d iter', i, 'ERR', e.message.slice(0, 120));
