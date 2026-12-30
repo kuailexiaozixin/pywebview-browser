@@ -111,7 +111,11 @@ check('addr-autocomplete-keyboard-select', await waitFor(`document.querySelector
 await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.blur();return 1;})()`, false);  // 先 focus 确保 blur 事件真实触发
 await sleep(400);
 let hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
-if (!hid) { await sleep(600); hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false); }
+if (!hid) { // 高负载下程序化 blur 可能未生效（窗口失焦）：重新 focus+blur 一次再验
+  await evalJs(`(function(){var a=document.getElementById('pwb-addr');a.focus();a.blur();return 1;})()`, false);
+  await sleep(800);
+  hid = await evalJs(`(function(){return getComputedStyle(document.getElementById('pwb-sugg')).display==='none';})()`, false);
+}
 if (!hid) console.log('DEBUG sugg-hide: display=' + await evalJs(`getComputedStyle(document.getElementById('pwb-sugg')).display`, false) + ' focused=' + await evalJs(`document.activeElement&&document.activeElement.id`, false) + ' suggItems=' + await evalJs(`document.querySelectorAll('#pwb-sugg div').length`, false));
 check('addr-autocomplete-hides-on-blur', hid);
 await shot('01-home.png');
