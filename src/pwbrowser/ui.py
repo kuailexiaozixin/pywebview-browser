@@ -8,7 +8,11 @@ _CSS = """
 <style>
 #pwb{position:fixed;top:0;left:0;right:0;z-index:2147483646;font:13px/1.4 "Segoe UI",system-ui,sans-serif;
 --chrome:#f3f3f3;--surface:#ffffff;--fg:#1b1b1b;--mut:#616161;--line:#e0e0e0;--hi:#0f6cbd;--tabhover:#e8e8e8;
-background:var(--chrome);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+background:var(--chrome);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12);text-align:left}
+/* 页面样式隔离：注入外壳与页面同处一 DOM 树，页面的裸元素选择器会污染外壳。
+   example.com 的 /s.js 注入 svg{display:block;margin:-2.75em auto 0;opacity:.55} 会把工具栏图标上推 18px。
+   #pwb svg 的 ID 级优先级 + !important 压制页面裸 svg 规则；组件自身的 ID 级规则仍可覆盖尺寸。 */
+#pwb svg{display:inline-block !important;margin:0 !important;padding:0 !important;opacity:1 !important}
 #pwb.dark{--chrome:#202020;--surface:#2b2b2b;--fg:#f3f3f3;--mut:#a0a0a0;--line:#3d3d3d;--hi:#4da3ff;--tabhover:#333333}
 #pwb-tabstrip{display:flex;align-items:center;gap:2px;padding:6px 4px 0 8px}
 #pwb-tabs{flex:1;min-width:0;display:flex;align-items:center;gap:2px;padding:0 4px;overflow-x:auto}
@@ -28,19 +32,20 @@ font-size:11px;flex:none;max-width:160px;white-space:nowrap;overflow:hidden;text
 .pwb-ghdr i{font-style:normal;font-size:9px}
 #pwb-new{width:28px;height:28px;border:none;background:none;color:var(--fg);cursor:pointer;font-size:16px;border-radius:6px;flex:none}
 #pwb-new:hover{background:var(--tabhover)}
-#pwb-bar{display:flex;align-items:center;gap:2px;padding:6px 8px}
+#pwb-bar{display:flex;align-items:center;gap:2px;padding:6px 8px;background:var(--surface)}
 #pwb-bar>button{width:32px;height:32px;border:none;background:none;color:var(--fg);cursor:pointer;border-radius:6px;
 display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}
 #pwb-bar>button:hover:not(:disabled){background:var(--tabhover)}
 #pwb-bar>button:disabled{opacity:.35;cursor:default}
 #pwb-omni{flex:1;display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);
-border-radius:999px;padding:3px 8px 3px 12px;min-height:32px;box-sizing:border-box;min-width:0}
+border-radius:999px;padding:0 8px 0 12px;height:32px;box-sizing:border-box;min-width:0}
 #pwb-omni:focus-within{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
 #pwb-omni-ic{display:inline-flex;color:var(--mut);align-items:center}
+#pwb-omni-ic svg{width:14px;height:14px;flex:none}
+#pwb-addr{flex:1;border:none;outline:none;background:transparent;color:var(--fg);font-size:13px;padding:0;min-width:0}
 #pwb-addr-clear{display:none;border:none;background:none;color:var(--mut);cursor:pointer;padding:3px;border-radius:50%;flex:none}
 #pwb-addr-clear:hover{background:var(--tabhover);color:var(--fg)}
 #pwb-addr-clear svg{width:12px;height:12px}
-#pwb-addr{flex:1;border:none;outline:none;background:transparent;color:var(--fg);font-size:13px;padding:3px 0;min-width:0}
 #pwb-star{border:none;background:none;cursor:pointer;display:inline-flex;align-items:center;color:var(--mut);padding:3px;border-radius:50%;flex:none}
 #pwb-star:hover{background:var(--tabhover);color:var(--fg)}
 #pwb-star.on{color:var(--hi)}
@@ -166,6 +171,10 @@ align-items:stretch;gap:2px;overflow-y:auto;overflow-x:hidden;background:var(--c
 </style>
 """
 
+# 注入时以 <style> 元素的 textContent 挂载，故剥离标签本身（否则 CSS 解析器把
+# "<style>" 当成选择器文本，position:fixed 等规则全部失效 → 工具栏掉进页面流里）。
+_CSS = _CSS.replace("<style>", "").replace("</style>", "")
+
 _HTML = """
 <div id="pwb">
   <div id="pwb-loadbar"></div>
@@ -193,9 +202,9 @@ _HTML = """
       <span id="pwb-omni-ic" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
       <input id="pwb-addr" data-act="addr" spellcheck="false" placeholder="搜索或输入网址" aria-label="地址栏" autocomplete="off">
       <button id="pwb-addr-clear" data-act="addrclear" aria-label="清除地址"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div id="pwb-sugg" role="listbox"></div>
-      <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     </div>
+    <div id="pwb-sugg" role="listbox"></div>
+    <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     <span id="pwb-pinbar" aria-label="已固定扩展"></span>
     <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
   </div>
@@ -261,17 +270,40 @@ _HTML = """
 _JS = """
 (async function(){
   if(window.__pwb_injected) return; window.__pwb_injected=true;
+  // Trusted Types 兜底：注册 defaultPolicy，使字符串赋 innerHTML/scriptSrc 等
+  // sink 时自动过策略（恒等转换）。修复 pywebview 桥接 api.js 在商店页
+  // （require-trusted-types-for）崩溃 → window.pywebview 未定义 → 外壳无状态。
+  try{ if(window.trustedTypes&&trustedTypes.defaultPolicy===null){
+    trustedTypes.defaultPolicy=trustedTypes.createPolicy('pwb-default',{createHTML:s=>s,createScript:s=>s});
+  } }catch(e){}
   // 尽早插入外壳（不等桥接）：head 一出现即注入 CSS，body 一出现即注入工具栏并以 rAF 快轮询
   // 缩短导航/切标签时无工具栏的白屏窗口（闪烁根因）。
+  // Trusted Types 安全：Edge 扩展商店等页面启用 require-trusted-types-for，
+  // insertAdjacentHTML / innerHTML 会抛 TypeError 导致整个外壳不渲染（无工具栏、无法回退）。
+  // 统一改为 <style> 元素 + DOMParser 解析后 importNode 挂载，绕过 Trusted Types。
+  function _pwbMount(el, html, prepend){
+    var doc=new DOMParser().parseFromString('<body>'+html+'</body>','text/html');
+    var frag=document.createDocumentFragment();
+    [].slice.call(doc.body.childNodes).forEach(function(n){ frag.appendChild(document.importNode(n,true)); });
+    if(prepend) el.insertBefore(frag, el.firstChild); else el.appendChild(frag);
+  }
+  function _pwbSetHTML(el, html){ el.textContent=''; if(!html) return; _pwbMount(el, html, false); }
+  // SVG 片段需以 SVG 命名空间解析（HTML 解析器产出的 <rect> 在 SVG 中不生效）
+  function _pwbSetSVG(el, html){
+    var doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>','image/svg+xml');
+    while(el.firstChild) el.removeChild(el.firstChild);
+    [].slice.call(doc.documentElement.childNodes).forEach(function(n){ el.appendChild(document.importNode(n,true)); });
+  }
   let head=null;
   for(let i=0;i<100 && !head;i++){ head=document.head; if(!head) await new Promise(r=>setTimeout(r,16)); }
-  if(head) head.insertAdjacentHTML('afterbegin', `__CSS__`);
+  if(head){ var _st=document.createElement('style'); _st.textContent=`__CSS__`; head.appendChild(_st); }
   let body=null;
-  while(!body){ if(document.body){ body=document.body; break; } await new Promise(r=>requestAnimationFrame()); }
-  document.body.insertAdjacentHTML('afterbegin', `__HTML__`);
+  while(!body){ if(document.body){ body=document.body; break; } await new Promise(r=>requestAnimationFrame(r)); }
+  _pwbMount(document.body, `__HTML__`, true);
   body.style.paddingTop=Math.ceil(document.getElementById('pwb').getBoundingClientRect().height+4)+'px';
+  try{
   let api=null;
-  for(let i=0;i<300 && !api;i++){
+  for(let i=0;i<900 && !api;i++){
     const p=window.pywebview&&window.pywebview.api;
     if(p&&typeof p.get_state==='function') api=p;
     if(!api) await new Promise(r=>setTimeout(r,30));
@@ -295,7 +327,7 @@ _JS = """
   }
 
   function showHover(e, t){
-    hover.innerHTML='<b></b><small></small>';
+    _pwbSetHTML(hover,'<b></b><small></small>');
     hover.querySelector('b').textContent=t.title||t.url;
     hover.querySelector('small').textContent=t.url;
     const r=e.currentTarget.getBoundingClientRect();
@@ -305,7 +337,7 @@ _JS = """
   }
   function hideHover(){ hover.style.display='none'; }
   function showCtx(x,y,items){
-    ctx.innerHTML='';
+    ctx.textContent='';
     items.forEach(it=>{
       const d=document.createElement('div'); d.textContent=it.label; d.setAttribute('role','menuitem');
       d.onclick=(ev)=>{ ev.stopPropagation(); hideCtx(); it.fn && it.fn(); };
@@ -324,7 +356,7 @@ _JS = """
   }
 
   function renderFav(){
-    fav.innerHTML='';
+    fav.textContent='';
     const show=favOn() && bookmarks.length>0 && !state.private;
     fav.style.display=show?'flex':'none';
     if(!show) return;
@@ -349,7 +381,7 @@ _JS = """
     return {name:'组'+n, color:GCOLORS[(n-1)%GCOLORS.length]};
   }
   function render(){
-    tabsEl.innerHTML='';
+    tabsEl.textContent='';
     const collapsed={}; try{ Object.assign(collapsed, JSON.parse(localStorage.getItem('pwb_tgcollapsed')||'{}')); }catch(e){}
     const seenGroups={};
     [...state.tabs].map((t,i)=>({t,i})).sort((a,b)=>(b.t.pinned?1:0)-(a.t.pinned?1:0)).forEach(({t,i})=>{
@@ -434,9 +466,9 @@ _JS = """
     addr.placeholder=(state.start&&state.url===state.start)?'搜索或输入网址':'';
     const ic=document.getElementById('pwb-omni-ic');
     if(ic){ const u=state.url||''; const lock=ic.querySelector('svg');
-      if(u.startsWith('https://')) lock.innerHTML='<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><rect x="9" y="10" width="6" height="5" rx="1"/>';
-      else if(u.startsWith('http://')) lock.innerHTML='<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7-4.2"/><path d="M16 11V7a4 4 0 0 0-7-4.2"/>';
-      else lock.innerHTML='<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'; }
+      if(u.startsWith('https://')) _pwbSetSVG(lock,'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><rect x="9" y="10" width="6" height="5" rx="1"/>');
+      else if(u.startsWith('http://')) _pwbSetSVG(lock,'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7-4.2"/><path d="M16 11V7a4 4 0 0 0-7-4.2"/>');
+      else _pwbSetSVG(lock,'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>'); }
     $('[data-act=back]').disabled=!state.can_back;
     $('[data-act=fwd]').disabled=!state.can_forward;
     $('#pwb-priv').style.display=state.private?'inline-block':'none';
@@ -471,7 +503,7 @@ _JS = """
   function openPanel(title, rows, onPick){
     $('#pwb-title').textContent=title;
     panelSel=-1;
-    panelItems.innerHTML='';
+    panelItems.textContent='';
     if(!rows.length){ const d=document.createElement('div'); d.className='pwb-item'; d.textContent='（空）'; panelItems.appendChild(d); }
     rows.forEach(r=>{
       if(r.header){
@@ -509,8 +541,8 @@ _JS = """
         return;
       }
       const d=document.createElement('div'); d.className='pwb-item';
-      if(r.labelHtml!=null) d.innerHTML=r.labelHtml; else d.textContent=r.label;
-      if(r.subHtml!=null){ const sh=document.createElement('small'); sh.innerHTML=r.subHtml; d.appendChild(sh); }
+      if(r.labelHtml!=null) _pwbSetHTML(d, r.labelHtml); else d.textContent=r.label;
+      if(r.subHtml!=null){ const sh=document.createElement('small'); _pwbSetHTML(sh, r.subHtml); d.appendChild(sh); }
       else if(r.sub){ const s=document.createElement('small'); s.textContent=r.sub; d.appendChild(s); }
       if(r.bar!=null){ const pr=document.createElement('progress'); pr.max=1; pr.value=r.bar; pr.style.cssText='width:90px;margin-left:8px;vertical-align:middle'; d.appendChild(pr); }
       (r.buttons||[]).forEach(b=>{
@@ -571,14 +603,14 @@ _JS = """
     const hostEl=document.getElementById('pwb-extpop-host');
     try{ const u=new URL(location.href); hostEl.textContent=u.host||u.protocol; }catch(e){ hostEl.textContent=''; }
     const l=await api.get_extensions()||[];
-    const box=document.getElementById('pwb-extpop-list'); box.innerHTML='';
+    const box=document.getElementById('pwb-extpop-list'); box.textContent='';
     if(!l.length){ const d=document.createElement('div'); d.className='pwb-extpop-row'; d.style.color='var(--mut)'; d.textContent='（暂无已安装扩展）'; box.appendChild(d); return; }
     l.forEach(x=>{
       const row=document.createElement('div'); row.className='pwb-extpop-row';
       if(x.icon){ const im=document.createElement('img'); im.src=x.icon; im.alt=''; row.appendChild(im); }
       else { const ni=document.createElement('span'); ni.className='noicon'; ni.textContent='🧩'; row.appendChild(ni); }
       const meta=document.createElement('div'); meta.className='meta';
-      meta.innerHTML='<b></b><small></small>';
+      _pwbSetHTML(meta,'<b></b><small></small>');
       meta.querySelector('b').textContent=x.name;
       meta.querySelector('small').textContent='允许在所有站点上使用';
       row.appendChild(meta);
@@ -607,7 +639,7 @@ _JS = """
   function renderPinbar(){
     const bar=document.getElementById('pwb-pinbar'); if(!bar) return;
     api.get_extensions().then(l=>{
-      bar.innerHTML='';
+      bar.textContent='';
       (l||[]).filter(x=>x.pinned&&x.enabled).forEach(x=>{
         const b=document.createElement('button'); b.className='pwb-pin'; b.title=x.name;
         if(x.icon){ const im=document.createElement('img'); im.src=x.icon; im.alt=''; b.appendChild(im); }
@@ -940,8 +972,8 @@ _JS = """
       .filter(x=>{ if(!x.url||seen.has(x.url)) return false; seen.add(x.url);
         return x.t.toLowerCase().includes(q)||x.url.toLowerCase().includes(q); })
       .slice(0,8);
-    sugg.innerHTML='';
-    pool.forEach(x=>{ const d=document.createElement('div'); d.setAttribute('role','option'); d.innerHTML='<span>'+escHtml(x.t)+'</span><small>'+(x.bm?'★ ':'')+escHtml(x.url)+'</small>'; d.onmousedown=(ev)=>{ev.preventDefault(); addr.value=x.url; sugg.style.display='none'; api.navigate(x.url); }; sugg.appendChild(d); });
+    sugg.textContent='';
+    pool.forEach(x=>{ const d=document.createElement('div'); d.setAttribute('role','option'); _pwbSetHTML(d, '<span>'+escHtml(x.t)+'</span><small>'+(x.bm?'★ ':'')+escHtml(x.url)+'</small>'); d.onmousedown=(ev)=>{ev.preventDefault(); addr.value=x.url; sugg.style.display='none'; api.navigate(x.url); }; sugg.appendChild(d); });
     sugg._items=pool; sugg._sel=-1;
     sugg.style.display=pool.length?'block':'none';
   }
@@ -1132,7 +1164,7 @@ _JS = """
 
   const s0=await api.get_settings();
   const home=$('#pwb-home'); if(home){home.value=s0.home||''; home.onchange=()=>api.save_settings({home:home.value});}
-  const eng=$('#pwb-engine'); if(eng){eng.innerHTML=''; ['bing','google','baidu','duckduckgo','brave'].forEach(n=>{const o=document.createElement('option');o.value=o.textContent=n;if(n===s0.engine)o.selected=true;eng.appendChild(o);}); eng.onchange=()=>api.save_settings({engine:eng.value});}
+  const eng=$('#pwb-engine'); if(eng){eng.textContent=''; ['bing','google','baidu','duckduckgo','brave'].forEach(n=>{const o=document.createElement('option');o.value=o.textContent=n;if(n===s0.engine)o.selected=true;eng.appendChild(o);}); eng.onchange=()=>api.save_settings({engine:eng.value});}
   if(s0.dark)root.classList.add('dark');
   const lmt=$('#pwb-lowmemtoggle'); if(lmt){ lmt.checked=!!s0.low_mem; lmt.onchange=()=>api.save_settings({low_mem:lmt.checked}); }
   const abt=$('#pwb-adblocktoggle'); if(abt){ abt.checked=!!s0.adblock; abt.onchange=()=>{ api.set_adblock(abt.checked).then(ok=>toast(ok?(abt.checked?'已开启广告/追踪拦截':'已关闭广告/追踪拦截'):'拦截通道不可用（已保存设置，重启生效）')); }; }
@@ -1221,6 +1253,7 @@ _JS = """
     }catch(e){}
   },900);
 
+  }catch(e){ window.__pwbBootError=String((e&&e.stack)||e); }
 })();
 """
 

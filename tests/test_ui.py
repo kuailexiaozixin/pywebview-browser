@@ -16,6 +16,24 @@ def test_chrome_js_parses_with_node(tmp_path):
     assert r.returncode == 0, r.stderr[-500:]
 
 
+def test_bootstrap_never_calls_raf_without_callback():
+    """无参 requestAnimationFrame() 会在 Promise executor 里抛 TypeError，
+    杀死整个外壳 bootstrap（Edge 商店页 body 未就绪时必现 → 无工具栏）。"""
+    import re
+    js = ui.chrome_js()
+    assert not re.search(r"requestAnimationFrame\(\s*\)", js), "requestAnimationFrame 必须传回调"
+
+
+def test_bootstrap_is_trusted_types_safe():
+    """Edge 扩展商店等页启用 require-trusted-types-for：innerHTML / insertAdjacentHTML
+    赋值会抛 TypeError，整个外壳不渲染。统一走 DOMParser + importNode。"""
+    import re
+    js = ui.chrome_js()
+    code = "\n".join(l for l in js.splitlines() if not l.strip().startswith("//"))
+    assert "insertAdjacentHTML" not in code
+    assert not re.search(r"\.innerHTML\s*=", code), "外壳不得直接赋值 innerHTML"
+
+
 def test_refresh_bookmarks_rerenders_star():
     js = ui.chrome_js()
     assert "async function refreshBookmarks(){ bookmarks=await api.get_bookmarks()||[]; render(); }" in js
@@ -36,6 +54,28 @@ def test_drag_drop_urls_and_files():
 def test_ctrl_d_updates_star():
     js = ui.chrome_js()
     assert "api.toggle_bookmark().then(refreshBookmarks)" in js
+
+
+def test_svg_isolation_from_page_css():
+    """页面裸元素选择器隔离：注入外壳与页面同处一 DOM 树，页面对裸 svg 的样式会污染工具栏图标。
+    example.com 的 /s.js 注入 svg{display:block;margin:-2.75em auto 0;opacity:.55}，
+    曾把导航按钮图标上推 ~18px（仅 example.com 错位）。#pwb svg 的 ID 级优先级必须压制该规则。"""
+    css = ui._CSS
+    assert "#pwb svg{" in css
+    # 必须重置被页面泄露的属性
+    seg = css[css.index("#pwb svg{"):]
+    seg = seg[: seg.index("}") + 1]
+    assert "margin:0" in seg and "padding:0" in seg and "opacity:1" in seg
+
+
+def test_toolbar_omni_fixed_height_matches_buttons():
+    """药丸高度必须与工具栏按钮严格等高（32px），杜绝字体度量差异导致药丸撑高而按钮显得靠上。"""
+    css = ui._CSS
+    seg = css[css.index("#pwb-omni{"):]
+    seg = seg[: seg.index("}") + 1]
+    assert "height:32px" in seg
+    assert "min-height" not in seg
+    assert "box-sizing:border-box" in seg
 
 
 def test_star_handler_awaits_refresh():

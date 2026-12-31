@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **修复（仅 example.com 工具栏按钮图标靠上错位）**：根因是注入外壳与页面同处一个 DOM 树——example.com 的 `/s.js` 动态注入全局样式 `svg{display:block;margin:-2.75em auto 0;opacity:.55}`，其裸 `svg` 选择器命中我们工具栏的导航图标，把它们上推约 18px（视口 ≥1087px 触发页面该注入）。修法：在 `#pwb svg` 加 ID 级 + `!important` 隔离重置（`display:inline-block;margin:0;padding:0;opacity:1`），优先级压制页面裸 `svg` 规则；同时把地址栏药丸 `#pwb-omni` 从 `min-height:32px` 改为固定 `height:32px` 且内边距归零，与 32px 工具栏按钮严格等高，杜绝字体度量差异导致药丸撑高。新增 `test_svg_isolation_from_page_css`、`test_toolbar_omni_fixed_height_matches_buttons` 与 e2e `toolbar-icons-not-shifted-by-page-css`（确定性注入同款泄露样式后断言图标中心与按钮中心对齐、`marginTop==='0px'`）。
 - **扩展管理独立标签页**（对标 edge://extensions / rust-chrome / meridian）：`pwb://extensions` 内部页（本地 127.0.0.1 服务 `/extensions`，独立标签页而非浮层面板）—— 卡片式扩展列表（启停开关/固定/打包/删除/详细信息）、工具条（加载解压缩扩展、加载 .crx、打包、更新、打开目录）、拖拽安装区、商店与 CRX 搜索入口；`pwb://extensions` 会话归一化与 `_target` 映射；扩展弹层「管理扩展」跳转该标签页。
 - **开发者工具**（Edge 对齐）：F12 / Ctrl+Shift+I / 菜单「开发者工具」/ 右键「检查元素」→ `controller.devtools()` → UI 线程置 `Settings.AreDevToolsEnabled=True` 后 `CoreWebView2.OpenDevToolsWindow()`。
 - **工具栏扩展弹层 + 固定到工具栏**（Edge 对齐）：扩展按钮弹出小窗（图标/名称/站点权限只读摘要/📌固定/启停/⋮删除与管理）、底部管理扩展 + Edge/Chrome 商店 + CRX 搜索（crxsoso.com）；固定扩展显示在工具栏 `#pwb-pinbar`。controller 新增 `set_extension_pinned`、`get_extension_site_access`、`get_extensions` 增加 `pinned`/`icon`（manifest icons 读 data URI）。

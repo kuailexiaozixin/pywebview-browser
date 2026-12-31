@@ -604,6 +604,22 @@ await waitFor(READY, 10000);
 // 安全图标（Edge 对齐）：https→闭合锁，http→开锁
 try { await fire(`window.pywebview.api.navigate('https://example.com/')`); } catch (_) {}
 check('addr-lock-icon-https', await waitFor(`location.href.includes('example.com') && document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
+// 页面样式隔离回归：example.com 的 /s.js 会注入 svg{display:block;margin:-2.75em auto 0;opacity:.55}
+// 曾把导航图标上推 ~18px（仅 example.com 错位）。这里确定性地注入同样的泄露样式，断言外壳图标不受影响。
+check('toolbar-icons-not-shifted-by-page-css', await (async () => {
+  const r = await evalJs(`(function(){
+    var st=document.createElement('style'); st.id='__e2e_svg_leak';
+    st.textContent='svg{display:block;margin:-2.75em auto 0;opacity:.55}';
+    document.head.appendChild(st);
+    var b=document.querySelector('[data-act=back]'); var s=b&&b.querySelector('svg');
+    var ok=false;
+    if(b&&s){ var br=b.getBoundingClientRect(), sr=s.getBoundingClientRect();
+      ok = Math.abs((br.y+br.height/2)-(sr.y+sr.height/2))<3 && getComputedStyle(s).marginTop==='0px'; }
+    st.remove();
+    return ok;
+  })()`, false);
+  return r === true;
+})());
 try { await fire(`window.pywebview.api.navigate('${BASE}/index.html')`); } catch (_) {}
 check('addr-open-icon-http', await waitFor(`location.href.startsWith('http://') && !document.querySelector('#pwb-omni-ic svg').innerHTML.includes('rect x=\"9\"')`, 12000));
 await waitFor(READY, 10000);
