@@ -277,6 +277,23 @@ def _toggle_fullscreen(window) -> bool:
     return True
 
 
+def _open_devtools(window) -> bool:
+    """开发者工具（Edge F12 / Ctrl+Shift+I / 右键检查）：开启并打开 WebView2 DevTools。"""
+    def ui() -> None:
+        try:
+            core = window.native.browser.webview.CoreWebView2
+            core.Settings.AreDevToolsEnabled = True
+            core.OpenDevToolsWindow()
+        except Exception:
+            pass
+
+    try:
+        _ui_invoke(window, ui)
+        return True
+    except Exception:
+        return False
+
+
 def _print_page(window) -> bool:
     from Microsoft.Web.WebView2.Core import CoreWebView2PrintDialogKind
 
@@ -893,6 +910,7 @@ def _add_doc_start(window, ctl: Controller) -> None:
             ctl._native_actions = {
                 "screenshot": lambda: _screenshot(window, ctl),
                 "print": lambda: _print_page(window),
+                "devtools": lambda: _open_devtools(window),
                 "fullscreen": lambda: _toggle_fullscreen(window),
                 "split": lambda: _toggle_split(window, ctl),
                 "back": lambda: _native_nav(core, window, "back"),

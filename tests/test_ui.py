@@ -522,3 +522,12 @@ def test_tab_move_shortcut_and_menu():
     assert "PageUp" in js and "PageDown" in js and "shiftKey" in js
     assert "move_tab" in js
     assert "向左移动标签" in js or "向右移动标签" in js
+
+
+def test_devtools_shortcuts_and_menu():
+    """Edge 对齐：F12 / Ctrl+Shift+I 打开开发者工具，页面右键/菜单含入口。"""
+    js = ui.chrome_js()
+    assert "e.key==='F12'" in js and "api.devtools()" in js
+    assert "e.ctrlKey&&e.shiftKey&&k==='i'" in js
+    assert "检查元素" in js
+    assert "开发者工具" in js

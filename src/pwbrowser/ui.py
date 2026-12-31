@@ -222,6 +222,7 @@ _HTML = """
     <a data-act="print">🖨 打印</a>
     <a data-act="pdf">📄 另存为 PDF</a>
     <a data-act="mhtml">💾 另存为 MHTML</a>
+    <a data-act="devtools">🛠 开发者工具 (F12)</a>
     <a data-act="split">◫ 分屏</a>
     <a data-act="sidebar">▤ 侧边栏 (Ctrl+Shift+S)</a>
     <a data-act="priv">🕶 隐私模式</a>
@@ -879,6 +880,7 @@ _JS = """
     if(a==='print'){closePanel();menu.classList.remove('on');api.print_page();}
     if(a==='pdf'){closePanel();menu.classList.remove('on');doPdf();}
     if(a==='mhtml'){closePanel();menu.classList.remove('on');doMhtml();}
+    if(a==='devtools'){menu.classList.remove('on');api.devtools();return;}
     if(a==='split'){closePanel();menu.classList.remove('on');api.toggle_split();}
     if(a==='clear'){api.clear_history();}
     if(a==='cleardata'){const ok=await api.clear_browsing_data();noteOrToast('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）');}
@@ -896,6 +898,7 @@ _JS = """
       {label:'Ctrl+Shift+Delete', sub:'清除浏览数据'},
       {label:'Ctrl+Shift+A', sub:'搜索标签页'},
       {label:'Ctrl+Shift+PgUp / PgDn', sub:'标签向左 / 向右移动'},
+      {label:'F12 / Ctrl+Shift+I', sub:'开发者工具'},
       {label:'Ctrl+P', sub:'打印'},
       {label:'Ctrl+R', sub:'刷新'},
       {label:'Ctrl+L', sub:'聚焦地址栏'},
@@ -1110,6 +1113,7 @@ _JS = """
     items.push({label:'翻译此页', fn:()=>api.translate_page()});
     items.push({label:'网页截图', fn:doScreenshot});
     items.push({label:'打印', fn:()=>api.print_page()});
+    items.push({label:'检查元素（开发者工具）', fn:()=>api.devtools()});
     items.push({label:'页面信息', fn:openPageInfo});
     items.push({label:'复制页面地址', fn:()=>copy(location.href)});
     showCtx(e.clientX, e.clientY, items);
@@ -1171,6 +1175,8 @@ _JS = """
     if(e.ctrlKey&&e.shiftKey&&k==='o'){e.preventDefault();openBookmarksPanel();return;}
     if(e.ctrlKey&&e.shiftKey&&k==='delete'){e.preventDefault();api.clear_browsing_data().then(ok=>noteOrToast('清除浏览数据', ok?'已清除 Cookie / 缓存 / 站点存储':'清除失败（原生接口不可用）'));return;}
     if(e.ctrlKey&&k==='r'){e.preventDefault();api.reload();return;}
+    if(e.key==='F12'){e.preventDefault();api.devtools();return;}
+    if(e.ctrlKey&&e.shiftKey&&k==='i'){e.preventDefault();api.devtools();return;}
     if(e.ctrlKey&&k==='tab'){e.preventDefault(); if(state.tabs.length>1){ const n=(state.active+(e.shiftKey?-1:1)+state.tabs.length)%state.tabs.length; api.activate_tab(n); } return;}
     if(e.ctrlKey&&e.shiftKey&&(e.key==='PageUp'||e.key==='PageDown')){e.preventDefault(); const d=e.key==='PageUp'?-1:1; api.move_tab(state.active,d).then(s=>{ if(s){ state=Object.assign(state,s); render(); } }); return;}
     if(e.key==='F11'){e.preventDefault();api.toggle_fullscreen();return;}

@@ -1034,3 +1034,13 @@ def test_extension_icon_data_uri(ctl, tmp_path):
     assert exts[0]["icon"].startswith("data:image/png;base64,")
     (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "Demo", "version": "1"}), encoding="utf-8")
     assert ctl.get_extensions()[0]["icon"] == ""
+
+
+def test_devtools_dispatches_native(ctl):
+    """开发者工具（Edge F12 / 右键检查）：经 native action devtools 调原生 OpenDevToolsWindow。"""
+    calls = []
+    ctl._native_actions = {"devtools": lambda: calls.append(1) or True}
+    assert ctl.devtools() is True
+    assert calls == [1]
+    ctl._native_actions = {}
+    assert ctl.devtools() is False

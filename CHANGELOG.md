@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **开发者工具**（Edge 对齐）：F12 / Ctrl+Shift+I / 菜单「开发者工具」/ 右键「检查元素」→ `controller.devtools()` → UI 线程置 `Settings.AreDevToolsEnabled=True` 后 `CoreWebView2.OpenDevToolsWindow()`。
 - **工具栏扩展弹层 + 固定到工具栏**（Edge 对齐）：扩展按钮弹出小窗（图标/名称/站点权限只读摘要/📌固定/启停/⋮删除与管理）、底部管理扩展 + Edge/Chrome 商店 + CRX 搜索（crxsoso.com）；固定扩展显示在工具栏 `#pwb-pinbar`。controller 新增 `set_extension_pinned`、`get_extension_site_access`、`get_extensions` 增加 `pinned`/`icon`（manifest icons 读 data URI）。
 - **扩展管理页增强**：📦 打包扩展（`pack_extension` 生成 `<id>-<version>.zip` 到下载目录）、拖拽已解压扩展文件夹 / `.crx` 到面板安装（`webkitGetAsEntry` 递归）、CRX 搜索入口。
 - **标签移动与固定标签归位**（Chromium 对齐）：`Ctrl+Shift+PgUp/PgDn` 与右键「向左/向右移动标签」（`move_tab`）；固定标签恒在最左（`TabManager.set_pinned` 归位、`reorder`/`move` 不跨固定区）。

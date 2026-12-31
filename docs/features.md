@@ -676,3 +676,9 @@
   `TabManager.reorder` 增加固定区钳制；`controller.move_tab(i, delta)`、`set_tab_pinned` 改走 `tabs.set_pinned`。
 - **测试**：`test_tabs.py::test_move_tab_within_bounds_and_pinned_block` / `test_reorder_pinned_stays_first`；
   `test_controller.py::test_pinned_tab_close_resets_to_pinned_url`（固定归位后重定位索引）；e2e `tab-move-right`/`tab-move-left`/`tab-pin-moves-first`/`tab-unpin-ok`。
+
+## 78. 开发者工具（Edge F12 / Ctrl+Shift+I / 右键检查元素）
+
+- **用**：F12 或 `Ctrl+Shift+I` 打开 WebView2 DevTools；菜单「🛠 开发者工具 (F12)」；页面右键菜单「检查元素（开发者工具）」；快捷键一览含条目。
+- **实现**：`controller.devtools()` → `_native("devtools")` → `app._open_devtools(window)`：UI 线程上先置 `core.Settings.AreDevToolsEnabled = True`（pywebview 默认等于 `debug` 状态，非 debug 启动时为 False 会拦掉打开），再 `core.OpenDevToolsWindow()`。
+- **测试**：`tests/test_controller.py::test_devtools_dispatches_native`、`tests/test_ui.py::test_devtools_shortcuts_and_menu`。

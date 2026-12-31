@@ -584,6 +584,9 @@ class Controller:
     def print_page(self):
         return self._native("print")
 
+    def devtools(self):
+        return bool(self._native("devtools"))
+
     def find(self, text: str, forward=True, start=False):
         """Edge 原生页内查找（CDP FindInPage）：start 开新会话，forward 定方向，空文本收尾。"""
         fn = self._native_actions.get("find")
