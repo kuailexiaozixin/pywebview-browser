@@ -976,3 +976,13 @@ def test_patch_edgechromium_downloads_rebinds_class():
     bound = FakeEdgeChrome().on_download_starting
     import inspect
     assert len(inspect.signature(bound).parameters) == 2  # (sender, args)——self 已被绑定吸收
+
+
+def test_start_local_server_serves_extensions_page():
+    import urllib.request
+
+    url = app_mod.start_local_server()
+    ext = url.rsplit("/", 1)[0] + "/extensions"
+    with urllib.request.urlopen(ext, timeout=3) as r:
+        body = r.read().decode("utf-8", "replace")
+    assert r.status == 200 and "扩展" in body and "加载解压缩的扩展" in body

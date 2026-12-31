@@ -633,7 +633,7 @@ _JS = """
         {label:'⬇ 移除', fn:async()=>{ await api.remove_extension(x.id); openExtPanel(); }},
       ]
     }));
-    const rows=[{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'},
+    const rows=[{label:'🧩 在标签页中打开扩展管理（Edge 对齐）', act:'openPage'},{label:'📂 打开扩展目录', act:'openDir'},{label:'🔄 重新加载扩展（热刷新）', act:'reload'},
       {label:'🏪 Edge 加载项（微软扩展商店）', act:'storeEdge'},
       {label:'🏪 Chrome 应用商店（谷歌扩展商店）', act:'storeChrome'},
       {label:'🔎 CRX 搜索（crxsoso.com）', act:'storeCrx'},
@@ -645,6 +645,7 @@ _JS = """
       {label:'⬇ 从 Chrome 应用商店按 ID 安装', act:'idChrome'},
       {label:'⬇ 从 Edge 加载项按 ID 安装', act:'idEdge'}].concat(extCards);
     openPanel('扩展管理（data/extensions）', rows, async r=>{
+      if(r.act==='openPage'){ api.new_tab('pwb://extensions'); return; }
       if(r.act==='openDir'){ api.open_extensions_dir(); return; }
       if(r.act==='reload'){ await api.reload_extensions(); openExtPanel(); return; }
       if(r.act==='storeEdge'){ api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
@@ -871,7 +872,7 @@ _JS = """
     if(a==='hist')return openHistoryPanel();
     if(a==='dl')return openDownloadsPanel();
     if(a==='ext'){ if(extPop.classList.contains('on')) closeExtPop(); else showExtPop(b); return; }
-    if(a==='extmanage'){ closeExtPop(); openExtPanel(); return; }
+    if(a==='extmanage'){ closeExtPop(); api.new_tab('pwb://extensions'); return; }
     if(a==='extstoreedge'){ closeExtPop(); api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
     if(a==='extstorechrome'){ closeExtPop(); api.new_tab('https://chromewebstore.google.com'); return; }
     if(a==='extcrxsoso'){ closeExtPop(); api.new_tab('https://www.crxsoso.com/'); return; }

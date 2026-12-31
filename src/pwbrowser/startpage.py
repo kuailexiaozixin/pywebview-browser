@@ -104,16 +104,22 @@ HTML = """<!doctype html>
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        from pwbrowser import extpage
+
         if self.path.startswith("/newtab") or self.path == "/":
-            body = HTML.encode("utf-8")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
+            page = HTML
+        elif self.path.startswith("/extensions"):
+            page = extpage.HTML
         else:
             self.send_response(204)
             self.end_headers()
+            return
+        body = page.encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
 
     def log_message(self, *args):
         pass

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **扩展管理独立标签页**（对标 edge://extensions / rust-chrome / meridian）：`pwb://extensions` 内部页（本地 127.0.0.1 服务 `/extensions`，独立标签页而非浮层面板）—— 卡片式扩展列表（启停开关/固定/打包/删除/详细信息）、工具条（加载解压缩扩展、加载 .crx、打包、更新、打开目录）、拖拽安装区、商店与 CRX 搜索入口；`pwb://extensions` 会话归一化与 `_target` 映射；扩展弹层「管理扩展」跳转该标签页。
 - **开发者工具**（Edge 对齐）：F12 / Ctrl+Shift+I / 菜单「开发者工具」/ 右键「检查元素」→ `controller.devtools()` → UI 线程置 `Settings.AreDevToolsEnabled=True` 后 `CoreWebView2.OpenDevToolsWindow()`。
 - **工具栏扩展弹层 + 固定到工具栏**（Edge 对齐）：扩展按钮弹出小窗（图标/名称/站点权限只读摘要/📌固定/启停/⋮删除与管理）、底部管理扩展 + Edge/Chrome 商店 + CRX 搜索（crxsoso.com）；固定扩展显示在工具栏 `#pwb-pinbar`。controller 新增 `set_extension_pinned`、`get_extension_site_access`、`get_extensions` 增加 `pinned`/`icon`（manifest icons 读 data URI）。
 - **扩展管理页增强**：📦 打包扩展（`pack_extension` 生成 `<id>-<version>.zip` 到下载目录）、拖拽已解压扩展文件夹 / `.crx` 到面板安装（`webkitGetAsEntry` 递归）、CRX 搜索入口。

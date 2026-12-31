@@ -1044,3 +1044,23 @@ def test_devtools_dispatches_native(ctl):
     assert calls == [1]
     ctl._native_actions = {}
     assert ctl.devtools() is False
+
+
+def test_extensions_page_maps_to_internal_service(ctl):
+    """扩展管理是内部标签页（pwb://extensions → 本地服务页），断言地址映射与标签创建。"""
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl.start_ext_url = "http://127.0.0.1:9/extensions"
+    ctl.navigate("pwb://extensions")
+    assert ctl.window.urls[-1] == "http://127.0.0.1:9/extensions"
+    assert ctl.get_state()["tabs"][-1]["url"] == "http://127.0.0.1:9/extensions"
+
+
+def test_extensions_url_canonicalized_on_restore(tmp_path):
+    """会话恢复：随机端口的 /extensions URL 归一为 pwb://extensions（端口不可复用）。"""
+    ctl = C.Controller(FakeWindow(), tmp_path / "data.json")
+    ctl.start_url = "http://127.0.0.1:9/newtab"
+    ctl.start_ext_url = "http://127.0.0.1:9/extensions"
+    ctl.navigate("pwb://extensions")
+    ctl._persist()
+    c2 = C.Controller(FakeWindow(), tmp_path / "data.json")
+    assert any(t.url == "pwb://extensions" for t in c2.tabs.tabs)

@@ -682,3 +682,9 @@
 - **用**：F12 或 `Ctrl+Shift+I` 打开 WebView2 DevTools；菜单「🛠 开发者工具 (F12)」；页面右键菜单「检查元素（开发者工具）」；快捷键一览含条目。
 - **实现**：`controller.devtools()` → `_native("devtools")` → `app._open_devtools(window)`：UI 线程上先置 `core.Settings.AreDevToolsEnabled = True`（pywebview 默认等于 `debug` 状态，非 debug 启动时为 False 会拦掉打开），再 `core.OpenDevToolsWindow()`。
 - **测试**：`tests/test_controller.py::test_devtools_dispatches_native`、`tests/test_ui.py::test_devtools_shortcuts_and_menu`。
+
+## 79. 扩展管理独立标签页（pwb://extensions，对标 edge://extensions）
+
+- **用**：扩展弹层「⚙ 管理扩展」或菜单「🧩 扩展 → 在标签页中打开扩展管理」→ 以独立标签页打开本地扩展管理页（标题「扩展」），左栏分类 + 右侧卡片列表（图标/名称/版本/描述/ID，开关启停、固定到工具栏、📦打包、🗑删除、ℹ 详细信息），工具条「📁 加载解压缩的扩展 / 📦 加载 .crx 文件 / 🗜 打包扩展 / 🔄 更新 / 📂 打开扩展目录」+ 拖拽安装区；商店入口（Edge 加载项 / Chrome 商店 / CRX 搜索 crxsoso）。
+- **实现**：`startpage.py` 的本地服务新增 `/extensions` 路由（`extpage.HTML`），沿用 `127.0.0.1:随机端口`；`controller.py` 新增 `EXTENSIONS = "pwb://extensions"`、`start_ext_url`、`_EXT_RE` 会话归一化与 `_target` 映射（旧端口的 `/extensions` 恢复时归一为 `pwb://extensions`）；`ui.py` 的 `extmanage` 由打开浮层面板改为 `api.new_tab('pwb://extensions')`，原管理面板保留（含打开标签页入口）。
+- **测试**：`test_controller.py::test_extensions_page_maps_to_internal_service` / `test_extensions_url_canonicalized_on_restore`、`test_app.py::test_start_local_server_serves_extensions_page`；e2e `extensions-tab-opens` / `extensions-manager` / `extpage-toolbar` / `extension-disabled` / `extension-reenabled`。

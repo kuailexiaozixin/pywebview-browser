@@ -15,6 +15,7 @@ from pwbrowser.tabs import STACK_CAP
 from pwbrowser.tabs import TabManager
 
 NEWTAB = "pwb://newtab"
+EXTENSIONS = "pwb://extensions"
 
 
 class Controller:
@@ -25,6 +26,7 @@ class Controller:
         self._native_actions: dict = {}
         self.nav_state: dict | None = None
         self.start_url = ""
+        self.start_ext_url = ""
         self.favicon = ""
         self.audio = False
         self.zoom = 1.0
@@ -658,11 +660,16 @@ class Controller:
         return u.normalize_url(raw, engine)
 
     _NEWTAB_RE = re.compile(r"^https?://127\.0\.0\.1:\d+/newtab$")
+    _EXT_RE = re.compile(r"^https?://127\.0\.0\.1:\d+/extensions$")
 
     def _canon_newtab(self) -> None:
-        """会话恢复时把旧端口的新标签页 URL 归一为 pwb://newtab（随机端口不可复用）。"""
+        """会话恢复时把旧端口的内部页 URL 归一为 pwb://…（随机端口不可复用）。"""
         def canon(u: str) -> str:
-            return NEWTAB if self._NEWTAB_RE.match(u or "") else u
+            if self._NEWTAB_RE.match(u or ""):
+                return NEWTAB
+            if self._EXT_RE.match(u or ""):
+                return EXTENSIONS
+            return u
 
         for t in self.tabs.tabs:
             t.url = canon(t.url)
@@ -679,11 +686,19 @@ class Controller:
             self.data["settings"]["home"] = NEWTAB
 
     def _canon_url(self, url: str) -> str:
-        return NEWTAB if self._NEWTAB_RE.match(url or "") else url
+        if self._NEWTAB_RE.match(url or ""):
+            return NEWTAB
+        if self._EXT_RE.match(url or ""):
+            return EXTENSIONS
+        return url
 
     def _target(self, url: str) -> str:
-        """内部地址映射：pwb://newtab → 本地新标签页 URL（未启动本地服务时为空串）。"""
-        return (self.start_url or "") if url == NEWTAB else url
+        """内部地址映射：pwb://newtab / pwb://extensions → 本地服务 URL（未启动服务时为空串）。"""
+        if url == NEWTAB:
+            return self.start_url or ""
+        if url == EXTENSIONS:
+            return self.start_ext_url or url
+        return url
 
     def _after_navigate(self, url: str) -> None:
         url = self._target(url)

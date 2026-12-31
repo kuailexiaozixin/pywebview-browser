@@ -53,6 +53,9 @@ def data_dir() -> Path:
     return Path(__file__).resolve().parent.parent.parent / "data"
 
 
+_LOCAL_BASE = [""]
+
+
 def start_local_server() -> str:
     """启动仅监听 127.0.0.1 随机端口的本地新标签页服务，返回其 URL。"""
     import http.server
@@ -61,7 +64,9 @@ def start_local_server() -> str:
 
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), startpage.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    return f"http://127.0.0.1:{srv.server_address[1]}/newtab"
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    _LOCAL_BASE[0] = base
+    return f"{base}/newtab"
 
 
 def low_mem_enabled(d=None) -> bool:
@@ -1006,6 +1011,7 @@ def create_app() -> dict:
     ensure_preinstalled_extensions(d)
     ctl = Controller(None, d / "data.json")
     ctl.start_url = start_local_server()
+    ctl.start_ext_url = (_LOCAL_BASE[0] + "/extensions") if _LOCAL_BASE[0] else ""
     s = ctl.data["settings"]
     # 起始页用内联 html（不联网即可触发 loaded → 桥接就绪）；
     # 不用 about:blank：pywebview 对 about:blank 不触发后续桥接注入。

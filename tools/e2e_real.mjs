@@ -151,7 +151,13 @@ for (const [act, title] of panelCases) {
   await clickEl('[data-act=menu]');
   await menuOpen();
   await clickMenu(act);
-  if (act === 'ext') { await clickEl('#pwb-extpop [data-act=extmanage]'); }  // 扩展走弹层 → 管理扩展
+  if (act === 'ext') {  // 扩展管理 = 独立标签页（pwb://extensions）
+    await clickEl('#pwb-extpop [data-act=extmanage]');
+    check('menu-' + act, await waitFor(`location.href.includes('/extensions') && document.title === '扩展'`, 8000));
+    try { await fire('window.pywebview.api.close_tab()'); } catch (_) {}
+    await waitFor(`${READY} && location.href.includes('/index.html')`, 10000);
+    continue;
+  }
   const ok = (await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 8000)) && (await panelTitle()).includes(title);
   check('menu-' + act, ok, await panelTitle());
   await clickEl('#pwb-x');

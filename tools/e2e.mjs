@@ -194,9 +194,10 @@ check('extensions-popover', await waitFor(`document.getElementById('pwb-extpop')
 await shot('05-extensions-popover.png');
 check('extpop-store-links', await evalJs(`!!document.querySelector('#pwb-extpop [data-act=extstorechrome]') && !!document.querySelector('#pwb-extpop [data-act=extcrxsoso]')`, false));
 await fire(`document.querySelector('#pwb-extpop [data-act=extmanage]').click()`);
-check('extensions-panel', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000));
-await shot('05-extensions-panel.png');
-await fire(`document.getElementById('pwb-x').click()`);
+check('extensions-tab-opens', await waitFor(`location.href.includes('/extensions') && document.title === '扩展'`, 6000));
+await shot('05-extensions-manager-tab.png');
+await fire(`window.pywebview.api.close_tab()`);
+await waitFor(`${READY} && location.href.includes('/index.html')`, 10000);
 
 // 6) 查找栏 (Ctrl+F)
 await fire(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'f',ctrlKey:true,bubbles:true}))`);
@@ -321,18 +322,18 @@ check('save-mhtml', mok, `size=${mok ? fs.statSync(mpath.trim()).size : 0}`);
 await shot('26-save-mhtml.png');
 await fire(`document.getElementById('pwb-x').click()`);
 
-// 7.11) 扩展管理面板（经扩展弹层）
-await fire(`document.querySelector('[data-act=ext]').click()`);
-await fire(`document.querySelector('#pwb-extpop [data-act=extmanage]').click()`);
-check('extensions-manager', await waitFor(`document.getElementById('pwb-title').textContent.includes('扩展管理')`, 3000));
+// 7.11) 扩展管理 = 内部标签页（pwb://extensions，对标 edge://extensions）
+await fire(`window.pywebview.api.new_tab('pwb://extensions')`);
+check('extensions-manager', await waitFor(`location.href.includes('/extensions') && document.title === '扩展' && document.querySelectorAll('#list .card').length >= 1`, 6000));
 await shot('16-extensions-manager.png');
-// 7.11b) 扩展原生启停（EnableAsync）
-await fire(`(function(){var b=[...document.querySelectorAll('#pwb-items .pwb-act')].find(x=>x.textContent.includes('停用')); if(b) b.click(); return !!b;})()`);
-await sleep(700);
+check('extpage-toolbar', await evalJs(`!!document.getElementById('btnLoadFolder') && !!document.getElementById('btnPack') && !!document.getElementById('drop')`, false));
+// 7.11b) 扩展原生启停（内部页开关 + EnableAsync）
+await fire(`document.querySelector('#list .card .sw').click()`);
+await sleep(900);
 let exts = await apiCall('window.pywebview.api.get_extensions()');
 check('extension-disabled', exts.length >= 1 && exts[0].enabled === false);
-await fire(`(function(){var b=[...document.querySelectorAll('#pwb-items .pwb-act')].find(x=>x.textContent.includes('启用')); if(b) b.click(); return !!b;})()`);
-await sleep(700);
+await fire(`document.querySelector('#list .card .sw').click()`);
+await sleep(900);
 exts = await apiCall('window.pywebview.api.get_extensions()');
 check('extension-reenabled', exts.length >= 1 && exts[0].enabled === true);
 await shot('23-extension-toggle.png');
@@ -343,7 +344,8 @@ check('extension-pinned', (pinnedSt || []).some(e => e.id === extId0 && e.pinned
 const packPath = await apiCall(`window.pywebview.api.pack_extension(${JSON.stringify(extId0)})`);
 check('extension-pack-zip', typeof packPath === 'string' && packPath.endsWith('.zip') && fs.existsSync(packPath), String(packPath).slice(-40));
 await apiCall(`window.pywebview.api.set_extension_pinned(${JSON.stringify(extId0)}, false)`);
-await fire(`document.getElementById('pwb-x').click()`);
+await fire(`window.pywebview.api.close_tab()`);
+await waitFor(`${READY} && location.href.includes('/index.html')`, 10000);
 
 // 7.11c) 快捷键一览面板
 await fire(`document.querySelector('[data-act=keys]').click()`);
