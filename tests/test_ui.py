@@ -547,6 +547,22 @@ def test_ext_popover_toolbar_markup_and_actions():
     assert "set_extension_pinned" in js
 
 
+def test_store_install_button_and_target_detection():
+    """Edge/Chrome 商店详情页「安装此扩展」：解析 32 位扩展 ID → install_extension_store 直接装入。
+    WebView2 无法执行 Edge 内部 ms-edge:addoninstaller，商店原生「获取」因 Sec-CH-UA 含
+    "Microsoft Edge WebView2" 而被判定不兼容；本按钮走官方 CRX 端点绕过该限制。"""
+    html = ui._HTML
+    js = ui.chrome_js()
+    css = ui._CSS
+    assert 'id="pwb-storeinstall"' in html and 'data-act="storeinstall"' in html
+    assert "pwbStoreTarget" in js
+    # Edge 加载项详情 URL：/addons/detail/<slug>/<32 位 a-p ID>（JS 中斜杠转义为 \/）
+    assert "addons\\/detail" in js and "microsoftedge" in js
+    assert "chromewebstore.google.com" in js
+    assert "install_extension_store(t.id, t.store)" in js
+    assert "#pwb-storeinstall" in css or "#pwb-bar>#pwb-storeinstall" in css
+
+
 def test_ext_panel_pack_and_dnd_install():
     """扩展管理面板：打包扩展按钮 + 拖拽文件夹/CRX 到面板安装。"""
     js = ui.chrome_js()

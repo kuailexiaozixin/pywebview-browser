@@ -101,6 +101,43 @@ def test_scan_includes_description(tmp_path):
     assert e["description"] == "desc text"
 
 
+def test_read_manifest_resolves_i18n_name(tmp_path):
+    """商店扩展 manifest 常写 __MSG_key__，名称存于 _locales/<locale>/messages.json，
+    read_manifest 需解析为真实名称（否则界面显示 __MSG_extension_name__）。"""
+    d = tmp_path / "ext"
+    (d / "_locales" / "zh_CN").mkdir(parents=True)
+    (d / "manifest.json").write_text(
+        '{"manifest_version": 3, "name": "__MSG_extension_name__", "version": "1",'
+        ' "default_locale": "zh_CN", "description": "__MSG_extension_desc__"}',
+        encoding="utf-8")
+    (d / "_locales" / "zh_CN" / "messages.json").write_text(
+        '{"extension_name": {"message": "WeTab\\u65b0\\u6807\\u7b7e\\u9875"},'
+        ' "extension_desc": {"message": "desc"}}',
+        encoding="utf-8")
+    m = read_manifest(d / "manifest.json")
+    assert m["name"] == "WeTab新标签页"
+    assert m["description"] == "desc"
+
+
+def test_read_manifest_i18n_falls_back_to_any_locale(tmp_path):
+    """无 default_locale 且无 en 时，退回任一可用 _locales 目录；完全没有则保留占位符。"""
+    d = tmp_path / "ext2"
+    (d / "_locales" / "ja").mkdir(parents=True)
+    (d / "manifest.json").write_text(
+        '{"manifest_version": 3, "name": "__MSG_extension_name__", "version": "1"}',
+        encoding="utf-8")
+    (d / "_locales" / "ja" / "messages.json").write_text(
+        '{"extension_name": {"message": "Tab"}}', encoding="utf-8")
+    assert read_manifest(d / "manifest.json")["name"] == "Tab"
+    # 无任何本地化：保留占位符（不臆造）
+    d2 = tmp_path / "ext3"
+    d2.mkdir()
+    (d2 / "manifest.json").write_text(
+        '{"manifest_version": 3, "name": "__MSG_extension_name__", "version": "1"}',
+        encoding="utf-8")
+    assert read_manifest(d2 / "manifest.json")["name"] == "__MSG_extension_name__"
+
+
 # Controller install_extension_* tests (TDD coverage)
 def _ctl(tmp_path):
     from pwbrowser import controller as C

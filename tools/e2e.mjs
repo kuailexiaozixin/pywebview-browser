@@ -193,6 +193,8 @@ await fire(`document.querySelector('[data-act=ext]').click()`);
 check('extensions-popover', await waitFor(`document.getElementById('pwb-extpop').classList.contains('on')`, 3000));
 await shot('05-extensions-popover.png');
 check('extpop-store-links', await evalJs(`!!document.querySelector('#pwb-extpop [data-act=extstorechrome]') && !!document.querySelector('#pwb-extpop [data-act=extcrxsoso]')`, false));
+// 商店「安装此扩展」按钮：元素存在、非商店页隐藏（真机已验证 Edge 商店详情页出现并可装入 CRX）
+check('storeinstall-button-hidden-off-store', await evalJs(`(function(){var b=document.getElementById('pwb-storeinstall');return !!b && b.style.display==='none';})()`, false));
 await fire(`document.querySelector('#pwb-extpop [data-act=extmanage]').click()`);
 check('extensions-tab-opens', await waitFor(`location.href.includes('/extensions') && document.title === '扩展'`, 6000));
 await shot('05-extensions-manager-tab.png');

@@ -5,13 +5,48 @@
 （需环境选项 AreBrowserExtensionsEnabled=True 且 private_mode=False）。
 """
 import json
+import re
 from pathlib import Path
-
-
-def extensions_dir(data_dir) -> Path:
-    return Path(data_dir) / "extensions"
-
-
+_MSG_RE = re.compile(r"^__MSG_(.+?)__$")
+def _resolve_i18n_fields(manifest: dict, ext_dir: Path) -> None:
+    """解析 name/description/short_name 里的 __MSG_key__ i18n 占位符（来自 _locales）。
+    商店下载的扩展常以 "__MSG_extension_name__" 等形式写死 manifest，真实名称存于
+    _locales/<locale>/messages.json。按 default_locale → en → 任一本地化目录顺序解析；
+    未命中则保留原值（不臆造）。"""
+    def _sub(value):
+        if not isinstance(value, str):
+            return value
+        m = _MSG_RE.match(value)
+        if not m:
+            return value
+        key = m.group(1)
+        local_dir = ext_dir / "_locales"
+        candidates = []
+        dl = manifest.get("default_locale")
+        if dl:
+            candidates.append(dl)
+        candidates.append("en")
+        if local_dir.is_dir():
+            candidates += sorted(p.name for p in local_dir.iterdir() if p.is_dir())
+        for loc in candidates:
+            mj = local_dir / loc / "messages.json"
+            if not mj.is_file():
+                continue
+            try:
+                msgs = json.loads(mj.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if not isinstance(msgs, dict):
+                continue
+            entry = msgs.get(key)
+            if isinstance(entry, dict) and "message" in entry and entry["message"]:
+                return str(entry["message"])
+            if isinstance(entry, str) and entry:
+                return entry
+        return value
+    for fld in ("name", "short_name", "description"):
+        if fld in manifest:
+            manifest[fld] = _sub(manifest[fld])
 def read_manifest(path: Path) -> dict | None:
     try:
         m = json.loads(Path(path).read_text(encoding="utf-8"))
@@ -21,7 +56,12 @@ def read_manifest(path: Path) -> dict | None:
         return None
     if "manifest_version" not in m:
         return None
+    _resolve_i18n_fields(m, Path(path).parent)
     return m
+
+
+def extensions_dir(data_dir) -> Path:
+    return Path(data_dir) / "extensions"
 
 
 def scan_extensions(ext_dir) -> list[dict]:

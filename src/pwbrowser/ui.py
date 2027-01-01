@@ -37,6 +37,9 @@ font-size:11px;flex:none;max-width:160px;white-space:nowrap;overflow:hidden;text
 display:inline-flex;align-items:center;justify-content:center;flex:none;padding:0}
 #pwb-bar>button:hover:not(:disabled){background:var(--tabhover)}
 #pwb-bar>button:disabled{opacity:.35;cursor:default}
+/* 商店「安装此扩展」：仅在 Edge/Chrome 商店详情页显示，宽度自适应（含文字标签） */
+#pwb-bar>#pwb-storeinstall{width:auto;max-width:150px;padding:0 8px;gap:5px;font-size:12px;font-weight:500;background:var(--hi);color:#fff}
+#pwb-bar>#pwb-storeinstall:hover:not(:disabled){background:var(--hi);filter:brightness(.94)}
 #pwb-omni{flex:1;display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);
 border-radius:999px;padding:0 8px 0 12px;height:32px;box-sizing:border-box;min-width:0}
 #pwb-omni:focus-within{border-color:var(--hi);box-shadow:0 0 0 1px var(--hi)}
@@ -204,6 +207,7 @@ _HTML = """
       <button id="pwb-addr-clear" data-act="addrclear" aria-label="清除地址"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="pwb-sugg" role="listbox"></div>
+    <button data-act="storeinstall" id="pwb-storeinstall" title="安装此扩展" aria-label="安装此扩展" style="display:none"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.5 11H19V7a2 2 0 0 0-2-2h-4V3.5a2.5 2.5 0 0 0-5 0V5H4a2 2 0 0 0-2 2v3.8h1.5a2.7 2.7 0 0 1 0 5.4H2V20a2 2 0 0 0 2 2h3.8v-1.5a2.7 2.7 0 0 1 5.4 0V22H17a2 2 0 0 0 2-2v-4h1.5a2.5 2.5 0 0 0 0-5z"/></svg><span>安装此扩展</span></button>
     <button data-act="star" id="pwb-star" title="收藏此页 (Ctrl+D)" aria-label="收藏此页"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8 6.2 20.9l1.1-6.5L2.6 9.8l6.5-.9z"/></svg></button>
     <span id="pwb-pinbar" aria-label="已固定扩展"></span>
     <button data-act="menu" title="菜单" aria-label="菜单"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
@@ -324,6 +328,24 @@ _JS = """
     const h=(vt&&main)?main.getBoundingClientRect().height:root.getBoundingClientRect().height;
     document.body.style.paddingTop=Math.ceil(h+4)+'px';
     document.body.style.paddingLeft=vt?'200px':'';
+  }
+
+  // 商店「直接安装」：识别 Edge/Chrome 商店详情页的扩展 ID（32 位 a-p），供工具栏「安装此扩展」按钮调用。
+  // WebView2 无法执行 Edge 内部 ms-edge:addoninstaller，商店「获取」按钮因此显示"不兼容"；
+  // 但官方 CRX 端点（edge.microsoft.com / update2/crx）可按 ID 下载 .crx，走既有安装管线即可装入本浏览器。
+  function pwbStoreTarget(){
+    try{
+      var u=location.href, m;
+      if(/(^|\.)microsoftedge\.microsoft\.com/i.test(location.hostname)){
+        m=/\/addons\/detail\/[^\/]+\/([a-p]{32})/i.exec(u);
+        if(m) return {id:m[1], store:'edge'};
+      }
+      if(/(^|\.)chromewebstore\.google\.com/i.test(location.hostname)){
+        m=/\/detail\/[^\/]+\/([a-p]{32})/i.exec(u);
+        if(m) return {id:m[1], store:'chrome'};
+      }
+      return null;
+    }catch(e){ return null; }
   }
 
   function showHover(e, t){
@@ -476,6 +498,8 @@ _JS = """
     if(star){ const cur=state.start&&state.url===state.start?'pwb://newtab':state.url; const on=bookmarks.some(b=>b.url===cur); star.classList.toggle('on',on); star.title=on?'取消收藏 (Ctrl+D)':'收藏此页 (Ctrl+D)'; }
     const ft=$('#pwb-favtoggle'); if(ft) ft.checked=favOn();
     renderFav();
+    const sinst=$('#pwb-storeinstall');
+    if(sinst){ const st=pwbStoreTarget(); sinst.style.display=st?'inline-flex':'none'; if(st) sinst.title='安装「'+(location.hostname||'')+'」扩展到此浏览器'; }
     syncPad();
     const lb=document.getElementById('pwb-loadbar'); if(lb) lb.classList.toggle('on', !!state.loading);
     if(sbEl) applySidebar();
@@ -904,6 +928,17 @@ _JS = """
     if(a==='hist')return openHistoryPanel();
     if(a==='dl')return openDownloadsPanel();
     if(a==='ext'){ if(extPop.classList.contains('on')) closeExtPop(); else showExtPop(b); return; }
+    if(a==='storeinstall'){
+      const t=pwbStoreTarget();
+      if(!t){ toast('未识别到扩展 ID'); return; }
+      b.disabled=true;
+      toast('正在安装扩展 '+t.id+'（'+(t.store==='edge'?'Edge 商店':'Chrome 商店')+'）…');
+      let out=[]; try{ out=await api.install_extension_store(t.id, t.store); }catch(_){ out=[]; }
+      b.disabled=false;
+      if(out&&out.length){ toast('已安装并启用扩展 '+t.id+'，请刷新页面或新标签页使用'); }
+      else { toast('安装失败：该扩展无法直接下载。可打开扩展管理页手动加载，或用 CRX 搜索'); }
+      render(); return;
+    }
     if(a==='extmanage'){ closeExtPop(); api.new_tab('pwb://extensions'); return; }
     if(a==='extstoreedge'){ closeExtPop(); api.new_tab('https://microsoftedge.microsoft.com/addons'); return; }
     if(a==='extstorechrome'){ closeExtPop(); api.new_tab('https://chromewebstore.google.com'); return; }
