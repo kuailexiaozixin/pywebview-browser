@@ -280,24 +280,33 @@ _JS = """
   try{ if(window.trustedTypes&&trustedTypes.defaultPolicy===null){
     trustedTypes.defaultPolicy=trustedTypes.createPolicy('pwb-default',{createHTML:s=>s,createScript:s=>s});
   } }catch(e){}
+  // 页面 CSP 可能禁止 defaultPolicy（实测 Chrome 应用商店上 trustedTypes.defaultPolicy 仍为 null），
+  // 此时 DOMParser.parseFromString / setHTMLUnsafe 直接传字符串会抛 TypeError: requires 'TrustedHTML'。
+  // 用命名策略的 createHTML() 包装即可通过；无 Trusted Types 的页面原样返回字符串。
+  var _pwbTTPolicy=null;
+  function _pwbTrust(html){
+    try{
+      if(window.trustedTypes){
+        if(!_pwbTTPolicy){ _pwbTTPolicy=trustedTypes.createPolicy('pwb-html',{createHTML:s=>s,createScript:s=>s}); }
+        return _pwbTTPolicy.createHTML(html);
+      }
+    }catch(e){}
+    return html;
+  }
   // 尽早插入外壳（不等桥接）：head 一出现即注入 CSS，body 一出现即注入工具栏并以 rAF 快轮询
   // 缩短导航/切标签时无工具栏的白屏窗口（闪烁根因）。
-  // Trusted Types 安全：Edge 扩展商店 / Chrome 应用商店等页面启用 require-trusted-types-for，
-  // 且其 CSP 可能拒绝 defaultPolicy（实测 Chrome Web Store 上 trustedTypes.defaultPolicy 保持 null）。
-  // 此时 DOMParser.parseFromString / innerHTML 抛 TypeError: requires 'TrustedHTML'，导致外壳不渲染。
-  // Element.setHTMLUnsafe() 是不受 Trusted Types 约束的解析入口，优先用它；旧版回退 DOMParser。
   function _pwbMount(el, html, prepend){
     try{
       var tmp=document.createElement('div');
       if(typeof tmp.setHTMLUnsafe==='function'){
-        tmp.setHTMLUnsafe(html);
+        tmp.setHTMLUnsafe(_pwbTrust(html));
         var frag=document.createDocumentFragment();
         while(tmp.firstChild) frag.appendChild(tmp.firstChild);  // appendChild 移动节点（非 importNode 克隆），循环必收敛
         if(prepend) el.insertBefore(frag, el.firstChild); else el.appendChild(frag);
         return;
       }
     }catch(e){}
-    var doc=new DOMParser().parseFromString('<body>'+html+'</body>','text/html');
+    var doc=new DOMParser().parseFromString(_pwbTrust('<body>'+html+'</body>'),'text/html');
     var frag2=document.createDocumentFragment();
     [].slice.call(doc.body.childNodes).forEach(function(n){ frag2.appendChild(document.importNode(n,true)); });
     if(prepend) el.insertBefore(frag2, el.firstChild); else el.appendChild(frag2);
@@ -309,12 +318,12 @@ _JS = """
     try{
       var tmp=document.createElement('div');
       if(typeof tmp.setHTMLUnsafe==='function'){
-        tmp.setHTMLUnsafe('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>');
+        tmp.setHTMLUnsafe(_pwbTrust('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>'));
         var svg=tmp.firstElementChild;
         if(svg){ while(svg.firstChild) el.appendChild(svg.firstChild); return; }  // 移动节点，循环收敛
       }
     }catch(e){}
-    var doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>','image/svg+xml');
+    var doc=new DOMParser().parseFromString(_pwbTrust('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>'),'image/svg+xml');
     [].slice.call(doc.documentElement.childNodes).forEach(function(n){ el.appendChild(document.importNode(n,true)); });
   }
   let head=null;

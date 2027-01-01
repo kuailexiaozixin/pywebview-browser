@@ -50,6 +50,23 @@ def test_mount_loops_terminate():
     assert "appendChild(tmp.firstChild)" in js
 
 
+def test_html_parse_sinks_go_through_trusted_types_policy():
+    """Chrome 应用商店等页 CSP 拒绝 defaultPolicy（trustedTypes.defaultPolicy 保持 null）时，
+    直接把字符串喂给 setHTMLUnsafe / DOMParser.parseFromString 会抛 requires 'TrustedHTML'。
+    所有 HTML 解析入口必须先经命名策略 createHTML() 包装。"""
+    import re
+    js = ui.chrome_js()
+    # 存在策略包装函数
+    assert "function _pwbTrust(" in js
+    assert "createPolicy('pwb-html'" in js
+    # 所有解析 sink 都经过 _pwbTrust
+    assert "setHTMLUnsafe(_pwbTrust(" in js
+    assert "parseFromString(_pwbTrust(" in js
+    # 不允许把未包装的字符串直接 feeding parseFromString
+    raw = re.findall(r"parseFromString\((?!_pwbTrust)", js)
+    assert not raw, "parseFromString 的入参必须经 _pwbTrust 包装"
+
+
 
 def test_refresh_bookmarks_rerenders_star():
     js = ui.chrome_js()
