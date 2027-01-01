@@ -26,12 +26,29 @@ def test_bootstrap_never_calls_raf_without_callback():
 
 def test_bootstrap_is_trusted_types_safe():
     """Edge 扩展商店等页启用 require-trusted-types-for：innerHTML / insertAdjacentHTML
-    赋值会抛 TypeError，整个外壳不渲染。统一走 DOMParser + importNode。"""
+    赋值会抛 TypeError，整个外壳不渲染。统一走 setHTMLUnsafe（回退 DOMParser）+ importNode。"""
     import re
     js = ui.chrome_js()
     code = "\n".join(l for l in js.splitlines() if not l.strip().startswith("//"))
     assert "insertAdjacentHTML" not in code
     assert not re.search(r"\.innerHTML\s*=", code), "外壳不得直接赋值 innerHTML"
+    # Chrome Web Store 拒绝 defaultPolicy（保持 null）时 DOMParser 也要 TrustedHTML；
+    # 用 setHTMLUnsafe（不受 TT 约束）挂载，DOMParser 仅作旧版回退。
+    assert "setHTMLUnsafe" in js
+    assert "DOMParser" in js
+
+
+def test_mount_loops_terminate():
+    """setHTMLUnsafe 挂载用 while(firstChild) 移动节点；若里面用 importNode（克隆不删原节点）
+    会死循环，导致整个外壳（标签栏/工具栏）永远挂不上、页面主线程卡死。"""
+    import re
+    js = ui.chrome_js()
+    # 不允许 while(...firstChild) ... importNode 的组合（importNode 不移动节点）
+    bad = re.search(r"while\([^)]*firstChild[^)]*\)[^;{]*importNode", js)
+    assert not bad, "while(firstChild)+importNode 会死循环：应直接 appendChild(firstChild) 移动节点"
+    # 必须有移动节点的写法
+    assert "appendChild(tmp.firstChild)" in js
+
 
 
 def test_refresh_bookmarks_rerenders_star():

@@ -282,20 +282,39 @@ _JS = """
   } }catch(e){}
   // 尽早插入外壳（不等桥接）：head 一出现即注入 CSS，body 一出现即注入工具栏并以 rAF 快轮询
   // 缩短导航/切标签时无工具栏的白屏窗口（闪烁根因）。
-  // Trusted Types 安全：Edge 扩展商店等页面启用 require-trusted-types-for，
-  // insertAdjacentHTML / innerHTML 会抛 TypeError 导致整个外壳不渲染（无工具栏、无法回退）。
-  // 统一改为 <style> 元素 + DOMParser 解析后 importNode 挂载，绕过 Trusted Types。
+  // Trusted Types 安全：Edge 扩展商店 / Chrome 应用商店等页面启用 require-trusted-types-for，
+  // 且其 CSP 可能拒绝 defaultPolicy（实测 Chrome Web Store 上 trustedTypes.defaultPolicy 保持 null）。
+  // 此时 DOMParser.parseFromString / innerHTML 抛 TypeError: requires 'TrustedHTML'，导致外壳不渲染。
+  // Element.setHTMLUnsafe() 是不受 Trusted Types 约束的解析入口，优先用它；旧版回退 DOMParser。
   function _pwbMount(el, html, prepend){
+    try{
+      var tmp=document.createElement('div');
+      if(typeof tmp.setHTMLUnsafe==='function'){
+        tmp.setHTMLUnsafe(html);
+        var frag=document.createDocumentFragment();
+        while(tmp.firstChild) frag.appendChild(tmp.firstChild);  // appendChild 移动节点（非 importNode 克隆），循环必收敛
+        if(prepend) el.insertBefore(frag, el.firstChild); else el.appendChild(frag);
+        return;
+      }
+    }catch(e){}
     var doc=new DOMParser().parseFromString('<body>'+html+'</body>','text/html');
-    var frag=document.createDocumentFragment();
-    [].slice.call(doc.body.childNodes).forEach(function(n){ frag.appendChild(document.importNode(n,true)); });
-    if(prepend) el.insertBefore(frag, el.firstChild); else el.appendChild(frag);
+    var frag2=document.createDocumentFragment();
+    [].slice.call(doc.body.childNodes).forEach(function(n){ frag2.appendChild(document.importNode(n,true)); });
+    if(prepend) el.insertBefore(frag2, el.firstChild); else el.appendChild(frag2);
   }
   function _pwbSetHTML(el, html){ el.textContent=''; if(!html) return; _pwbMount(el, html, false); }
   // SVG 片段需以 SVG 命名空间解析（HTML 解析器产出的 <rect> 在 SVG 中不生效）
   function _pwbSetSVG(el, html){
-    var doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>','image/svg+xml');
     while(el.firstChild) el.removeChild(el.firstChild);
+    try{
+      var tmp=document.createElement('div');
+      if(typeof tmp.setHTMLUnsafe==='function'){
+        tmp.setHTMLUnsafe('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>');
+        var svg=tmp.firstElementChild;
+        if(svg){ while(svg.firstChild) el.appendChild(svg.firstChild); return; }  // 移动节点，循环收敛
+      }
+    }catch(e){}
+    var doc=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg">'+html+'</svg>','image/svg+xml');
     [].slice.call(doc.documentElement.childNodes).forEach(function(n){ el.appendChild(document.importNode(n,true)); });
   }
   let head=null;
