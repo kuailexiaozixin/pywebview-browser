@@ -202,6 +202,28 @@ def test_remove_extension_safe(ctl, tmp_path):
     assert ctl.remove_extension("../keep") == out and (tmp_path / "extensions" / "keep").is_dir()
 
 
+def test_remove_extension_non_ascii_or_space_name(ctl, tmp_path):
+    """文件夹名含非 ASCII/空格（如「篡改猴测试版 5.6.6242」「… (1)」）也能删除/启停；穿越仍被拒。"""
+    import json
+
+    names = ["篡改猴测试版 5.6.6242", "篡改猴测试版 5.6.6242 (1)"]
+    for name in names:
+        d = tmp_path / "extensions" / name
+        d.mkdir(parents=True)
+        (d / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": name, "version": "1"}), encoding="utf-8")
+    assert set(e["id"] for e in ctl.remove_extension(names[0])) == {names[1]}
+    assert (tmp_path / "extensions" / names[1]).is_dir()
+    # 启停对非 ASCII 名也生效（此前 ASCII-only 守卫会静默失效）
+    out = ctl.set_extension_enabled(names[1], False)
+    assert [e for e in out if e["id"] == names[1]][0]["enabled"] is False
+    # 目录穿越仍被拒：keep 目录不被误删
+    keep = tmp_path / "extensions" / "keep"
+    keep.mkdir(parents=True)
+    (keep / "manifest.json").write_text(json.dumps({"manifest_version": 3, "name": "keep", "version": "1"}), encoding="utf-8")
+    ctl.remove_extension("../keep")
+    assert keep.is_dir()
+
+
 def test_native_actions_dispatch(ctl):
     calls = []
     ctl._native_actions = {"screenshot": lambda: calls.append("s") or "p.png", "print": lambda: calls.append("p"), "split": lambda: True}

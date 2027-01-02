@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **修复：扩展名含非 ASCII/空格的扩展无法删除/启停**（`src/pwbrowser/controller.py`）：`remove_extension`/`set_extension_enabled`/`set_extension_pinned`/`get_extension_details`/`get_extension_site_access`/`pack_extension` 原先用 `re.fullmatch(r"[A-Za-z0-9_.-]+", eid)` 作安全守卫，把「篡改猴测试版 5.6.6242」「… (1)」这类含中文/空格的文件夹名判为非法而**静默 no-op**（`rmtree` 不执行，前端却无条件弹「已删除」）。改为 `_safe_ext_id()` 校验器：只拒绝路径穿越（`/`、`\`、NUL、`.`/`..`），保留合法 Unicode/空格文件夹名，`remove_extension` 额外做 realpath 落点校验。`extpage.py` 删除后按返回列表是否仍含该 id 决定「已删除/删除失败」。新增 `test_remove_extension_non_ascii_or_space_name`。
 - **注入外壳硬化（第一步）**（`src/pwbrowser/ui.py`）：把「注入式外壳」路线加固到对任意页面稳健，保持单依赖 pywebview，无新增第三方库。
   - **顶层 frame 守卫**：注入脚本开头 `if(window.top!==window.self) return;`，iframe 内不再重复外壳/不再污染 padding。
   - **Shadow DOM 隔离**：外壳整体进 `#pwb-host.attachShadow({mode:'open'})`，页面 CSS/Trusted Types 渗不进（根上杜绝 example.com `svg` 泄漏这类污染，也免去一堆 `#pwb xxx` 重置）；`window.__pwbSR` 暴露供测试/工具查询。

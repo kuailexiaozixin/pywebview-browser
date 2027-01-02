@@ -18,6 +18,18 @@ NEWTAB = "pwb://newtab"
 EXTENSIONS = "pwb://extensions"
 
 
+def _safe_ext_id(eid: str) -> str | None:
+    """校验扩展目录名，防目录穿越（`../`、`/`、`\\` 等）。
+    扩展文件夹名可含非 ASCII/空格（如「篡改猴测试版 5.6.6242」「… (1)」），
+    不能只用 [A-Za-z0-9_.-] 限制——否则这些扩展的删除/启停/打包会静默失效。"""
+    eid = eid or ""
+    if not eid or eid in (".", ".."):
+        return None
+    if any(c in eid for c in ("/", "\\", "\0")):
+        return None
+    return eid
+
+
 class Controller:
     def __init__(self, window, data_path):
         self.data_path = os.fspath(data_path)
@@ -338,7 +350,8 @@ class Controller:
         """扩展详细信息（Edge edge://extensions 卡片对齐）：名称/版本/描述/权限。"""
         from pwbrowser.extensions import extensions_dir, read_manifest
 
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+        eid = _safe_ext_id(eid)
+        if not eid:
             return None
         m = read_manifest(extensions_dir(os.path.dirname(self.data_path)) / eid / "manifest.json")
         if m is None:
@@ -384,7 +397,8 @@ class Controller:
     def set_extension_enabled(self, eid: str, enabled: bool) -> list:
         from pwbrowser.extensions import extensions_dir, scan_extensions
 
-        if re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+        eid = _safe_ext_id(eid)
+        if eid:
             known = {os.path.basename(e["dir"]) for e in scan_extensions(extensions_dir(os.path.dirname(self.data_path)))}
             if eid in known:
                 disabled = [x for x in self.data.get("extensions_disabled", []) if x != eid]
@@ -404,7 +418,8 @@ class Controller:
         """固定到工具栏（Edge 扩展弹层：'固定到工具栏'）。持久化 settings.pinned_extensions。"""
         from pwbrowser.extensions import extensions_dir, scan_extensions
 
-        if re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+        eid = _safe_ext_id(eid)
+        if eid:
             known = {os.path.basename(e["dir"]) for e in scan_extensions(extensions_dir(os.path.dirname(self.data_path)))}
             if eid in known:
                 cur = [x for x in self.data["settings"].get("pinned_extensions", []) if x != eid]
@@ -418,7 +433,8 @@ class Controller:
         """站点访问权限只读汇总：host_permissions + content_scripts.matches（Edge '网站访问权限'）。"""
         from pwbrowser.extensions import extensions_dir, read_manifest
 
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+        eid = _safe_ext_id(eid)
+        if not eid:
             return None
         m = read_manifest(extensions_dir(os.path.dirname(self.data_path)) / eid / "manifest.json")
         if m is None:
@@ -435,7 +451,8 @@ class Controller:
 
         from pwbrowser.extensions import extensions_dir, read_manifest
 
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+", eid or ""):
+        eid = _safe_ext_id(eid)
+        if not eid:
             return ""
         d = extensions_dir(os.path.dirname(self.data_path)) / eid
         m = read_manifest(d / "manifest.json")
@@ -458,9 +475,11 @@ class Controller:
     def remove_extension(self, name: str) -> list:
         from pwbrowser.extensions import extensions_dir
 
-        if re.fullmatch(r"[A-Za-z0-9_.-]+", name or ""):
-            target = os.path.join(str(extensions_dir(os.path.dirname(self.data_path))), name)
-            if os.path.isdir(target):
+        name = _safe_ext_id(name)
+        if name:
+            root = os.path.realpath(str(extensions_dir(os.path.dirname(self.data_path))))
+            target = os.path.realpath(os.path.join(root, name))
+            if os.path.dirname(target) == root and os.path.isdir(target):
                 shutil.rmtree(target, ignore_errors=True)
         return self.get_extensions()
 

@@ -148,7 +148,9 @@ HTML = r"""<!doctype html>
       var bp=document.createElement('button'); bp.className='act'; bp.textContent='🗜 打包';
       bp.onclick=async function(){ var out=await api.pack_extension(x.id); toast(out?('已保存：'+out):'打包失败'); }; acts.appendChild(bp);
       var brm=document.createElement('button'); brm.className='act'; brm.textContent='🗑 删除';
-      brm.onclick=async function(){ await api.remove_extension(x.id); refresh(); toast('已删除 '+x.name); }; acts.appendChild(brm);
+      brm.onclick=async function(){ var after=await api.remove_extension(x.id); refresh();
+        var still=(Array.isArray(after) && after.some(function(e){return e.id===x.id;}));
+        toast(still ? '删除失败：'+x.name : '已删除 '+x.name); }; acts.appendChild(brm);
       info.appendChild(acts);
       c.appendChild(info);
       var right=document.createElement('div'); right.className='right';
