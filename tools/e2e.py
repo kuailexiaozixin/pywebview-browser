@@ -79,7 +79,7 @@ def main() -> int:
     cdp = free_port()
     prepare_data(page_url)
     env = dict(os.environ, PWB_DATA_DIR=str(E2E_DATA), PWB_CDP_PORT=str(cdp),
-               PWB_E2E_URL=page_url)
+               PWB_E2E_URL=page_url, PWB_NATIVE_CHROME="0")
     proc = subprocess.Popen([sys.executable, str(ROOT / "main.py")], cwd=str(ROOT), env=env,
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

@@ -5,9 +5,24 @@ import pytest
 from pathlib import Path
 
 import pwbrowser.app as app_mod
-from pwbrowser.app import _add_doc_start, _maybe_install_downloaded_crx, initial_url, inject_js
+from pwbrowser.app import _add_doc_start, _maybe_install_downloaded_crx, initial_url, inject_js, want_native_chrome
 from pwbrowser.controller import Controller
 from pwbrowser.store import save_window_size
+
+
+def test_want_native_chrome_defaults_on(monkeypatch):
+    monkeypatch.delenv("PWB_NATIVE_CHROME", raising=False)
+    assert want_native_chrome() is True
+
+
+def test_want_native_chrome_explicit_on(monkeypatch):
+    monkeypatch.setenv("PWB_NATIVE_CHROME", "1")
+    assert want_native_chrome() is True
+
+
+def test_want_native_chrome_opt_out(monkeypatch):
+    monkeypatch.setenv("PWB_NATIVE_CHROME", "0")
+    assert want_native_chrome() is False
 
 
 class FakeWindow:

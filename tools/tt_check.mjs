@@ -11,7 +11,7 @@ const EXE = path.join(ROOT, 'dist', 'PyWebView Browser', 'PyWebView Browser.exe'
 fs.rmSync(DATA, { recursive: true, force: true });
 fs.mkdirSync(DATA, { recursive: true });
 
-const env = { ...process.env, PWB_DATA_DIR: DATA, PWB_CDP_PORT: String(CDP_PORT) };
+const env = { ...process.env, PWB_DATA_DIR: DATA, PWB_CDP_PORT: String(CDP_PORT), PWB_NATIVE_CHROME: "0" };
 const proc = spawn(EXE, [], { cwd: ROOT, env, stdio: 'ignore' });
 
 const AUDIT = `(() => {

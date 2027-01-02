@@ -86,6 +86,11 @@ def initial_url(ctl: Controller) -> str:
     return ctl._target(url) or url
 
 
+def want_native_chrome() -> bool:
+    """是否走原生 chrome（方案 A）。默认开（实测内存最优）；PWB_NATIVE_CHROME=0 显式关闭以走注入式外壳。"""
+    return os.environ.get("PWB_NATIVE_CHROME") != "0"
+
+
 def inject_js(ctl: Controller) -> str:
     """文档起始脚本（外壳 + 用户脚本）；测试与非 WebView2 后端复用。"""
     return ui.doc_start_js(ctl.user_scripts())
@@ -896,15 +901,19 @@ def _add_doc_start(window, ctl: Controller) -> None:
 
     def _do() -> None:
         try:
-            if os.environ.get("PWB_NATIVE_CHROME") == "1" and not getattr(ctl, "_native_chrome_on", False):
-                # 原生 chrome 模式：WinForms 标签条/地址栏 + 每标签子 WebView2（零注入、零导航闪烁）
-                from pwbrowser import native_chrome as nc
+            if want_native_chrome() and not getattr(ctl, "_native_chrome_on", False):
+                # 原生 chrome（方案 A：WinForms 标签条/地址栏 + 每标签子 WebView2，零注入、实测内存最优）。
+                # 构建失败（或非 WebView2 后端）时自动回退注入式外壳，保证可用。
+                try:
+                    from pwbrowser import native_chrome as nc
 
-                state = nc.build(window, ctl, _ui_invoke)
-                ctl._native_chrome = state
-                ctl._native_chrome_on = True
-                nc.open_url(window, ctl, state, initial_url(ctl))
-                return
+                    state = nc.build(window, ctl, _ui_invoke)
+                    ctl._native_chrome = state
+                    ctl._native_chrome_on = True
+                    nc.open_url(window, ctl, state, initial_url(ctl))
+                    return
+                except Exception:
+                    ctl._native_chrome_on = False
             core = window.native.browser.webview.CoreWebView2
             try:
                 ctl.browser_version = core.BrowserVersionString

@@ -78,7 +78,7 @@ def main() -> int:
     srv, port = start_site()
     page_url = f"http://localhost:{port}/index.html"
     (DATA / "data.json").write_text(json.dumps({"settings": {"home": page_url}}), encoding="utf-8")
-    env = dict(os.environ, PWB_DATA_DIR=str(DATA), PWB_CDP_PORT=str(cdp))
+    env = dict(os.environ, PWB_DATA_DIR=str(DATA), PWB_CDP_PORT=str(cdp), PWB_NATIVE_CHROME="0")
     cmd = [str(ROOT / "dist" / "PyWebView Browser" / "PyWebView Browser.exe")] if args.exe else [sys.executable, str(ROOT / "main.py")]
     proc = subprocess.Popen(cmd, cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
