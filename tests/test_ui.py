@@ -38,6 +38,48 @@ def test_bootstrap_is_trusted_types_safe():
     assert "DOMParser" in js
 
 
+def test_shell_is_top_frame_only():
+    """顶层 frame 守卫：iframe 内不再注入外壳（实测 iframe 曾被重复注入并顶开内容）。"""
+    js = ui.chrome_js()
+    head = js[js.index("(async function(){"):js.index("(async function(){")+200]
+    assert "window.top!==window.self" in head and "return;" in head
+
+
+def test_shell_mounts_in_shadow_dom_with_constructable_stylesheet():
+    """外壳必须挂进 open shadow root（页面 CSS 渗不进）+ constructable stylesheet（绕 CSP style-src），失败回退 <style>。"""
+    js = ui.chrome_js()
+    assert "attachShadow({mode:'open'})" in js
+    assert "new CSSStyleSheet()" in js and "replaceSync(" in js and "adoptedStyleSheets" in js
+    # 内部查询走 shadow root，不再 document.getElementById('pwb...')
+    assert "document.getElementById('pwb" not in js
+    assert "$id('pwb" in js
+
+
+def test_shell_watchdog_reinserts_host_and_shell():
+    """SPA 整页重写删掉宿主/外壳时，MutationObserver 自动重插。"""
+    js = ui.chrome_js()
+    assert "MutationObserver" in js
+    assert "isConnected" in js and "appendChild(host)" in js
+    assert "!$id('pwb')" in js
+    # 空 shadow root（重型 SPA 清空后无 mutation）也能被有界自愈定时器重挂
+    assert "setInterval" in js and "clearInterval(h)" in js
+
+
+def test_shell_padding_uses_css_vars_not_body_padding():
+    """不抢站点 body.paddingTop：用 documentElement 的 --pwb-top/--pwb-left + 文档级样式表让位。"""
+    js = ui.chrome_js()
+    assert "body.style.paddingTop" not in js
+    assert "--pwb-top" in js and "--pwb-left" in js
+    assert "setProperty('--pwb-top'" in js
+
+
+def test_shell_tightens_webview_api_for_external_origins():
+    """外部站点不得拥有完整 window.pywebview.api（壳持闭包引用不受影响）；本机内建页保留。"""
+    js = ui.chrome_js()
+    assert "window.pywebview.api===api" in js and "Object.create(null)" in js
+    assert "127.0.0.1" in js and "localhost" in js
+
+
 def test_mount_loops_terminate():
     """setHTMLUnsafe 挂载用 while(firstChild) 移动节点；若里面用 importNode（克隆不删原节点）
     会死循环，导致整个外壳（标签栏/工具栏）永远挂不上、页面主线程卡死。"""
@@ -163,8 +205,8 @@ def test_find_js_uses_native_cdp_find_session():
     assert "ArrowLeft" in js
     assert "ArrowRight" in js
     assert "findQ.addEventListener('input'" in js
-    assert 'document.getElementById(\'pwb-findprev\').addEventListener' in js
-    assert 'document.getElementById(\'pwb-findnext\').addEventListener' in js
+    assert "$id('pwb-findprev').addEventListener" in js
+    assert "$id('pwb-findnext').addEventListener" in js
     assert "window.find(" not in js  # 旧 Web API window.find 在 WebView2 无效，禁用
     # CDP 会话防抖：快速连击输入不逐键 findFirst；step 时若防抖未落则先 flush 再跳
     assert "_findCdTimer=setTimeout(" in js
@@ -484,7 +526,7 @@ def test_command_bar_preserves_original_tab_indices():
 def test_command_bar_input_uses_arrow_and_enter():
     js = ui.chrome_js()
     assert "panel.style.display==='block'" in js
-    assert "typing&&document.getElementById('pwb-title').textContent.startsWith('命令栏')" in js
+    assert "typing&&$id('pwb-title').textContent.startsWith('命令栏')" in js
 
 
 def test_command_bar_focuses_filter_and_matches_tab_url():

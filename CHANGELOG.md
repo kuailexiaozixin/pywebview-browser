@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **注入外壳硬化（第一步）**（`src/pwbrowser/ui.py`）：把「注入式外壳」路线加固到对任意页面稳健，保持单依赖 pywebview，无新增第三方库。
+  - **顶层 frame 守卫**：注入脚本开头 `if(window.top!==window.self) return;`，iframe 内不再重复外壳/不再污染 padding。
+  - **Shadow DOM 隔离**：外壳整体进 `#pwb-host.attachShadow({mode:'open'})`，页面 CSS/Trusted Types 渗不进（根上杜绝 example.com `svg` 泄漏这类污染，也免去一堆 `#pwb xxx` 重置）；`window.__pwbSR` 暴露供测试/工具查询。
+  - **CSS 走 constructable stylesheet**：`new CSSStyleSheet().replaceSync` + `adoptedStyleSheets`（宿主级与 document 级），绕过 `style-src` CSP；不可用时回退 `<style>`。
+  - **让位不再抢 body.paddingTop**：改由 `documentElement` 的 `--pwb-top/--pwb-left` + 文档级 `:root{padding-…:var(…)}` 撑开，站点自身 padding 原样保留。
+  - **收紧 `window.pywebview.api`**：外部站点 origin（非 127.0.0.1/localhost/pwb:/about:）下把 `window.pywebview.api` 置 `Object.create(null)`，防任意站点调 `new_tab/clear_history`；外壳闭包持有原始 api 引用不受影响。
+  - **自愈看门狗**：`MutationObserver`（documentElement + shadow root）+ 有界 `setInterval` 兜底，宿主/外壳被 SPA 删除或 shadow root 被清空后自动重挂（前 ~15s）。
+  - 配套：`tools/e2e.mjs`/`e2e_real.mjs`/`tt_check.mjs`/`visual_audit.mjs` 全部改经 `window.__pwbSR` 查壳元素；外部/file:// origin 的跳转与恢复改走外壳 UI（`shellNav`/`shellNavTo`），`tt_check` 商店页改走应用自身 `api.navigate`。新增 `test_shell_is_top_frame_only`、`test_shell_mounts_in_shadow_dom_with_constructable_stylesheet`、`test_shell_watchdog_reinserts_host_and_shell`、`test_shell_padding_uses_css_vars_not_body_padding`、`test_shell_tightens_webview_api_for_external_origins`。
 - **商店「安装此扩展」按钮**（`src/pwbrowser/ui.py`）：Edge/Chrome 扩展商店详情页工具栏右侧出现「安装此扩展」按钮。WebView2 无法执行 Edge 内部 `ms-edge:addoninstaller`，商店原生「获取」因 `Sec-CH-UA` 含 `Microsoft Edge WebView2` 品牌而被服务端判定「与你的浏览器不兼容」；`pwbStoreTarget()` 从详情页 URL 解析 32 位 `a-p` 扩展 ID，点击后走官方 CRX 端点（`edge.microsoft.com/extensionwebstorebase/v1/crx` / Chrome `update2/crx`）经 `install_extension_store(id,'edge'|'chrome')` 下载并安装。新增 `test_store_install_button_and_target_detection` 与 e2e `storeinstall-button-hidden-off-store`。
 - **扩展 i18n 名称解析**（`src/pwbrowser/extensions.py`）：商店扩展 manifest 常以 `__MSG_extension_name__` 形式写死名称（真实文本在 `_locales/<locale>/messages.json`）。`read_manifest` 现解析 `name/description/short_name` 中的 `__MSG_key__` 占位符（按 `default_locale` → `en` → 任一本地化目录；未命中保留原值），修复弹层/管理页显示 `__MSG_extension_name__` 的异常。新增 `test_read_manifest_resolves_i18n_name`、`test_read_manifest_i18n_falls_back_to_any_locale`。
 - **修复（仅 example.com 工具栏按钮图标靠上错位）**：根因是注入外壳与页面同处一个 DOM 树——example.com 的 `/s.js` 动态注入全局样式 `svg{display:block;margin:-2.75em auto 0;opacity:.55}`，其裸 `svg` 选择器命中我们工具栏的导航图标，把它们上推约 18px（视口 ≥1087px 触发页面该注入）。修法：在 `#pwb svg` 加 ID 级 + `!important` 隔离重置（`display:inline-block;margin:0;padding:0;opacity:1`），优先级压制页面裸 `svg` 规则；同时把地址栏药丸 `#pwb-omni` 从 `min-height:32px` 改为固定 `height:32px` 且内边距归零，与 32px 工具栏按钮严格等高，杜绝字体度量差异导致药丸撑高。新增 `test_svg_isolation_from_page_css`、`test_toolbar_omni_fixed_height_matches_buttons` 与 e2e `toolbar-icons-not-shifted-by-page-css`（确定性注入同款泄露样式后断言图标中心与按钮中心对齐、`marginTop==='0px'`）。

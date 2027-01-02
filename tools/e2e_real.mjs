@@ -44,7 +44,7 @@ async function apiCall(callExpr, timeout = 5000) {
   throw lastErr;
 }
 const fire = expr => evalJs(`(function(){${expr};return 1;})()`, false);
-const READY = `(function(){var a=window.pywebview&&window.pywebview.api;return !!(document.getElementById('pwb')&&a&&typeof a.get_state==='function'&&document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
+const READY = `(function(){var sr=window.__pwbSR, a=window.pywebview&&window.pywebview.api;return !!(sr&&sr.getElementById('pwb')&&a&&typeof a.get_state==='function'&&sr.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=1);})()`;
 async function waitFor(expr, timeout = 8000, step = 30) {
   const t0 = Date.now();
   while (Date.now() - t0 < timeout) {
@@ -79,25 +79,31 @@ async function clickAt(p, button = 'left') {
     await ev(`(function(){const el=document.elementFromPoint(${p.x},${p.y}); if(el){el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:${p.x},clientY:${p.y}})); return 1;} return 0;})()`, false);
   }
 }
+// 外壳元素位于 open shadow root（window.__pwbSR）；#pwb*/[data-act 前缀为外壳选择器，其余（#q/#dl/#to-page2/#r）为页面元素
+const selRoot = sel => (sel.startsWith('#pwb') || sel.startsWith('[data-act')) ? 'window.__pwbSR' : 'document';
+// 对第 nth 个标签直接派发 contextmenu（坐标右键在弹出菜单遮挡下易误判，直接派发最稳）
+const tabCtx = nth => evalJs(`(function(){var t=(window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]')||[])[${nth}]; if(!t)return 0; var r=t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:Math.round(r.left+r.width/2),clientY:Math.round(r.top+r.height/2)})); return 1;})()`, false);
 async function clickEl(sel, nth = 0) {
+  const rt = selRoot(sel);
   // 预检：元素必须可点击（display!='none' 且有 size），避免面板关闭时偶发抛异常
   let ok = false;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const p = await rectOf(`document.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
+      const p = await rectOf(`${rt}.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
       if (!p || p.width < 1 || p.height < 1) { await sleep(100); continue; }
-      ok = await waitFor(`getComputedStyle(document.querySelector(${JSON.stringify(sel)})).display!=='none' && document.querySelector(${JSON.stringify(sel)}) !== null`, 3000);
+      ok = await waitFor(`getComputedStyle(${rt}.querySelector(${JSON.stringify(sel)})).display!=='none' && ${rt}.querySelector(${JSON.stringify(sel)}) !== null`, 3000);
       if (ok) break;
     } catch (_) {}
     await sleep(100);
   }
   if (!ok) throw new Error('element not found: ' + sel + ' #' + nth);
-  const p = await rectOf(`document.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
+  const p = await rectOf(`${rt}.querySelectorAll(${JSON.stringify(sel)})[${nth}]`);
   if (!p) throw new Error('element not found: ' + sel + ' #' + nth);
   await clickAt(p);
 }
 async function clickText(baseSel, text) {
-  const p = await rectOf(`[...document.querySelectorAll(${JSON.stringify(baseSel)})].find(e=>e.textContent.includes(${JSON.stringify(text)}))`);
+  const rt = selRoot(baseSel);
+  const p = await rectOf(`[...${rt}.querySelectorAll(${JSON.stringify(baseSel)})].find(e=>e.textContent.includes(${JSON.stringify(text)}))`);
   if (!p) throw new Error('text not found: ' + text);
   await clickAt(p);
 }
@@ -125,10 +131,10 @@ async function waitForDialog(timeout = 8000) {
 const handleDialog = async (params, value) => {
   await send('Page.handleJavaScriptDialog', { accept: true, ...(params.type === 'prompt' ? { promptText: value || '' } : {}) });
 };
-const panelTitle = async () => String(await ev(`document.getElementById('pwb-title').textContent`, false));
-const panelOpen = async () => await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 3000);
-const panelClosed = async () => await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none'`, 3000);
-const menuOpen = async () => await waitFor(`document.getElementById('pwb-menu').classList.contains('on')`, 3000);
+const panelTitle = async () => String(await ev(`window.__pwbSR.getElementById('pwb-title').textContent`, false));
+const panelOpen = async () => await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-panel')).display!=='none'`, 3000);
+const panelClosed = async () => await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-panel')).display==='none'`, 3000);
+const menuOpen = async () => await waitFor(`window.__pwbSR.getElementById('pwb-menu').classList.contains('on')`, 3000);
 const clickMenu = async act => { await clickEl('#pwb-menu [data-act=' + act + ']'); };
 try { await send('Page.enable'); } catch (_) {} // 收集 Page.javascriptDialogOpening 事件
 
@@ -158,7 +164,7 @@ for (const [act, title] of panelCases) {
     await waitFor(`${READY} && location.href.includes('/index.html')`, 10000);
     continue;
   }
-  const ok = (await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 8000)) && (await panelTitle()).includes(title);
+  const ok = (await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-panel')).display!=='none'`, 8000)) && (await panelTitle()).includes(title);
   check('menu-' + act, ok, await panelTitle());
   await clickEl('#pwb-x');
   await panelClosed();
@@ -167,15 +173,15 @@ for (const [act, title] of panelCases) {
 // 2) 复选框项：深色 / 收藏夹栏 / 垂直标签
 await clickEl('[data-act=menu]'); await menuOpen();
 await clickEl('#pwb-menu [data-act=dark]');
-check('menu-dark-on', await waitFor(`document.getElementById('pwb').classList.contains('dark')`, 3000));
+check('menu-dark-on', await waitFor(`window.__pwbSR.getElementById('pwb').classList.contains('dark')`, 3000));
 await clickEl('#pwb-menu [data-act=dark]');
-check('menu-dark-off', await waitFor(`!document.getElementById('pwb').classList.contains('dark')`, 3000));
+check('menu-dark-off', await waitFor(`!window.__pwbSR.getElementById('pwb').classList.contains('dark')`, 3000));
 await clickEl('#pwb-menu #pwb-vtabstoggle');
-check('menu-vtabs-on', await waitFor(`document.getElementById('pwb').classList.contains('vtabs')`, 3000));
+check('menu-vtabs-on', await waitFor(`window.__pwbSR.getElementById('pwb').classList.contains('vtabs')`, 3000));
 await clickEl('#pwb-menu #pwb-vtabstoggle');
-check('menu-vtabs-off', await waitFor(`!document.getElementById('pwb').classList.contains('vtabs')`, 3000));
+check('menu-vtabs-off', await waitFor(`!window.__pwbSR.getElementById('pwb').classList.contains('vtabs')`, 3000));
 await clickEl('#pwb-menu #pwb-favtoggle');
-check('menu-favtoggle', (await ev(`document.getElementById('pwb-favtoggle').checked`, false)) === false);
+check('menu-favtoggle', (await ev(`window.__pwbSR.getElementById('pwb-favtoggle').checked`, false)) === false);
 await clickEl('#pwb-menu #pwb-favtoggle');
 // 低内存模式开关（真实点击复选框 → 持久化 settings.low_mem）
 await clickEl('#pwb-menu #pwb-lowmemtoggle');
@@ -188,13 +194,13 @@ for (let i = 0; i < 10 && !lmOff; i++) { await sleep(150); const st = await ev(`
 check('menu-lowmem-off', lmOff);
 // 菜单内隐私模式切换
 await clickEl('#pwb-menu [data-act=priv]');
-check('menu-priv-on', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display!=='none'`, 3000));
+check('menu-priv-on', await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-priv')).display!=='none'`, 3000));
 await clickEl('#pwb-menu [data-act=priv]');
-check('menu-priv-off', await waitFor(`getComputedStyle(document.getElementById('pwb-priv')).display==='none'`, 3000));
+check('menu-priv-off', await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-priv')).display==='none'`, 3000));
 // 关闭菜单（再次点击菜单按钮；偶发点击未命中则重试一次）
 await clickEl('[data-act=menu]');
-let menuClosed = await waitFor(`!document.getElementById('pwb-menu').classList.contains('on')`, 3000);
-if (!menuClosed) { await clickEl('[data-act=menu]'); menuClosed = await waitFor(`!document.getElementById('pwb-menu').classList.contains('on')`, 3000); }
+let menuClosed = await waitFor(`!window.__pwbSR.getElementById('pwb-menu').classList.contains('on')`, 3000);
+if (!menuClosed) { await clickEl('[data-act=menu]'); menuClosed = await waitFor(`!window.__pwbSR.getElementById('pwb-menu').classList.contains('on')`, 3000); }
 check('menu-toggle-close', menuClosed);
 
 // 3) 分屏开关（真实点击两次）
@@ -209,9 +215,9 @@ check('menu-split-off', splitOff);
 
 // 4) 地址栏星标（真实点击）
 await clickEl('#pwb-star');
-check('btn-star-on', await waitFor(`document.querySelector('[data-act=star]').classList.contains('on')`, 4000));
+check('btn-star-on', await waitFor(`window.__pwbSR.querySelector('[data-act=star]').classList.contains('on')`, 4000));
 await clickEl('#pwb-star');
-check('btn-star-off', await waitFor(`!document.querySelector('[data-act=star]').classList.contains('on')`, 4000));
+check('btn-star-off', await waitFor(`!window.__pwbSR.querySelector('[data-act=star]').classList.contains('on')`, 4000));
 
 // 5) 新建标签按钮（＋）真实点击 → 本地 NTP；再 NTP 搜索框真实输入回车跳转
 await clickEl('#pwb-new');
@@ -224,58 +230,58 @@ check('ntp-search-enter', await waitFor(`location.href.includes('page2.html') &&
 // 6) Ctrl+L 聚焦地址栏 → 输入 → 回车
 await sleep(350);
 await key('l', { ctrl: true });
-check('key-ctrl-l-focus', (await ev(`document.activeElement && document.activeElement.id`, false)) === 'pwb-addr');
+check('key-ctrl-l-focus', (await ev(`window.__pwbSR.activeElement && window.__pwbSR.activeElement.id`, false)) === 'pwb-addr');
 await typeText(base + '/index.html');
 await key('Enter');
 check('addr-enter-navigate', await waitFor(`location.href.endsWith('/index.html') && (${READY})`, 15000));
 
 // 7) 查找栏 Ctrl+F → 输入 → 匹配计数 → 按钮 → Esc
 await key('f', { ctrl: true });
-let findOpened = await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000);
-if (!findOpened) { await key('f', { ctrl: true }); findOpened = await waitFor(`document.getElementById('pwb-find').classList.contains('on')`, 3000); }
+let findOpened = await waitFor(`window.__pwbSR.getElementById('pwb-find').classList.contains('on')`, 3000);
+if (!findOpened) { await key('f', { ctrl: true }); findOpened = await waitFor(`window.__pwbSR.getElementById('pwb-find').classList.contains('on')`, 3000); }
 check('key-ctrl-f-open', findOpened);
 await typeText('PyWebView');
 await sleep(500);
-const findCt = await ev(`document.getElementById('pwb-findct').textContent`, false);
+const findCt = await ev(`window.__pwbSR.getElementById('pwb-findct').textContent`, false);
 check('find-match-count', findCt && parseInt(findCt) > 0, 'count=' + findCt);
-const hasPrev = await ev(`!!document.getElementById('pwb-findprev')`, false);
-const hasNext = await ev(`!!document.getElementById('pwb-findnext')`, false);
-const hasCs = await ev(`!!document.getElementById('pwb-findcs')`, false);
+const hasPrev = await ev(`!!window.__pwbSR.getElementById('pwb-findprev')`, false);
+const hasNext = await ev(`!!window.__pwbSR.getElementById('pwb-findnext')`, false);
+const hasCs = await ev(`!!window.__pwbSR.getElementById('pwb-findcs')`, false);
 check('find-prev-next-buttons', hasPrev && hasNext);
 check('find-case-toggle-button', hasCs);
 await key('ArrowRight');
 await key('ArrowLeft');
 // 大小写切换按钮真实点击 → .on 类切换 → 再次点击还原
-await ev(`document.getElementById('pwb-findcs').click()`, false);
-let csOn = await waitFor(`document.getElementById('pwb-findcs').classList.contains('on')`, 2000);
-await ev(`document.getElementById('pwb-findcs').click()`, false);
-let csOff = await waitFor(`!document.getElementById('pwb-findcs').classList.contains('on')`, 2000);
+await ev(`window.__pwbSR.getElementById('pwb-findcs').click()`, false);
+let csOn = await waitFor(`window.__pwbSR.getElementById('pwb-findcs').classList.contains('on')`, 2000);
+await ev(`window.__pwbSR.getElementById('pwb-findcs').click()`, false);
+let csOff = await waitFor(`!window.__pwbSR.getElementById('pwb-findcs').classList.contains('on')`, 2000);
 check('find-case-toggle-click', csOn && csOff);
 // 原生 CDP FindInPage 链路真值核验（api.find 返回 task.Wait&&!IsFaulted）
 await ev(`(window.pywebview&&window.pywebview.api)&&window.pywebview.api.find('PyWebView',true,true).then(r=>{window.__findNat=r;})`, false);
 check('find-native-cdp', await waitFor(`window.__findNat===true`, 5000));
 await key('Escape');
-check('find-esc-close', await waitFor(`!document.getElementById('pwb-find').classList.contains('on')`, 3000));
+check('find-esc-close', await waitFor(`!window.__pwbSR.getElementById('pwb-find').classList.contains('on')`, 3000));
 
 // 8) 收藏 Ctrl+D（真实按键）→ 收藏夹栏出现 → 再按取消
 await key('d', { ctrl: true });
-check('key-ctrl-d-bookmark', await waitFor(`document.getElementById('pwb-star').classList.contains('on') && document.querySelectorAll('#pwb-fav b').length>=1`, 4000));
+check('key-ctrl-d-bookmark', await waitFor(`window.__pwbSR.getElementById('pwb-star').classList.contains('on') && window.__pwbSR.querySelectorAll('#pwb-fav b').length>=1`, 4000));
 await key('d', { ctrl: true });
-check('key-ctrl-d-unbookmark', await waitFor(`!document.getElementById('pwb-star').classList.contains('on') && document.querySelectorAll('#pwb-fav b').length===0`, 4000));
+check('key-ctrl-d-unbookmark', await waitFor(`!window.__pwbSR.getElementById('pwb-star').classList.contains('on') && window.__pwbSR.querySelectorAll('#pwb-fav b').length===0`, 4000));
 
 // 9) 标签快捷键：Ctrl+T / Ctrl+W / Ctrl+Shift+T
 const tabs0 = (await ev(`window.pywebview.api.get_state()`, true)).tabs.length;
 await key('t', { ctrl: true });
-check('key-ctrl-t', await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000));
+check('key-ctrl-t', await waitFor(`(${READY}) && window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000));
 await key('w', { ctrl: true });
-let closed = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
-if (!closed) { await key('w', { ctrl: true }); closed = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000); }
+let closed = await waitFor(`(${READY}) && window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
+if (!closed) { await key('w', { ctrl: true }); closed = await waitFor(`(${READY}) && window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000); }
 check('key-ctrl-w', closed);
-let reopened = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000);
-if (!reopened) { await key('T', { ctrl: true, shift: true }); reopened = await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000); }
+let reopened = await waitFor(`(${READY}) && window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000);
+if (!reopened) { await key('T', { ctrl: true, shift: true }); reopened = await waitFor(`(${READY}) && window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0 + 1}`, 12000); }
 check('key-ctrl-shift-t', reopened);
 await key('w', { ctrl: true });
-await waitFor(`(${READY}) && document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
+await waitFor(`(${READY}) && window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${tabs0}`, 12000);
 
 // 10) Ctrl+H / Ctrl+J 面板快捷键
 await sleep(500);
@@ -287,21 +293,21 @@ if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 
 // 10b) Ctrl+S 另存页面（真实按键 → save_mhtml 面板出现"已保存"）
 await key('s', { ctrl: true });
-check('key-ctrl-s-save', await waitFor(`document.getElementById('pwb-title').textContent.includes('另存为 MHTML') && !!document.querySelector('#pwb-items .pwb-item') && document.querySelector('#pwb-items .pwb-item').textContent.includes('已保存')`, 20000));
+check('key-ctrl-s-save', await waitFor(`window.__pwbSR.getElementById('pwb-title').textContent.includes('另存为 MHTML') && !!window.__pwbSR.querySelector('#pwb-items .pwb-item') && window.__pwbSR.querySelector('#pwb-items .pwb-item').textContent.includes('已保存')`, 20000));
 if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 // 面板键盘导航（书签面板，行稳定）：↓ 选中 → Enter 打开
-await ev(`(function(){document.querySelector('[data-act=bm]').click();return 1;})()`, false);
-await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 4000);
-const titleRect = await rectOf(`document.getElementById('pwb-title')`);
+await ev(`(function(){window.__pwbSR.querySelector('[data-act=bm]').click();return 1;})()`, false);
+await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-panel')).display!=='none'`, 4000);
+const titleRect = await rectOf(`window.__pwbSR.getElementById('pwb-title')`);
 await clickAt(titleRect);  // 点击面板标题（非输入区）→ 焦点离开过滤输入框
 await key('ArrowDown');
-check(`panel-key-select`, await waitFor(`document.querySelectorAll('#pwb-items .pwb-item.sel').length===1`, 2000));
+check(`panel-key-select`, await waitFor(`window.__pwbSR.querySelectorAll('#pwb-items .pwb-item.sel').length===1`, 2000));
 await key('Enter');
-check('panel-key-enter', await waitFor(`getComputedStyle(document.getElementById('pwb-panel')).display==='none' && (${READY})`, 8000));
+check('panel-key-enter', await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-panel')).display==='none' && (${READY})`, 8000));
 await waitFor(READY, 8000);
 await key('j', { ctrl: true });
-let dlOpen = !!(await panelOpen()) && await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理')`, 3000);
-if (!dlOpen) { await sleep(600); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理')`, 3000); }
+let dlOpen = !!(await panelOpen()) && await waitFor(`window.__pwbSR.getElementById('pwb-title').textContent.includes('下载管理')`, 3000);
+if (!dlOpen) { await sleep(600); await key('j', { ctrl: true }); dlOpen = !!(await panelOpen()) && await waitFor(`window.__pwbSR.getElementById('pwb-title').textContent.includes('下载管理')`, 3000); }
 check('key-ctrl-j', dlOpen);
 if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 
@@ -344,15 +350,15 @@ check('btn-fwd', await navClick('[data-act=fwd]', `location.href.includes('page2
 // 13) 页面右键（真实右键）→ 点击“页面信息”菜单项
 const bodyPoint = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};})()`, false);
 await clickAt(bodyPoint, 'right');
-check('right-click-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && document.querySelectorAll('#pwb-ctx div').length>=5`, 3000));
+check('right-click-menu', await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-ctx')).display!=='none' && window.__pwbSR.querySelectorAll('#pwb-ctx div').length>=5`, 3000));
 await clickText('#pwb-ctx div', '页面信息');
-let _ctxOk = await waitFor(`document.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 5000);
+let _ctxOk = await waitFor(`window.__pwbSR.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(window.__pwbSR.getElementById('pwb-panel')).display!=='none'`, 5000);
 if (!_ctxOk) {  // 偶发重试：重开右键菜单再点一次
   const bp2 = await ev(`(function(){return {x:innerWidth/2,y:innerHeight/2};})()`, false);
   await clickAt(bp2, 'right');
-  await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none'`, 3000);
+  await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-ctx')).display!=='none'`, 3000);
   await clickText('#pwb-ctx div', '页面信息');
-  _ctxOk = await waitFor(`document.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(document.getElementById('pwb-panel')).display!=='none'`, 5000);
+  _ctxOk = await waitFor(`window.__pwbSR.getElementById('pwb-title').textContent==='页面信息' && getComputedStyle(window.__pwbSR.getElementById('pwb-panel')).display!=='none'`, 5000);
 }
 check('ctx-page-info', _ctxOk, await panelTitle());
 if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
@@ -360,31 +366,32 @@ if (await panelOpen()) { await clickEl('#pwb-x'); await panelClosed(); }
 // 14) 标签真实点击切换 + 真实点击关闭按钮
 await clickEl('#pwb-new');
 await waitFor(`location.href.includes('/newtab') && (${READY})`, 15000);
-const nTabs = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+const nTabs = await ev(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
 await clickEl('#pwb-tabs [id=pwb-tab]', 0);
-let _d = await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000);
-if (!_d) { await sleep(500); _d = await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000); }
+let _d = await waitFor(`window.__pwbSR.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000);
+if (!_d) { await sleep(500); _d = await waitFor(`window.__pwbSR.querySelector('#pwb-tabs [id=pwb-tab]').classList.contains('on') && (${READY})`, 12000); }
 check('tab-real-click-activate', _d);
 await clickEl('#pwb-tabs [id=pwb-tab] b', nTabs - 1);
-let _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000);
-if (!_e) { await sleep(500); _e = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000); }
-if (!_e) console.log('DEBUG close: nTabs=' + nTabs + ' count=' + await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false) + ' ready=' + await ev(READY, false) + ' url=' + await ev(`location.href`, false) + ' onTab=' + await ev(`(document.querySelector('#pwb-tabs [id=pwb-tab].on span')||{}).textContent`, false));
+let _e = await waitFor(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000);
+if (!_e) { await sleep(500); _e = await waitFor(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length===${nTabs - 1} && (${READY})`, 12000); }
+if (!_e) console.log('DEBUG close: nTabs=' + nTabs + ' count=' + await ev(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false) + ' ready=' + await ev(READY, false) + ' url=' + await ev(`location.href`, false) + ' onTab=' + await ev(`(window.__pwbSR.querySelector('#pwb-tabs [id=pwb-tab].on span')||{}).textContent`, false));
 check('tab-real-click-close', _e);
 
 // 14b) 标签重命名（真实右键 → 菜单项 → prompt 对话框接受 + F2 快捷键）
 try {
-  const tabP = await rectOf(`document.querySelector('#pwb-tabs [id=pwb-tab]')`);
-  await clickAt(tabP, 'right');
-  check('rename-ctx-menu', await waitFor(`getComputedStyle(document.getElementById('pwb-ctx')).display!=='none' && [...document.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.includes('重命名标签'))`, 3000));
-  const dlgP = clickText('#pwb-ctx div', '重命名标签'); // 不 await：prompt 阻塞调用栈
+  // 直接对 shadow 内标签元素派发 contextmenu（坐标右键易被刚弹出的菜单遮挡而误判）
+  await tabCtx(0);
+  const menuOk = await waitFor(`getComputedStyle(window.__pwbSR.getElementById('pwb-ctx')).display!=='none' && [...window.__pwbSR.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.includes('重命名标签'))`, 3000);
+  check('rename-ctx-menu', menuOk);
+  if (!menuOk) throw new Error('tab context menu did not open');
+  clickText('#pwb-ctx div', '重命名标签').catch(() => {});  // 不 await：prompt 阻塞调用栈；吞掉 reject 避免 unhandled
   const dlg = await waitForDialog(6000);
   await handleDialog(dlg, '我的工作台');
-  await dlgP;
   let t1 = null;
   fire(`(function(){window.pywebview.api.get_state().then(s=>{window.__e2e_rn=s});return 1;})()`);
   const applied1 = await waitFor(`(function(){window.pywebview.api.get_state().then(s=>{window.__e2e_rn=s});return !!(window.__e2e_rn && window.__e2e_rn.tabs && window.__e2e_rn.tabs[window.__e2e_rn.active] && window.__e2e_rn.tabs[window.__e2e_rn.active].title==='我的工作台');})()`, 8000).then(async ok => { t1 = await apiCall(`window.pywebview.api.get_state()`); return ok; });
   check('rename-ctx-applied', applied1 && t1 && t1.tabs[t1.active] && t1.tabs[t1.active].title === '我的工作台', t1 && `title=${t1.tabs[t1.active] && t1.tabs[t1.active].title}`);
-  check('rename-ctx-rendered', await waitFor(`document.querySelector('#pwb-tabs [id=pwb-tab] span') && document.querySelector('#pwb-tabs [id=pwb-tab] span').textContent.includes('我的工作台')`, 5000));
+  check('rename-ctx-rendered', await waitFor(`window.__pwbSR.querySelector('#pwb-tabs [id=pwb-tab] span') && window.__pwbSR.querySelector('#pwb-tabs [id=pwb-tab] span').textContent.includes('我的工作台')`, 5000));
   // F2 重命名活动标签（真实键盘事件）
   const f2dlg = key('F2'); // 不 await
   const dlg2 = await waitForDialog(6000);
@@ -407,17 +414,16 @@ try {
   for (let attempt = 0; attempt < 2; attempt++) {
     await clickEl('#pwb-new');
     await clickEl('#pwb-new');
-    await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=3 && (${READY})`, 8000);
+    await waitFor(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=3 && (${READY})`, 8000);
     await sleep(600);  // 等页面重载/工具栏重注入稳定，避免右键落在旧工具栏上
-    const before = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
-    const tabP = await rectOf(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]')[1]`);
-    await clickAt(tabP, 'right');
-    const menuOk = await waitFor(`[...document.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.includes('关闭右侧标签页'))`, 3000);
+    const before = await ev(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+    await tabCtx(1);
+    const menuOk = await waitFor(`[...window.__pwbSR.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.includes('关闭右侧标签页'))`, 3000);
     if (!menuOk) { await sleep(300); continue; }
     await ev(`(typeof hideHover==='function')&&hideHover()`, false);
     await clickText('#pwb-ctx div', '关闭右侧标签页');
-    const afterN = await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length<${before} && (${READY})`, 8000);
-    const after = await ev(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
+    const afterN = await waitFor(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length<${before} && (${READY})`, 8000);
+    const after = await ev(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length`, false);
     check('close-right-applied', afterN && after < before && after >= 1, `before=${before} after=${after}`);
     break;
   }
@@ -428,14 +434,13 @@ try {
 // 14d) pinned-tab close = tab persists (reset to pinned URL; Edge/dsurf parity, navigate-away case unit-tested)
 try {
   await clickEl('#pwb-new');
-  await waitFor(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=2 && (${READY})`, 8000);
+  await waitFor(`window.__pwbSR.querySelectorAll('#pwb-tabs [id=pwb-tab]').length>=2 && (${READY})`, 8000);
   await sleep(400);
-  const tabP = await rectOf(`document.querySelectorAll('#pwb-tabs [id=pwb-tab]')[1]`);
-  await clickAt(tabP, 'right');
-  await waitFor(`[...document.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.trim()==='固定标签')`, 3000);
+  await tabCtx(1);
+  await waitFor(`[...window.__pwbSR.querySelectorAll('#pwb-ctx div')].some(d=>d.textContent.trim()==='固定标签')`, 3000);
   await ev(`(typeof hideHover==='function')&&hideHover()`, false);
   // 精确匹配菜单项（避免 '取消固定标签' 子串误匹配）
-  const pM = await ev(`(function(){const e=[...document.querySelectorAll('#pwb-ctx div')].find(d=>d.textContent.trim()==='固定标签'); if(!e) return null; var r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2};})()`, true);
+  const pM = await ev(`(function(){const e=[...window.__pwbSR.querySelectorAll('#pwb-ctx div')].find(d=>d.textContent.trim()==='固定标签'); if(!e) return null; var r=e.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2};})()`, true);
   if (pM) await clickAt(pM);
   // 轮询 get_state 等 pin 生效（此前误用 waitFor 检查 Promise→恒 false）
   let pinOk = false;
@@ -542,7 +547,7 @@ try {
   check('download-on-disk', dlHit ? existsSync(dlHit.path) : true, dlHit ? String(dlHit.path).slice(0, 60) : '-');
   console.log('17e panel');
   await key('j', { ctrl: true });
-  check('download-panel-rows', await waitFor(`document.getElementById('pwb-title').textContent.includes('下载管理') && document.getElementById('pwb-items').textContent.includes('dl.txt')`, 5000));
+  check('download-panel-rows', await waitFor(`window.__pwbSR.getElementById('pwb-title').textContent.includes('下载管理') && window.__pwbSR.getElementById('pwb-items').textContent.includes('dl.txt')`, 5000));
 } catch (e) {
   check('download-manager-e2e', false, e.message);
 }

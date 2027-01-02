@@ -8,7 +8,7 @@
     {
       "name": "state-has-tabs",
       "ok": true,
-      "detail": "\"http://localhost:52605/index.html\""
+      "detail": "\"http://localhost:55601/index.html\""
     },
     {
       "name": "extension-content-script",
@@ -136,6 +136,11 @@
       "detail": ""
     },
     {
+      "name": "storeinstall-button-hidden-off-store",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "extensions-tab-opens",
       "ok": true,
       "detail": ""
@@ -248,7 +253,7 @@
     {
       "name": "save-mhtml",
       "ok": true,
-      "detail": "size=41054"
+      "detail": "size=30371"
     },
     {
       "name": "extensions-manager",
@@ -473,7 +478,7 @@
     {
       "name": "bookmark-reorder",
       "ok": true,
-      "detail": "first=http://localhost:52605/index.html"
+      "detail": "first=http://localhost:55601/index.html"
     },
     {
       "name": "loadbar-exists",
@@ -498,12 +503,17 @@
     {
       "name": "drop-url-opens-tab",
       "ok": true,
-      "detail": "idx=1"
+      "detail": ""
     },
     {
       "name": "file-url-navigates",
       "ok": true,
       "detail": "url=file:///D:/WebView%20Browser/PyWebView%20Browser/tools/site/index.html"
+    },
+    {
+      "name": "file-url-recovers",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "addr-paste-go-menu",
@@ -542,6 +552,11 @@
     },
     {
       "name": "addr-lock-icon-https",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "toolbar-icons-not-shifted-by-page-css",
       "ok": true,
       "detail": ""
     },
