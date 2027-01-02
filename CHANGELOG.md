@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **标签栏/工具栏优化**（`src/pwbrowser/native_chrome.py`）：地址栏前加锁图标（https/特权=🔒，http/file=🔓，纯逻辑 `url_is_secure`）；后退/前进/刷新按钮改为按活动子视图 `CanGoBack/CanGoForward` 启用/禁用并带 Tooltip（`nav_button_states`）；标签条：工具提示（完整标题/URL）、普通标签 hover 浅蓝高亮（激活保持蓝）、固定标签加 📌 前缀与缩略截断（`pinned_tab_text`/`truncate_label`）。纯逻辑函数均有测试（`test_nav_button_states`/`test_pinned_tab_text`/`test_url_is_secure`/`test_truncate_label`）。
+
 - **方案 A 原生 chrome 升为默认（方案对比实测结论）**（`src/pwbrowser/app.py`）：对方案 A（原生 WinForms chrome，`native_chrome.py`，每标签子 WebView2+后台挂起，已实现）与方案 B（次级 WebView chrome，未实现）做了实测对比——方案 B 需 1 内容 + 1 chrome WebView2（≈ 现状 + 1 个 WebView2，内存高），且代码方面 B 复用 1783 行现有 chrome 但 A 已完成且内存更低（实测 5 标签：A 2040MB vs 注入 5780MB；10 标签：A 3300MB vs 注入 5760MB）。结论：**方案 A 最优**（内存、隔离、零注入、已落地）。`PWB_NATIVE_CHROME` 默认开（`want_native_chrome()`，`PWB_NATIVE_CHROME=0` 显式关闭）；原生构建失败（或非 WebView2 后端）自动回退注入式外壳。e2e/tt_check/visual_audit 强制 `PWB_NATIVE_CHROME=0`（测试注入回退路径）。
 
 - **修复：扩展名含非 ASCII/空格的扩展无法删除/启停**（`src/pwbrowser/controller.py`）：`remove_extension`/`set_extension_enabled`/`set_extension_pinned`/`get_extension_details`/`get_extension_site_access`/`pack_extension` 原先用 `re.fullmatch(r"[A-Za-z0-9_.-]+", eid)` 作安全守卫，把「篡改猴测试版 5.6.6242」「… (1)」这类含中文/空格的文件夹名判为非法而**静默 no-op**（`rmtree` 不执行，前端却无条件弹「已删除」）。改为 `_safe_ext_id()` 校验器：只拒绝路径穿越（`/`、`\`、NUL、`.`/`..`），保留合法 Unicode/空格文件夹名，`remove_extension` 额外做 realpath 落点校验。`extpage.py` 删除后按返回列表是否仍含该 id 决定「已删除/删除失败」。新增 `test_remove_extension_non_ascii_or_space_name`。

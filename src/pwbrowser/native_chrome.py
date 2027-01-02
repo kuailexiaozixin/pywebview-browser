@@ -288,15 +288,17 @@ def _mk_button(text, on_click, size=(32, 28)):
     return b
 
 
-def _mk_tab_button(title, on_click, on_close, width=180):
+def _mk_tab_button(title, on_click, on_close, width=180, tooltip=None, pinned=False):
     from System.Windows.Forms import Button
 
     b = Button()
-    b.Text = (title or "新标签页")[:24]
+    b.Text = truncate_label(pinned_tab_text(title, pinned), 24)
     b.Width = width
     b.Height = 26
     b.FlatStyle = 0
     b.TextAlign = 64  # MiddleLeft
+    if tooltip:
+        b.ToolTipText = tooltip
     if on_click:
         b.Click += on_click
     if on_close:
@@ -352,6 +354,27 @@ def record_tab_nav(ctl, tab, url, title=""):
 def record_nav(ctl, url, title=""):
     """原生模式导航历史/会话记录（与注入模式 on_nav 同口径：起始页/隐私/重复跳过）。"""
     return record_tab_nav(ctl, ctl.tabs.active(), url, title)
+
+
+def nav_button_states(can_back, can_forward, can_reload):
+    """导航按钮启用态（纯逻辑）：后退/前进/刷新。"""
+    return {"back": bool(can_back), "fwd": bool(can_forward), "reload": bool(can_reload)}
+
+
+def pinned_tab_text(title, pinned):
+    t = str(title or "").strip()
+    return ("📌 " + t) if pinned else t
+
+
+def url_is_secure(url):
+    """地址栏锁图标（纯逻辑）：https/特权协议=安全，其余 http/file/空=不安全。"""
+    u = str(url or "").strip().lower()
+    return u.startswith(("https://", "chrome://", "pwb://"))
+
+
+def truncate_label(s, n):
+    s = str(s or "")
+    return s if len(s) <= n else s[:n - 1] + "…"
 
 
 def _copy_to_clipboard(text):
@@ -520,12 +543,25 @@ def build(window, ctl, ui_invoke):
         def new_tab(sender=None, args=None):
             add_tab(window, ctl, state, _resolve(ctl, ctl.data["settings"]["home"]))
 
-        bar.Controls.Add(_mk_button("←", back))
-        bar.Controls.Add(_mk_button("→", fwd))
-        bar.Controls.Add(_mk_button("⟳", reload))
-        bar.Controls.Add(_mk_button("⌂", home))
+        back_btn = _mk_button("←", back); back_btn.ToolTipText = "后退 (Alt+←)"
+        fwd_btn = _mk_button("→", fwd); fwd_btn.ToolTipText = "前进 (Alt+→)"
+        reload_btn = _mk_button("⟳", reload); reload_btn.ToolTipText = "刷新 (F5)"
+        home_btn = _mk_button("⌂", home); home_btn.ToolTipText = "主页"
+        bar.Controls.Add(back_btn); bar.Controls.Add(fwd_btn); bar.Controls.Add(reload_btn); bar.Controls.Add(home_btn)
+        state["back_btn"] = back_btn; state["fwd_btn"] = fwd_btn; state["reload_btn"] = reload_btn
+        from System.Windows.Forms import Label
+
+        lock = Label()
+        lock.Text = "🔒"
+        lock.Width = 18
+        lock.Height = 22
+        lock.Anchor = AnchorStyles.Left | AnchorStyles.Top
+        lock.TextAlign = 0  # center
+        lock.DoubleBuffered = True
+        bar.Controls.Add(lock)
+        state["lock"] = lock
         addr = TextBox()
-        addr.Width = max(320, form.Width - 260)
+        addr.Width = max(280, form.Width - 320)
         addr.Anchor = AnchorStyles.Left | AnchorStyles.Right
         addr.KeyDown += lambda e: go() if e.KeyCode == 13 else None  # Enter
         bar.Controls.Add(addr)
@@ -609,9 +645,36 @@ def _sync_addr(state, ctl):
     try:
         tab = ctl.tabs.active()
         if tab is not None and state.get("addr") is not None:
-            state["addr"].Text = tab.url or ""
+            url = tab.url or ""
+            state["addr"].Text = url
+            lock = state.get("lock")
+            if lock is not None:
+                try:
+                    lock.Text = "🔒" if url_is_secure(url) else ("🔓" if url else "")
+                except Exception:
+                    pass
     except Exception:
         pass
+    _sync_nav(state, ctl)
+
+
+def _sync_nav(state, ctl):
+    """后退/前进/刷新按钮的启用态随活动子视图同步（纯 UI）。"""
+    try:
+        view = _active_view(state, ctl)
+        core = _core(view) if view is not None else None
+        can_back = bool(getattr(core, "CanGoBack", False)) if core is not None else False
+        can_fwd = bool(getattr(core, "CanGoForward", False)) if core is not None else False
+    except Exception:
+        can_back = can_fwd = False
+    st = nav_button_states(can_back, can_fwd, True)
+    for name, key in (("back", "back_btn"), ("fwd", "fwd_btn"), ("reload", "reload_btn")):
+        b = state.get(key)
+        if b is not None:
+            try:
+                b.Enabled = st[name]
+            except Exception:
+                pass
 
 
 def _refresh_active(state, ctl, tab):
@@ -839,6 +902,8 @@ def refresh_tab_buttons(window, ctl, state):
     """按 TabManager 重建标签条按钮（原生控件，无注入）。"""
     if not state.get("ready"):
         return
+    from System.Drawing import Color
+
     strip = state["strip"]
     plus = None
     for c in list(strip.Controls):
@@ -856,10 +921,29 @@ def refresh_tab_buttons(window, ctl, state):
             if e.Button == MouseButtons.Middle:
                 close_tab(window, ctl, state, idx)
 
-        b = _mk_tab_button(t.title or t.url, activate_i, close_i)
+        full = t.title or t.url or "新标签页"
+        b = _mk_tab_button(full, activate_i, close_i, tooltip=full, pinned=bool(t.pinned))
         if i == active:
-            b.BackColor = __import__("System.Drawing", fromlist=["Color"]).Color.FromArgb(15, 108, 189)
-            b.ForeColor = __import__("System.Drawing", fromlist=["Color"]).Color.White
+            b.BackColor = Color.FromArgb(15, 108, 189)  # 激活蓝
+            b.ForeColor = Color.White
+        else:
+            b.BackColor = Color.White
+            b.ForeColor = Color.FromArgb(0x2b, 0x2b, 0x2b)
+
+            def _hover_in(s, e, bt=b):
+                try:
+                    bt.BackColor = Color.FromArgb(0xee, 0xf3, 0xfb)
+                except Exception:
+                    pass
+
+            def _hover_out(s, e, bt=b):
+                try:
+                    bt.BackColor = Color.White
+                except Exception:
+                    pass
+
+            b.MouseEnter += _hover_in
+            b.MouseLeave += _hover_out
         strip.Controls.Add(b)
     if plus is not None:
         strip.Controls.Add(plus)

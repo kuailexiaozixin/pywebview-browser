@@ -4,9 +4,10 @@ import pytest
 from pwbrowser import controller as C
 from pwbrowser.native_chrome import (PANEL_KINDS, TabViews, context_menu_items,
                                      favorites_bar_rows, find_bar_matches,
-                                     new_window_target, panel_rows, record_nav,
+                                     new_window_target, nav_button_states,
+                                     panel_rows, pinned_tab_text, record_nav,
                                      record_tab_nav, should_suspend_tab,
-                                     suggest_rows)
+                                     suggest_rows, truncate_label, url_is_secure)
 
 
 class FakeWindow:
@@ -227,3 +228,30 @@ def test_record_tab_nav_updates_only_captured_tab(ctl):
     assert second.url == "https://second.example" and second.title == ""
     assert len(ctl.data["history"]) == n + 1
     assert ctl.data["history"][-1]["url"] == "https://first.example/page"
+
+
+def test_nav_button_states():
+    assert nav_button_states(True, False, True) == {"back": True, "fwd": False, "reload": True}
+    assert nav_button_states(False, False, True) == {"back": False, "fwd": False, "reload": True}
+
+
+def test_pinned_tab_text():
+    assert pinned_tab_text("Example", True) == "📌 Example"
+    assert pinned_tab_text("Example", False) == "Example"
+    assert pinned_tab_text("", True) == "📌 "
+
+
+def test_url_is_secure():
+    assert url_is_secure("https://example.com") is True
+    assert url_is_secure("HTTPS://example.com") is True
+    assert url_is_secure("pwb://newtab") is True
+    assert url_is_secure("chrome://extensions") is True
+    assert url_is_secure("http://example.com") is False
+    assert url_is_secure("file:///C:/x.html") is False
+    assert url_is_secure("") is False
+
+
+def test_truncate_label():
+    assert truncate_label("short", 24) == "short"
+    assert truncate_label("a much too long title indeed", 10) == "a much to…"
+    assert truncate_label("", 5) == ""
